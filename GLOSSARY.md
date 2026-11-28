@@ -27,8 +27,11 @@ Cada CNPJ do grupo, com sua própria chave de API do ProDoctor.
 _Avoid_: Cliente, tenant
 
 **Unidade**:
-Local de atendimento (local ProDoctor). Cada atendimento pertence a uma unidade.
+Clínica física do grupo: Stella Central (com a TNI dentro) ou Albert Sabin. Todo dado do ProDoctor vem do mesmo local, Stella Central. Por isso, nas contas, a unidade sai da raiz do código do plano e, na receita e no repasse, do convênio (ver Unidade do convênio).
 _Avoid_: Filial, local
+
+**Unidade do convênio**:
+A unidade a que um convênio pertence, preenchida pelo sufixo do nome ("Unidade Sabin", "U Sabin") e corrigida à mão em Cadastros. Convênio sem unidade vira pendência "a revisar".
 
 **Profissional**:
 Pessoa cadastrada como "usuário" no ProDoctor (médico, técnico, funcionário). O ProDoctor não diz quem é médico.
@@ -98,3 +101,29 @@ Perfil com acesso a dados sensíveis como folha e salário individual.
 
 **Rateio**:
 Divisão de uma despesa entre centros de custo, registrada já dividida.
+
+**Categoria**:
+Agrupamento do Hub para os itens do plano de receitas e despesas do ProDoctor (ex.: Imposto, Pessoal, Repasse de honorário médico), ligado ao item sem o sufixo da unidade.
+_Avoid_: Grupo (grupo é a divisão do ProDoctor)
+
+## Painel e resultado
+
+**Resultado realizado**:
+Contas a receber recebidas menos contas a pagar pagas no período, sem Transferência, raiz 0 e Transição de sistema. Investimento e Retirada ficam abaixo da linha.
+_Avoid_: Lucro, receita
+
+**Resultado previsto**:
+Resultado realizado mais o que ainda vence até o fim do período e está em aberto. Não inclui o vencido em aberto.
+
+**Vencido em aberto**:
+Conta em aberto com vencimento antes de hoje (fuso de São Paulo). Fica fora do resultado previsto e aparece como ação no painel.
+_Avoid_: Atrasado, inadimplência
+
+**Sobra de caixa**:
+Resultado operacional menos Investimento e Retirada; o último degrau da cascata do painel.
+
+**Mês de comparação**:
+Mês contra o qual cada número mostra a variação. Por padrão é o mês anterior ao período; o usuário pode escolher outro.
+
+**Mês conferido**:
+Mês cujos números já foram validados contra a planilha do financeiro. Mês sem essa marcação mostra o selo "não conferido com a planilha".
