@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import Link from "next/link";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { formatarData as dataBr } from "@/dominio/formatar-data";
 import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
+import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Busca } from "@/dominio/selecao";
+import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
+import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { CircleCheck } from "lucide-react";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -44,8 +47,11 @@ function Nome({ nome, id, ehMedico }: { nome: string; id: number | null; ehMedic
   );
 }
 
-async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
+async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   await exigirAcesso("ver_repasse");
+  const hoje = hojeEmSaoPaulo();
+  const endereco = await busca;
+  const { mes: pedido, aba } = lerSelecao(endereco, hoje);
   const db = criarClienteAdmin();
   const [{ data: meses, error: e1 }, { data: aRepassar, error: e2 }] = await Promise.all([
     db.rpc("meses_com_repasse"),
@@ -54,8 +60,9 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
   if (e1) throw new Error(e1.message);
   if (e2) throw new Error(e2.message);
   const disponiveis = (meses ?? []) as string[];
-  const pedido = (await busca).mes;
-  const mes = pedido && disponiveis.includes(pedido) ? pedido : disponiveis[0];
+  // O mês vem do controle comum (issue 12); mês sem lote mostra o vazio com o atalho para o último que tem.
+  const mes = disponiveis.includes(pedido) ? pedido : undefined;
+  const ultimo = disponiveis[0];
 
   let linhas: Linha[] = [];
   if (mes) {
@@ -76,21 +83,12 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
         Lotes do ProDoctor pela data do repasse. Um título por profissional e lote; o valor é o repassado ao profissional
         calculado pelo ProDoctor, arredondado uma vez no total do título.
       </p>
+      <ControleDePeriodo hoje={hoje} className="mt-6" />
+      <AbasDeUnidade hoje={hoje} className="mt-4" />
 
+      <AvisoDeUnidade aba={aba}>
       {mes ? (
         <>
-          <nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Mês">
-            {disponiveis.map((m) => (
-              <Link
-                key={m}
-                href={`/repasses?mes=${m}`}
-                aria-current={m === mes ? "page" : undefined}
-                className={`rounded-lg border px-3 py-1 ${m === mes ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-              >
-                {rotuloDoMes(m)}
-              </Link>
-            ))}
-          </nav>
 
           {total && (
             <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -178,6 +176,14 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
             </div>
           </section>
         </>
+      ) : ultimo ? (
+        <MesSemDados
+          titulo={`Nenhum lote de repasse em ${rotuloDoMes(pedido)}`}
+          descricao="O ProDoctor ainda não tem repasse com data neste mês."
+          ultimo={ultimo}
+          href={`/repasses?${mudarSelecao(paraQuery(endereco), { mes: ultimo }, hoje)}`}
+          oQue="repasse"
+        />
       ) : (
         <Vazio titulo="Ainda não há repasse sincronizado" descricao="Os lotes de repasse aparecem aqui depois da sincronização com o ProDoctor." />
       )}
@@ -215,11 +221,12 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
         </div>
         )}
       </section>
+      </AvisoDeUnidade>
     </div>
   );
 }
 
-export default function Repasses({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default function Repasses({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
     <Suspense fallback={<EsqueletoDeTela indicadores={3} tabelas={3} />}>
       <Conteudo busca={searchParams} />

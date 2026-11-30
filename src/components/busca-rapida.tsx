@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutDashboard, LogOut, Search } from "lucide-react";
 import { sair } from "@/app/login/acoes";
 import type { GrupoDaBusca } from "@/dominio/menu";
+import { levarSelecao } from "@/dominio/selecao";
 import { iconeDe } from "@/components/icones-do-menu";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +30,7 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
   const [aberta, setAberta] = useState(false);
   const [, iniciar] = useTransition();
   const router = useRouter();
+  const atual = useSearchParams().toString();
   const ehMac = useEhMac();
 
   useEffect(() => {
@@ -44,7 +46,8 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
 
   const ir = (href: string) => {
     setAberta(false);
-    router.push(href);
+    // Mês, comparação e aba acompanham a navegação entre telas (issue 12).
+    router.push(levarSelecao(href, atual));
   };
 
   return (

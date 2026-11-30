@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronsUpDown, LayoutDashboard, LogOut } from "lucide-react";
 import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
 import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
+import { levarSelecao } from "@/dominio/selecao";
 import type { Perfil } from "@/dominio/permissoes";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -69,6 +70,8 @@ export function BarraLateral({
   usuario: { email: string; perfis: readonly Perfil[] } | null;
 }) {
   const pathname = usePathname();
+  // Mês, comparação e aba acompanham a navegação entre telas (issue 12).
+  const atual = useSearchParams().toString();
   const hrefAtivo = itemAtivo(pathname, menu.flatMap((s) => s.itens.map((i) => i.href)));
 
   return (
@@ -91,7 +94,7 @@ export function BarraLateral({
                       tooltip={item.rotulo}
                       className="data-active:text-sidebar-primary"
                     >
-                      <Link href={item.href} aria-current={ativo ? "page" : undefined}>
+                      <Link href={levarSelecao(item.href, atual)} aria-current={ativo ? "page" : undefined}>
                         <Icone />
                         <span>{item.rotulo}</span>
                       </Link>

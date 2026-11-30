@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import Link from "next/link";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
+import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Busca } from "@/dominio/selecao";
+import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
+import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
@@ -28,30 +31,15 @@ function porBruto(a: Linha, b: Linha) {
   return d > 0n ? 1 : d < 0n ? -1 : 0;
 }
 
-async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
+async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   await exigirAcesso("ver_receita");
+  const hoje = hojeEmSaoPaulo();
+  const endereco = await busca;
+  const { mes, aba } = lerSelecao(endereco, hoje);
   const db = criarClienteAdmin();
   const { data: meses, error: e1 } = await db.rpc("meses_com_receita");
   if (e1) throw new Error(e1.message);
   const disponiveis = (meses ?? []) as string[];
-  const pedido = (await busca).mes;
-  const mes = pedido && disponiveis.includes(pedido) ? pedido : disponiveis[0];
-
-  if (!mes) {
-    return (
-      <div className="mx-auto max-w-4xl p-8">
-        <h1 className="text-2xl font-semibold">Receita</h1>
-        <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
-      </div>
-    );
-  }
-
-  const { data, error } = await db.rpc("resumo_receita", { p_mes: mes });
-  if (error) throw new Error(error.message);
-  const linhas = (data ?? []) as Linha[];
-  const total = linhas.find((l) => l.agrupamento === "total");
-  const unidades = linhas.filter((l) => l.agrupamento === "unidade").sort(porBruto);
-  const profissionais = linhas.filter((l) => l.agrupamento === "profissional").sort(porBruto);
 
   return (
     <div className="mx-auto max-w-5xl p-8">
@@ -59,20 +47,37 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
       <p className="mt-1 text-sm text-muted-foreground">
         Procedimentos do ProDoctor pela data do atendimento. Líquido = bruto − glosa + recuperado.
       </p>
+      <ControleDePeriodo hoje={hoje} className="mt-6" />
+      <AbasDeUnidade hoje={hoje} className="mt-4" />
+      <AvisoDeUnidade aba={aba}>
+        {disponiveis.length === 0 ? (
+          <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
+        ) : !disponiveis.includes(mes) ? (
+          <MesSemDados
+            titulo={`Nenhum procedimento em ${rotuloDoMes(mes)}`}
+            descricao="O ProDoctor ainda não tem atendimento faturado neste mês."
+            ultimo={disponiveis[0]}
+            href={`/receita?${mudarSelecao(paraQuery(endereco), { mes: disponiveis[0] }, hoje)}`}
+            oQue="receita"
+          />
+        ) : (
+          <ReceitaDoMes mes={mes} />
+        )}
+      </AvisoDeUnidade>
+    </div>
+  );
+}
 
-      <nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Mês">
-        {disponiveis.map((m) => (
-          <Link
-            key={m}
-            href={`/receita?mes=${m}`}
-            aria-current={m === mes ? "page" : undefined}
-            className={`rounded-lg border px-3 py-1 ${m === mes ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-          >
-            {rotuloDoMes(m)}
-          </Link>
-        ))}
-      </nav>
+async function ReceitaDoMes({ mes }: { mes: string }) {
+  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes });
+  if (error) throw new Error(error.message);
+  const linhas = (data ?? []) as Linha[];
+  const total = linhas.find((l) => l.agrupamento === "total");
+  const unidades = linhas.filter((l) => l.agrupamento === "unidade").sort(porBruto);
+  const profissionais = linhas.filter((l) => l.agrupamento === "profissional").sort(porBruto);
 
+  return (
+    <>
       {total && (
         <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {([["Bruto", total.bruto], ["Glosa", total.glosa], ["Recuperado", total.recuperado], ["Líquido", total.liquido]] as const).map(
@@ -89,7 +94,7 @@ async function Conteudo({ busca }: { busca: Promise<{ mes?: string }> }) {
 
       <Tabela titulo="Por unidade" linhas={unidades} total={total} />
       <Tabela titulo="Por profissional" linhas={profissionais} total={total} mostrarMedico />
-    </div>
+    </>
   );
 }
 
@@ -156,7 +161,7 @@ function Tabela({
   );
 }
 
-export default function Receita({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default function Receita({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
     <Suspense fallback={<EsqueletoDeTela indicadores={4} tabelas={2} />}>
       <Conteudo busca={searchParams} />

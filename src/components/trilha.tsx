@@ -2,8 +2,9 @@
 
 import { Fragment } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { trilhaDe } from "@/dominio/menu";
+import { levarSelecao } from "@/dominio/selecao";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,6 +17,7 @@ import {
 /** Breadcrumb a partir da rota: seção › tela. A última etapa é a página atual. */
 export function Trilha() {
   const passos = trilhaDe(usePathname());
+  const atual = useSearchParams().toString();
   if (passos.length === 0) return null;
 
   return (
@@ -31,7 +33,7 @@ export function Trilha() {
                   <BreadcrumbPage>{passo.rotulo}</BreadcrumbPage>
                 ) : passo.href ? (
                   <BreadcrumbLink asChild>
-                    <Link href={passo.href}>{passo.rotulo}</Link>
+                    <Link href={levarSelecao(passo.href, atual)}>{passo.rotulo}</Link>
                   </BreadcrumbLink>
                 ) : (
                   <span>{passo.rotulo}</span>

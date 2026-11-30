@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hojeEmSaoPaulo, periodoDoAtalho } from "./periodo";
-
-describe("hojeEmSaoPaulo", () => {
-  it("usa o dia de São Paulo, não o de UTC", () => {
-    // 02:30 UTC de 1º/dez ainda é 23:30 de 30/nov em São Paulo (UTC-3).
-    expect(hojeEmSaoPaulo(new Date("2026-12-01T02:30:00Z"))).toBe("2026-11-30");
-    expect(hojeEmSaoPaulo(new Date("2026-12-01T03:00:00Z"))).toBe("2026-12-01");
-  });
-});
+import { periodoDoAtalho } from "./periodo";
 
 describe("periodoDoAtalho", () => {
   const quinta = "2026-11-26";

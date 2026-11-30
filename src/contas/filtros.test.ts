@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { alternar, comFiltros, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "./filtros";
+import { alternar, comFiltros, comPeriodo, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "./filtros";
 
 const hoje = "2026-11-26";
 const padrao: FiltrosDeContas = {
+  mes: "2026-11",
+  comparar: "2026-10",
   aba: "stella",
   de: "2026-11-01",
   ate: "2026-11-30",
@@ -21,9 +23,11 @@ describe("lerFiltros", () => {
     expect(
       lerFiltros(
         {
+          mes: "2026-10",
+          comparar: "2026-04",
           aba: "sabin",
-          de: "2026-10-01",
-          ate: "2026-10-31",
+          de: "2026-10-05",
+          ate: "2026-10-09",
           data: "efetivacao",
           situacao: ["aberta", "vencida"],
           categoria: ["imposto", "taxa-de-cartao"],
@@ -32,9 +36,11 @@ describe("lerFiltros", () => {
         hoje,
       ),
     ).toEqual({
+      mes: "2026-10",
+      comparar: "2026-04",
       aba: "sabin",
-      de: "2026-10-01",
-      ate: "2026-10-31",
+      de: "2026-10-05",
+      ate: "2026-10-09",
       tipoDeData: "efetivacao",
       situacoes: ["aberta", "vencida"],
       categorias: ["imposto", "taxa-de-cartao"],
@@ -83,6 +89,30 @@ describe("lerFiltros", () => {
     expect(lerFiltros({ fornecedor: "  Unimed  " }, hoje).fornecedor).toBe("Unimed");
   });
 
+  it("o período padrão é o mês inteiro escolhido no controle comum (issue 12)", () => {
+    expect(lerFiltros({ mes: "2026-08" }, hoje)).toMatchObject({ mes: "2026-08", comparar: "2026-07", de: "2026-08-01", ate: "2026-08-31" });
+  });
+
+  it("de / até só estreitam dentro do mês escolhido; fora dele, vale o mês inteiro", () => {
+    expect(lerFiltros({ mes: "2026-08", de: "2026-08-10", ate: "2026-08-12" }, hoje)).toMatchObject({ de: "2026-08-10", ate: "2026-08-12" });
+    for (const p of [
+      { mes: "2026-08", de: "2026-07-30", ate: "2026-08-05" },
+      { mes: "2026-08", de: "2026-08-30", ate: "2026-09-02" },
+    ]) {
+      expect(lerFiltros(p, hoje)).toMatchObject({ de: "2026-08-01", ate: "2026-08-31" });
+    }
+  });
+
+  it("link antigo, sem mês e com de / até (issue 11): o mês é o da data final, e o número não muda", () => {
+    expect(lerFiltros({ de: "2026-10-01", ate: "2026-10-31" }, hoje)).toMatchObject({
+      mes: "2026-10",
+      comparar: "2026-09",
+      de: "2026-10-01",
+      ate: "2026-10-31",
+    });
+    expect(lerFiltros({ de: "2026-10-05", ate: "2026-10-05" }, hoje)).toMatchObject({ mes: "2026-10", de: "2026-10-05", ate: "2026-10-05" });
+  });
+
   it("o padrão de período acompanha o hoje injetado", () => {
     expect(lerFiltros({}, "2027-01-03")).toMatchObject({ de: "2027-01-01", ate: "2027-01-31" });
   });
@@ -104,15 +134,24 @@ describe("filtrosParaBusca", () => {
     );
   });
 
-  it("escreve o período inteiro quando ele não é este mês", () => {
+  it("escreve o mês e a comparação fora do padrão, antes dos outros filtros", () => {
+    expect(filtrosParaBusca({ ...padrao, mes: "2026-08", comparar: "2026-01", de: "2026-08-01", ate: "2026-08-31" }, hoje)).toBe(
+      "mes=2026-08&comparar=2026-01",
+    );
+    expect(filtrosParaBusca({ ...padrao, mes: "2026-08", comparar: "2026-07", de: "2026-08-01", ate: "2026-08-31" }, hoje)).toBe("mes=2026-08");
+  });
+
+  it("escreve o período inteiro quando ele não é o mês todo", () => {
     expect(filtrosParaBusca({ ...padrao, de: "2026-11-05", ate: "2026-11-05" }, hoje)).toBe("de=2026-11-05&ate=2026-11-05");
   });
 
   it("ida e volta: ler o que foi escrito devolve os mesmos filtros", () => {
     const filtros: FiltrosDeContas = {
+      mes: "2026-10",
+      comparar: "2026-03",
       aba: "sabin",
-      de: "2026-10-01",
-      ate: "2026-10-31",
+      de: "2026-10-05",
+      ate: "2026-10-20",
       tipoDeData: "entrada",
       situacoes: ["efetivada"],
       categorias: ["repasse-tni"],
@@ -120,7 +159,7 @@ describe("filtrosParaBusca", () => {
     };
     const busca = filtrosParaBusca(filtros, hoje);
     expect(busca).toBe(
-      "aba=sabin&de=2026-10-01&ate=2026-10-31&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia",
+      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
   });
@@ -128,18 +167,19 @@ describe("filtrosParaBusca", () => {
 
 describe("filtrosLigados", () => {
   it("sem nada fora do padrão, zero", () => {
-    expect(filtrosLigados(padrao, hoje)).toBe(0);
+    expect(filtrosLigados(padrao)).toBe(0);
   });
 
   it("conta cada filtro do painel fora do padrão, uma vez cada", () => {
     expect(
-      filtrosLigados({ ...padrao, situacoes: ["aberta", "vencida"], categorias: ["imposto", "pessoal"], fornecedor: "Unimed" }, hoje),
+      filtrosLigados({ ...padrao, situacoes: ["aberta", "vencida"], categorias: ["imposto", "pessoal"], fornecedor: "Unimed" }),
     ).toBe(3);
-    expect(filtrosLigados({ ...padrao, de: "2026-10-01", ate: "2026-10-31", tipoDeData: "entrada" }, hoje)).toBe(2);
+    expect(filtrosLigados({ ...padrao, de: "2026-11-01", ate: "2026-11-15", tipoDeData: "entrada" })).toBe(2);
   });
 
-  it("a aba não é filtro do painel", () => {
-    expect(filtrosLigados({ ...padrao, aba: "todas" }, hoje)).toBe(0);
+  it("a aba e o mês do controle comum não são filtros do painel", () => {
+    expect(filtrosLigados({ ...padrao, aba: "todas" })).toBe(0);
+    expect(filtrosLigados({ ...padrao, mes: "2026-08", comparar: "2026-07", de: "2026-08-01", ate: "2026-08-31" })).toBe(0);
   });
 });
 
@@ -156,5 +196,25 @@ describe("comFiltros e alternar (issue 11, D-7)", () => {
     expect(comFiltros("/contas/pagar", padrao, { categorias: ["imposto"] }, hoje)).toBe("/contas/pagar?categoria=imposto");
     expect(comFiltros("/contas/receber", { ...padrao, aba: "sabin" }, {}, hoje)).toBe("/contas/receber?aba=sabin");
     expect(comFiltros("/contas/pagar", { ...padrao, categorias: ["imposto"] }, { categorias: [] }, hoje)).toBe("/contas/pagar");
+  });
+});
+
+describe("comPeriodo: atalho ou datas do painel dentro de um mês (issue 12)", () => {
+  it("o mês passa a ser o do fim do período, e a comparação padrão acompanha", () => {
+    expect(comPeriodo(padrao, { de: "2026-10-01", ate: "2026-10-31" })).toEqual({
+      mes: "2026-10",
+      comparar: "2026-09",
+      de: "2026-10-01",
+      ate: "2026-10-31",
+    });
+  });
+
+  it("um período que atravessa meses é cortado no início do mês do fim", () => {
+    expect(comPeriodo(padrao, { de: "2026-10-26", ate: "2026-11-01" })).toMatchObject({ mes: "2026-11", de: "2026-11-01", ate: "2026-11-01" });
+  });
+
+  it("uma comparação escolhida fica, menos quando vira o próprio mês", () => {
+    expect(comPeriodo({ ...padrao, comparar: "2026-03" }, { de: "2026-10-01", ate: "2026-10-31" }).comparar).toBe("2026-03");
+    expect(comPeriodo({ ...padrao, comparar: "2026-03" }, { de: "2026-03-01", ate: "2026-03-31" }).comparar).toBe("2026-02");
   });
 });

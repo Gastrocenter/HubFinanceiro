@@ -7,17 +7,12 @@ import { formatarData } from "@/dominio/formatar-data";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { comFiltros, filtrosLigados, lerFiltros, type Aba, type Busca, type FiltrosDeContas } from "@/contas/filtros";
-import { hojeEmSaoPaulo } from "@/contas/periodo";
+import { comFiltros, filtrosLigados, lerFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
 import { consultarContas, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
+import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
-
-const ABAS: { aba: Aba; rotulo: string }[] = [
-  { aba: "stella", rotulo: "Stella Central" },
-  { aba: "sabin", rotulo: "Albert Sabin" },
-  { aba: "todas", rotulo: "Todas" },
-];
 
 const TEXTOS: Record<Natureza, { titulo: string; efetivado: string; efetivacao: string; pessoa: string }> = {
   pagar: { titulo: "Contas a pagar", efetivado: "Pago", efetivacao: "Pagamento", pessoa: "Fornecedor" },
@@ -154,6 +149,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
 
   return (
     <div className="mx-auto max-w-7xl p-8">
+      <ControleDePeriodo hoje={hoje} className="mb-6" />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{t.titulo}</h1>
@@ -166,7 +162,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
           caminho={caminho}
           filtros={filtros}
           hoje={hoje}
-          ligados={filtrosLigados(filtros, hoje)}
+          ligados={filtrosLigados(filtros)}
           rotuloEfetivacao={t.efetivacao}
           rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
           rotuloPessoa={t.pessoa}
@@ -174,21 +170,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
         />
       </div>
 
-      <nav className="mt-6 flex gap-1 border-b" aria-label="Unidade">
-        {ABAS.map(({ aba, rotulo }) => (
-          <Link
-            key={aba}
-            href={comFiltros(caminho, filtros, { aba }, hoje)}
-            aria-current={aba === filtros.aba ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-4 py-2 text-sm",
-              aba === filtros.aba ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {rotulo}
-          </Link>
-        ))}
-      </nav>
+      <AbasDeUnidade hoje={hoje} className="mt-6" />
 
       <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {cartoes.map(([rotulo, valor]) => (

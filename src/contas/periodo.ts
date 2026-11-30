@@ -1,3 +1,5 @@
+import type { Mes } from "@/dominio/selecao";
+
 /**
  * Datas do filtro de período das contas (issue 11, D-6). Tudo em data de calendário ISO ("2026-11-26") no
  * fuso de São Paulo; "hoje" entra por parâmetro para o teste não depender do relógio.
@@ -8,9 +10,6 @@ export type Periodo = { de: string; ate: string };
 export const ATALHOS_DE_PERIODO = ["hoje", "ontem", "esta-semana", "este-mes", "mes-passado"] as const;
 export type AtalhoDePeriodo = (typeof ATALHOS_DE_PERIODO)[number];
 
-/** O dia de calendário em São Paulo no instante dado. */
-export const hojeEmSaoPaulo = (agora: Date = new Date()) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
 
 /** Data ISO válida de verdade ("2026-02-30" não é). */
 export function ehDataIso(texto: string): boolean {
@@ -30,6 +29,12 @@ const mesInteiro = (ano: number, mes0: number): Periodo => ({
   de: paraIso(new Date(Date.UTC(ano, mes0, 1))),
   ate: paraIso(new Date(Date.UTC(ano, mes0 + 1, 0))),
 });
+
+/** O mês "AAAA-MM" inteiro, do dia 1 ao último. */
+export function periodoDoMes(mes: Mes): Periodo {
+  const [ano, m] = mes.split("-").map(Number);
+  return mesInteiro(ano, m - 1);
+}
 
 /** O período de um atalho. "Esta semana" vai de segunda a domingo; os meses vão do dia 1 ao último. */
 export function periodoDoAtalho(atalho: AtalhoDePeriodo, hoje: string): Periodo {

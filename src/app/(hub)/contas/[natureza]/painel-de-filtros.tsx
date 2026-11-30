@@ -12,12 +12,13 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import {
   alternar,
   comFiltros,
+  comPeriodo,
   SITUACOES,
   type FiltrosDeContas,
   type SituacaoDoFiltro,
   type TipoDeData,
 } from "@/contas/filtros";
-import { ATALHOS_DE_PERIODO, periodoDoAtalho, type AtalhoDePeriodo } from "@/contas/periodo";
+import { ATALHOS_DE_PERIODO, periodoDoAtalho, periodoDoMes, type AtalhoDePeriodo } from "@/contas/periodo";
 
 const ROTULO_DO_ATALHO: Record<AtalhoDePeriodo, string> = {
   hoje: "Hoje",
@@ -44,9 +45,10 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
   const muda = (m: Partial<FiltrosDeContas>) => setRascunho((r) => ({ ...r, ...m }));
   const periodoValido = rascunho.de !== "" && rascunho.ate !== "" && rascunho.de <= rascunho.ate;
 
+  // O período fica dentro de um mês só: ao aplicar, o mês do topo passa a ser o do fim do período (issue 12).
   const aplicar = (f: FiltrosDeContas) => {
     setAberto(false);
-    router.push(comFiltros(caminho, f, {}, hoje));
+    router.push(comFiltros(caminho, f, comPeriodo(filtros, f), hoje));
   };
 
   const rotuloDaSituacao: Record<SituacaoDoFiltro, string> = { aberta: "Em aberto", efetivada: rotuloEfetivada, vencida: "Vencida" };
@@ -97,7 +99,10 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
               </Label>
             </div>
             {!periodoValido && <p className="text-xs text-destructive">Escolha as duas datas, com o início antes do fim.</p>}
-            <p className="text-xs text-muted-foreground">Para um dia só, use a mesma data nos dois campos.</p>
+            <p className="text-xs text-muted-foreground">
+              Para um dia só, use a mesma data nos dois campos. O período fica dentro de um mês: o mês do topo passa a ser o
+              da data final, e o início é cortado no dia 1 dele.
+            </p>
           </fieldset>
 
           <fieldset>
@@ -160,7 +165,7 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
           <Button
             type="button"
             variant="ghost"
-            onClick={() => aplicar({ ...filtros, ...periodoDoAtalho("este-mes", hoje), tipoDeData: "vencimento", situacoes: [], categorias: [], fornecedor: null })}
+            onClick={() => aplicar({ ...filtros, ...periodoDoMes(filtros.mes), tipoDeData: "vencimento", situacoes: [], categorias: [], fornecedor: null })}
           >
             Limpar
           </Button>

@@ -17,7 +17,21 @@ Receita, Repasses e Contas a pagar/receber trocam os seletores próprios por ess
 - Os filtros de período de / até da issue 11 (D-6) continuam no painel de filtros das contas. O controle comum define o mês, e o painel de filtros pode estreitar dentro dele.
 
 ## Critérios de aceite
-- [ ] Leitura e validação puras do período, da comparação e da aba a partir do endereço, com testes: um valor inválido cai no padrão, e o mês corrente sai no fuso de São Paulo.
+- [x] Leitura e validação puras do período, da comparação e da aba a partir do endereço, com testes: um valor inválido cai no padrão, e o mês corrente sai no fuso de São Paulo.
 - [ ] Receita, Repasses e Contas usam o controle comum, e os totais de out/2026 são os mesmos de antes da mudança.
 - [ ] Ir de uma tela para outra pelo menu ou pela busca rápida mantém o período, a comparação e a aba.
 - [ ] Com a aba Albert Sabin na receita e nos repasses, aparece o aviso, e não uma tela vazia.
+
+## Comments
+
+### 30/11/2026 — implementação
+Feito, com testes unitários (`src/dominio/selecao.ts`, `src/contas/filtros.ts`) e build verdes. Falta a conferência na tela, com login, dos três critérios que ficaram abertos. O Chrome não estava conectado na sessão.
+
+Decisões tomadas na implementação:
+- Parâmetros do endereço: `mes`, `comparar` e `aba`. O padrão (mês corrente, mês anterior, Stella Central) não é escrito no endereço.
+- **Receita e Repasses abrem no mês corrente**, e não mais no último mês com dados. Mês sem dados mostra um vazio com link para o último mês que tem.
+- **Contas:** de / até só valem dentro do mês do topo. Aplicar o painel de filtros muda o mês para o da data final e corta o início no dia 1, então "esta semana" que atravessa dois meses fica só com a parte do mês final. Um link antigo só com de / até (anterior a esta issue) vale no mês da data final, e o número não muda.
+- **Aba Stella Central** na receita e nos repasses mostra um aviso de que, até a issue 13, inclui também a produção da Albert Sabin. Sem o aviso, Stella e Todas mostrariam o mesmo número sem explicação.
+- Na aba Albert Sabin dos repasses, o aviso cobre também a seção "A repassar".
+- **A comparação ainda não muda nenhum número.** Ela é lida, levada entre as telas e mostrada no controle; o efeito chega com as issues 15 e 16.
+- O menu, a busca rápida e a trilha levam mês, comparação e aba para a próxima tela.

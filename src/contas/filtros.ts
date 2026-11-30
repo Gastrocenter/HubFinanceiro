@@ -1,4 +1,5 @@
-import { ehDataIso, periodoDoAtalho } from "./periodo";
+import { comparacaoAoTrocarMes, ehMes, escreverSelecao, lerSelecao, mesDe, primeiro, valores, type Busca, type Selecao } from "@/dominio/selecao";
+import { ehDataIso, periodoDoMes, type Periodo } from "./periodo";
 
 /**
  * Filtros das páginas de contas (issue 11, D-6 e D-7). Moram no endereço da página: painel, cabeçalho da
@@ -6,8 +7,6 @@ import { ehDataIso, periodoDoAtalho } from "./periodo";
  * Valor inválido nunca dá erro: cai no padrão, campo a campo.
  */
 
-export const ABAS = ["stella", "sabin", "todas"] as const;
-export type Aba = (typeof ABAS)[number];
 
 /** Data do período: vencimento, entrada (`data_inclusao`) ou pagamento/recebimento (`data_efetivacao`). */
 export const TIPOS_DE_DATA = ["vencimento", "entrada", "efetivacao"] as const;
@@ -17,8 +16,8 @@ export type TipoDeData = (typeof TIPOS_DE_DATA)[number];
 export const SITUACOES = ["aberta", "efetivada", "vencida"] as const;
 export type SituacaoDoFiltro = (typeof SITUACOES)[number];
 
-export type FiltrosDeContas = {
-  aba: Aba;
+/** Mês, comparação e aba vêm do controle comum (issue 12); de / até só estreitam dentro do mês. */
+export type FiltrosDeContas = Selecao & {
   de: string;
   ate: string;
   tipoDeData: TipoDeData;
@@ -29,33 +28,30 @@ export type FiltrosDeContas = {
   fornecedor: string | null;
 };
 
-/** O que o Next entrega em `searchParams`, ou um `URLSearchParams`. */
-export type Busca = Record<string, string | string[] | undefined> | URLSearchParams;
-
-const valores = (busca: Busca, chave: string): string[] => {
-  if (busca instanceof URLSearchParams) return busca.getAll(chave);
-  const v = busca[chave];
-  return v === undefined ? [] : Array.isArray(v) ? v : [v];
-};
-const primeiro = (busca: Busca, chave: string) => valores(busca, chave)[0];
 const umDe = <T extends string>(opcoes: readonly T[], valor: string | undefined, padrao: T): T =>
   opcoes.includes(valor as T) ? (valor as T) : padrao;
 
-const ABA_PADRAO: Aba = "stella";
 const TIPO_DE_DATA_PADRAO: TipoDeData = "vencimento";
 
-/** Lê os filtros do endereço. Padrão: aba Stella Central, este mês, por vencimento, sem outros filtros. */
+/** Lê os filtros do endereço. Padrão: a seleção comum (mês corrente, Stella Central), o mês inteiro, por vencimento. */
 export function lerFiltros(busca: Busca, hoje: string): FiltrosDeContas {
+  const selecao = lerSelecao(busca, hoje);
+  const mes = periodoDoMes(selecao.mes);
   const de = primeiro(busca, "de");
   const ate = primeiro(busca, "ate");
-  const periodo =
-    de !== undefined && ate !== undefined && ehDataIso(de) && ehDataIso(ate) && de <= ate
-      ? { de, ate }
-      : periodoDoAtalho("este-mes", hoje);
+  const datasValidas = de !== undefined && ate !== undefined && ehDataIso(de) && ehDataIso(ate) && de <= ate;
+  // Link anterior à issue 12 (só de / até, sem mês): o mês é o da data final, como ao aplicar o painel.
+  const periodo = !datasValidas
+    ? mes
+    : !ehMes(primeiro(busca, "mes"))
+      ? comPeriodo(selecao, { de, ate })
+      : mes.de <= de && ate <= mes.ate
+        ? { de, ate }
+        : mes;
   const pedidas = valores(busca, "situacao");
   const fornecedor = primeiro(busca, "fornecedor")?.trim();
   return {
-    aba: umDe(ABAS, primeiro(busca, "aba"), ABA_PADRAO),
+    ...selecao,
     ...periodo,
     tipoDeData: umDe(TIPOS_DE_DATA, primeiro(busca, "data"), TIPO_DE_DATA_PADRAO),
     situacoes: SITUACOES.filter((s) => pedidas.includes(s)),
@@ -64,16 +60,17 @@ export function lerFiltros(busca: Busca, hoje: string): FiltrosDeContas {
   };
 }
 
-const periodoEhPadrao = (f: FiltrosDeContas, hoje: string) => {
-  const p = periodoDoAtalho("este-mes", hoje);
+/** O período é o mês inteiro, que é o padrão e não conta como filtro. */
+const periodoEhPadrao = (f: FiltrosDeContas) => {
+  const p = periodoDoMes(f.mes);
   return f.de === p.de && f.ate === p.ate;
 };
 
 /** Os filtros como query string (sem "?"), só com o que difere do padrão; o padrão vira "". */
 export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   const busca = new URLSearchParams();
-  if (f.aba !== ABA_PADRAO) busca.set("aba", f.aba);
-  if (!periodoEhPadrao(f, hoje)) {
+  escreverSelecao(busca, f, hoje);
+  if (!periodoEhPadrao(f)) {
     busca.set("de", f.de);
     busca.set("ate", f.ate);
   }
@@ -84,10 +81,10 @@ export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   return busca.toString();
 }
 
-/** Quantos filtros do painel estão fora do padrão, para o botão "Filtros · N". A aba não conta. */
-export function filtrosLigados(f: FiltrosDeContas, hoje: string): number {
+/** Quantos filtros do painel estão fora do padrão, para o botão "Filtros · N". A seleção comum não conta. */
+export function filtrosLigados(f: FiltrosDeContas): number {
   return [
-    !periodoEhPadrao(f, hoje),
+    !periodoEhPadrao(f),
     f.tipoDeData !== TIPO_DE_DATA_PADRAO,
     f.situacoes.length > 0,
     f.categorias.length > 0,
@@ -103,4 +100,19 @@ export const alternar = <T>(lista: readonly T[], valor: T): T[] =>
 export function comFiltros(caminho: string, f: FiltrosDeContas, mudanca: Partial<FiltrosDeContas>, hoje: string): string {
   const busca = filtrosParaBusca({ ...f, ...mudanca }, hoje);
   return busca ? `${caminho}?${busca}` : caminho;
+}
+
+/**
+ * Um período do painel (atalho ou datas) dentro de um mês só: o mês passa a ser o do fim do período, e o início
+ * é cortado no dia 1. A comparação padrão acompanha o mês; a escolhida fica, menos quando vira o próprio mês.
+ */
+export function comPeriodo(f: Selecao, periodo: Periodo): Pick<FiltrosDeContas, "mes" | "comparar" | "de" | "ate"> {
+  const mes = mesDe(periodo.ate);
+  const inicio = periodoDoMes(mes).de;
+  return {
+    mes,
+    comparar: comparacaoAoTrocarMes(f, mes),
+    de: periodo.de < inicio ? inicio : periodo.de,
+    ate: periodo.ate,
+  };
 }
