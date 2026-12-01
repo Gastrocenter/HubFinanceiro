@@ -1,0 +1,39 @@
+# 29 — Tela de usuários (convidar, dar perfil e desativar)
+
+Status: ready-for-agent
+
+**Tipo:** AFK + verificação manual no app · **Depende de:** 02 · **Origem:** conversa de 01/12/2026
+
+## Problema
+Hoje criar acesso é manual: usuário no Supabase Auth e a linha em `perfis_usuarios` pelo SQL Editor. Quem não tem o dashboard não consegue dar acesso a ninguém — e o acesso da Raíssa e da Sabrina para a validação da issue 09 depende disso. A permissão `gerenciar_usuarios` existe desde a issue 02 e nenhuma tela a usa.
+
+## O que construir
+- **Tela `/admin/usuarios`**, só para quem tem `gerenciar_usuarios` (hoje, só admin). Item novo na seção **Controle** do menu (`src/dominio/menu.ts`) e na busca rápida (⌘K).
+- **Lista** de usuários: e-mail, perfis, estado e último acesso. Estado é derivado de `perfis_usuarios`, sem tabela nova:
+  - **ativo**: pelo menos um perfil com `ativo = true` — é o que `carregarSessao` exige hoje;
+  - **desativado**: tem perfil, nenhum ativo;
+  - **sem perfil**: usuário existe no Auth e não tem nenhuma linha — entra, mas cai em `/sem-acesso`. A tela mostra isso escrito, porque é o erro mais comum.
+- **Convidar por e-mail** (`auth.admin.inviteUserByEmail`, com `redirectTo` para `/login`). Quem recebe define a própria senha. Alternativa na mesma tela: **criar com senha** e entregar por fora, para quando o e-mail não chegar.
+- **Perfis**: marcar e desmarcar cada um dos quatro. Desmarcar é `ativo = false` (não apaga a linha); marcar é `ativo = true`, criando a linha se não existir. Um usuário pode acumular perfis, como já vale nas regras.
+- **Desativar e reativar** o acesso: desativar liga `ativo = false` em todos os perfis; reativar pede quais perfis voltam (não ressuscita todos sozinho).
+- **Auditoria** em cada ação, no mesmo formato da issue 02: `usuario_convidado`, `usuario_criado`, `perfil_concedido`, `perfil_revogado`, `usuario_desativado`, `usuario_reativado` — com quais perfis entraram ou saíram em `detalhes`.
+- **Não se trancar para fora**: o admin não consegue tirar o próprio `admin` nem se desativar se for o último admin ativo. A tela explica o bloqueio em vez de sumir com o botão.
+- **Sem tela no Supabase**: as ações falam com o Auth e com `perfis_usuarios` pelo `criarClienteAdmin()` (`src/lib/supabase/admin.ts`), que já é server-only. Nada de chave no navegador.
+
+## Decisões
+- **Sem tabela nova na v1.** "Desativado" é ausência de perfil ativo. Se depois for preciso separar "nunca teve acesso" de "teve e perdeu", aí entra uma tabela de bloqueio — não antes.
+- **A permissão é conferida em cada ação**, não só na página: a tela esconde, mas quem decide é o servidor, como manda o `exigirAcesso`.
+- **Quem não tem perfil não é criado pelo app em produção sem convite**: o usuário do Auth nasce com e-mail confirmado (convite) ou com senha definida pelo admin, nunca com auto-cadastro público.
+
+## A verificar ao começar
+- Se o SMTP do Supabase entrega o convite de verdade (o serviço padrão tem limite baixo e cai em spam). Se não entregar, o caminho principal passa a ser "criar com senha" e o convite fica como opção.
+- Se `inviteUserByEmail` para um e-mail que já existe devolve erro tratável, para a tela não mostrar falha onde o usuário já está cadastrado.
+
+## Critérios de aceite
+- [ ] Admin convida um e-mail novo, o convite chega, a pessoa define a senha e entra no painel com o perfil dado na hora.
+- [ ] Usuário criado sem perfil entra e cai em `/sem-acesso`, e a tela de usuários mostra "sem perfil".
+- [ ] Tirar o último perfil de um usuário tira o acesso no mesmo instante, sem reiniciar nada.
+- [ ] Admin não consegue se desativar nem tirar o próprio `admin` quando é o último admin ativo.
+- [ ] Toda ação da tela aparece na auditoria com quem fez e o que mudou.
+- [ ] Usuário sem `gerenciar_usuarios` não abre a rota nem consegue chamar a ação (o servidor recusa, não só esconde).
+- [ ] Raíssa e Sabrina criadas pela tela e acessando o painel — fecha o acesso que a issue 09 precisa.

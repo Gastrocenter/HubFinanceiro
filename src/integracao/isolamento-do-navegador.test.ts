@@ -126,6 +126,11 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   prontidao_omie: {},
   prontidao_omie_das_contas: { p_ids: [1] },
   conferir_de_para_do_omie: {},
+  definir_perfis_do_usuario: {
+    p_usuario: "00000000-0000-0000-0000-000000000000",
+    p_perfis: ["admin"],
+    p_ator: "00000000-0000-0000-0000-000000000000",
+  },
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {

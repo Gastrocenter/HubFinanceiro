@@ -46,6 +46,8 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros" },
       // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
       { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie" },
+      // Issue 29: quem entra no Hub e com qual perfil. Só admin.
+      { rotulo: "Usuários", href: "/admin/usuarios", acao: "gerenciar_usuarios" },
       { rotulo: "Auditoria", href: "/admin/auditoria", acao: "ver_auditoria" },
     ],
   },
@@ -82,6 +84,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],
   "/cadastros/preparar-omie": ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"],
+  "/admin/usuarios": ["usuário", "acesso", "convidar", "perfil", "senha", "desativar"],
   "/admin/auditoria": ["log", "histórico", "quem fez"],
 };
 

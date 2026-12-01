@@ -4,8 +4,8 @@ import { buscaPara, estaAtivo, itemAtivo, menuPara, trilhaDe } from "./menu";
 const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatMap((s) => s.itens.map((i) => i.href));
 
 describe("menuPara", () => {
-  it("admin vê todas as telas, auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/agenda", "/fluxo", "/contas-correntes", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/auditoria"]);
+  it("admin vê todas as telas, usuários e auditoria inclusive", () => {
+    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/agenda", "/fluxo", "/contas-correntes", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
