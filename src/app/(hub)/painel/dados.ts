@@ -1,7 +1,6 @@
 import "server-only";
 import { cache } from "react";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
-import type { ValorExato } from "@/dominio/valor";
 import { hojeEmSaoPaulo, mesDe, type Aba } from "@/dominio/selecao";
 import { montarResultado, type Resultado, type TotalDoResultado } from "@/contas/resultado";
 import type { RealizadoDoMes } from "@/contas/entradas-e-saidas";
@@ -9,6 +8,7 @@ import type { CategoriaRealizada } from "@/contas/cascata";
 import type { LinhaDeConta } from "@/contas/consultar-contas";
 import type { ContaEmAberto } from "@/painel/acoes";
 import { lerTudo } from "@/lib/ler-tudo";
+import { totaisDaReceita, type LinhaDoResumoDeReceita, type TotaisDaReceita } from "@/receita/totais-da-receita";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 
 /** Meses no gráfico de receita do painel. */
@@ -17,33 +17,24 @@ export const MESES_NO_GRAFICO = 6;
 /** "2026-11": o mês de hoje no fuso da clínica, para marcar o mês que ainda está em andamento. */
 export const mesCorrente = () => mesDe(hojeEmSaoPaulo());
 
-export type ReceitaDoMes = { mes: string; bruto: ValorExato; glosa: ValorExato; liquido: ValorExato; procedimentos: number };
-
-type LinhaDoResumo = { agrupamento: string; linhas: number; bruto: string; glosa: string; liquido: string };
+export type ReceitaDoMes = TotaisDaReceita;
 
 /**
- * Totais de receita de um mês (linha "total" do mesmo `resumo_receita` da tela de receita, aba Todas), então os números
- * batem com ela. `cache` divide a leitura entre o indicador, a comparação e o gráfico.
+ * Totais de receita de um mês na aba (o mesmo `resumo_receita` da tela de receita), então os números batem com ela.
+ * `cache` divide a leitura entre o indicador, a comparação e o gráfico.
  */
-export const lerReceitaDoMes = cache(async (mes: string): Promise<ReceitaDoMes> => {
-  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes });
+export const lerReceitaDoMes = cache(async (mes: string, aba: Aba = "todas"): Promise<ReceitaDoMes> => {
+  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
   if (error) throw new Error(error.message);
-  const total = ((data ?? []) as LinhaDoResumo[]).find((l) => l.agrupamento === "total");
-  return {
-    mes,
-    bruto: total?.bruto ?? "0",
-    glosa: total?.glosa ?? "0",
-    liquido: total?.liquido ?? "0",
-    procedimentos: total?.linhas ?? 0,
-  };
+  return totaisDaReceita(mes, (data ?? []) as LinhaDoResumoDeReceita[]);
 });
 
-/** Totais dos últimos meses com receita, do mais antigo ao mais recente. */
-export const lerReceitaPorMes = cache(async (): Promise<ReceitaDoMes[]> => {
+/** Totais dos últimos meses com receita (em qualquer unidade), do mais antigo ao mais recente, na aba. */
+export const lerReceitaPorMes = cache(async (aba: Aba = "todas"): Promise<ReceitaDoMes[]> => {
   const { data: meses, error } = await criarClienteAdmin().rpc("meses_com_receita");
   if (error) throw new Error(error.message);
   const recentes = ((meses ?? []) as string[]).slice(0, MESES_NO_GRAFICO).reverse();
-  return Promise.all(recentes.map((mes) => lerReceitaDoMes(mes)));
+  return Promise.all(recentes.map((mes) => lerReceitaDoMes(mes, aba)));
 });
 
 export type RepasseDoMes = { mes: string; centavos: string; titulos: number };

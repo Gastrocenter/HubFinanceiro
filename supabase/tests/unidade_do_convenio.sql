@@ -57,6 +57,15 @@ begin
   end if;
   select count(*) into n from public.resumo_receita('1999-05', 'stella') where agrupamento = 'unidade';
   if n <> 1 then falhas := falhas || ' STELLA_SO_UMA_UNIDADE_' || n; end if;
+  -- Issue 20: no gráfico do painel, Stella + Sabin + sem unidade (líquido) = Todas, e cada parte = a aba dela.
+  if (select sum(liquido::numeric) from public.resumo_receita('1999-05') where agrupamento = 'unidade')
+     <> (select liquido::numeric from public.resumo_receita('1999-05') where agrupamento = 'total') then
+    falhas := falhas || ' UNIDADES_NAO_SOMAM_TODAS';
+  end if;
+  if (select liquido::numeric from public.resumo_receita('1999-05') where agrupamento = 'unidade' and nome = 'Albert Sabin')
+     <> (select liquido::numeric from public.resumo_receita('1999-05', 'sabin') where agrupamento = 'total') then
+    falhas := falhas || ' PARTE_SABIN_DIFERE_DA_ABA';
+  end if;
 
   -- Editar a unidade audita, muda a aba dos procedimentos e fecha a pendência.
   perform public.definir_unidade_do_convenio(v_dp_sinai, 'sabin', v_admin);

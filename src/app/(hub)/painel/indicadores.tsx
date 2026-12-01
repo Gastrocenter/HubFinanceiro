@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, CircleAlert, CircleCheck } from "lucide-react";
 import { cn } from "cn";
-import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { formatarCentavos } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { comparacaoDoMes, hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
 import { variacao } from "@/dominio/variacao";
@@ -9,8 +9,6 @@ import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   contarPendenciasAbertas,
-  lerReceitaDoMes,
-  lerReceitaPorMes,
   lerRepasseDoMes,
   lerRepasseMaisRecente,
   lerSaudeDasSincronizacoes,
@@ -43,11 +41,6 @@ async function Comparacao({
   const v = variacao(centavos, await lerComparado(contra));
   return <LinhaDeVariacao v={v} contra={rotuloDoMes(contra)} aviso={avisoDoMes(mes, mesCorrente())} className="mt-2" />;
 }
-
-const receitaLiquidaEmCentavos = async (mes: string) => {
-  const r = await lerReceitaDoMes(mes);
-  return r.procedimentos === 0 ? null : arredondarParaCentavos(r.liquido);
-};
 
 const repasseEmCentavos = async (mes: string) => {
   const r = await lerRepasseDoMes(mes);
@@ -92,31 +85,6 @@ function Indicador({
 
 export function IndicadorCarregando() {
   return <Skeleton className="min-h-36 rounded-3xl" />;
-}
-
-/** O número do último mês com dado, contra o mês de comparação da seleção comum (issue 12). */
-export async function IndicadorDeReceita({ busca }: { busca: Promise<Busca> }) {
-  const meses = await lerReceitaPorMes();
-  const atual = meses.at(-1);
-  if (!atual) {
-    return <Indicador href="/receita" fundo="amarelo" rotulo="Receita líquida" valor="—" detalhe="Nenhuma receita sincronizada" />;
-  }
-  return (
-    <Indicador
-      href={`/receita?mes=${atual.mes}`}
-      fundo="amarelo"
-      rotulo={`Receita líquida · ${rotuloDoMes(atual.mes)}`}
-      valor={formatarReais(atual.liquido)}
-      comparacao={
-        <Comparacao busca={busca} mes={atual.mes} centavos={arredondarParaCentavos(atual.liquido)} lerComparado={receitaLiquidaEmCentavos} />
-      }
-      detalhe={
-        atual.mes === mesCorrente()
-          ? `Mês em andamento · ${atual.procedimentos} procedimentos até hoje`
-          : `${atual.procedimentos} procedimentos, glosa de ${formatarReais(atual.glosa)}`
-      }
-    />
-  );
 }
 
 export async function IndicadorDeRepasse({ busca }: { busca: Promise<Busca> }) {

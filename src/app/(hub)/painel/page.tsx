@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { menuPara } from "@/dominio/menu";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
-import { hojeEmSaoPaulo, lerSelecao, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, paraQuery, type Busca } from "@/dominio/selecao";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
@@ -18,7 +18,6 @@ import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
 import {
   IndicadorCarregando,
   IndicadorDePendencias,
-  IndicadorDeReceita,
   IndicadorDeRepasse,
   IndicadorDeSincronizacoes,
 } from "./indicadores";
@@ -46,14 +45,14 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   // Só aparece o número de quem pode abrir a tela dele; a própria tela confere o acesso de novo.
   const indicadores = [
-    pode("ver_receita") && <ComCarregamento key="receita"><IndicadorDeReceita busca={busca} /></ComCarregamento>,
     pode("ver_repasse") && <ComCarregamento key="repasse"><IndicadorDeRepasse busca={busca} /></ComCarregamento>,
     pode("ver_conferencia") && <ComCarregamento key="pendencias"><IndicadorDePendencias /></ComCarregamento>,
     pode("ver_conferencia") && <ComCarregamento key="sincronizacoes"><IndicadorDeSincronizacoes /></ComCarregamento>,
   ].filter(Boolean);
 
   const hoje = hojeEmSaoPaulo();
-  const selecao = lerSelecao(await busca, hoje);
+  const endereco = await busca;
+  const selecao = lerSelecao(endereco, hoje);
   const podeVer: PodeVer = {
     contas: pode("ver_contas"),
     repasse: pode("ver_repasse"),
@@ -98,14 +97,22 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       )}
 
       {indicadores.length > 0 && (
-        <section aria-label="Indicadores" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Indicadores" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {indicadores}
         </section>
       )}
 
+      {/* Issue 20: a produção por competência fecha a primeira camada; mede produção, não dinheiro. */}
+      {pode("ver_receita") && !pode("ver_contas") && (
+        // Sem o resultado em cima, o mês e a aba do gráfico de receita ficam aqui.
+        <div className="mt-8 flex flex-col gap-3">
+          <ControleDePeriodo hoje={hoje} />
+          <AbasDeUnidade hoje={hoje} />
+        </div>
+      )}
       {pode("ver_receita") && (
         <Suspense fallback={<GraficoCarregando />}>
-          <GraficoDeReceita />
+          <GraficoDeReceita selecao={selecao} hoje={hoje} query={paraQuery(endereco)} />
         </Suspense>
       )}
 
