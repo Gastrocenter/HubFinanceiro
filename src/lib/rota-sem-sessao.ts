@@ -1,5 +1,5 @@
 /** Abertas sem login, mas o proxy ainda renova o token de quem tem sessão. */
-const ROTAS_PUBLICAS = ["/login"];
+const ROTAS_PUBLICAS = ["/login", "/convite"];
 
 /**
  * Nem passam pela sessão: as ilustrações (arquivos estáticos), os agendamentos (o agendador não tem sessão de

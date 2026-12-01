@@ -3,13 +3,13 @@ import { ehRotaSemSessao, ficaForaDaSessao } from "./rota-sem-sessao";
 
 describe("ehRotaSemSessao", () => {
   it("libera o login, as ilustrações e os agendamentos, inclusive o que está abaixo deles", () => {
-    for (const caminho of ["/login", "/login/", "/login/esqueci", "/illustrations/logo.svg", "/api/agendamentos", "/api/agendamentos/sincronizar"]) {
+    for (const caminho of ["/login", "/login/", "/login/esqueci", "/convite", "/convite/", "/illustrations/logo.svg", "/api/agendamentos", "/api/agendamentos/sincronizar"]) {
       expect(ehRotaSemSessao(caminho), caminho).toBe(true);
     }
   });
 
   it("não libera rota que só começa com o mesmo texto (code-review item 10)", () => {
-    for (const caminho of ["/login-suporte", "/loginx", "/illustrationsx", "/illustrations-admin/x", "/api/agendamentos-x", "/api/agendamentosx/y"]) {
+    for (const caminho of ["/login-suporte", "/loginx", "/convitex", "/illustrationsx", "/illustrations-admin/x", "/api/agendamentos-x", "/api/agendamentosx/y"]) {
       expect(ehRotaSemSessao(caminho), caminho).toBe(false);
     }
   });

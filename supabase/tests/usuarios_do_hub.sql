@@ -39,8 +39,8 @@ begin
     perform public.definir_perfis_do_usuario(admin_id, array['financeiro']::public.perfil[], admin_id);
     falhas := falhas || ' ULTIMO_ADMIN_REBAIXADO';
   exception when others then
-    if sqlerrm not like 'o Hub precisa de pelo menos um administrador ativo%' then
-      falhas := falhas || ' ERRO_INESPERADO_' || sqlerrm;
+    if sqlstate <> 'HUB01' then
+      falhas := falhas || ' ERRO_INESPERADO_' || sqlstate || '_' || sqlerrm;
     end if;
   end;
 
@@ -54,6 +54,14 @@ begin
     falhas := falhas || ' ATOR_NULO_PERMITIDO';
   exception when others then
     if sqlerrm not like 'ator obrigatório%' then falhas := falhas || ' ERRO_ATOR_INESPERADO_' || sqlerrm; end if;
+  end;
+
+  -- 7) quem não é administrador ativo não muda perfil
+  begin
+    perform public.definir_perfis_do_usuario(alvo_id, array['aprovador']::public.perfil[], admin_id);
+    falhas := falhas || ' ATOR_SEM_ADMIN_PERMITIDO';
+  exception when others then
+    if sqlstate <> 'HUB02' then falhas := falhas || ' ERRO_ATOR_SEM_ADMIN_' || sqlstate; end if;
   end;
 
   if falhas <> '' then

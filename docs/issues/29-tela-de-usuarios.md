@@ -37,3 +37,14 @@ Hoje criar acesso é manual: usuário no Supabase Auth e a linha em `perfis_usua
 - [ ] Toda ação da tela aparece na auditoria com quem fez e o que mudou.
 - [ ] Usuário sem `gerenciar_usuarios` não abre a rota nem consegue chamar a ação (o servidor recusa, não só esconde).
 - [ ] Raíssa e Sabrina criadas pela tela e acessando o painel — fecha o acesso que a issue 09 precisa.
+
+## Comments
+
+**01/12/2026 — implementação.** Tela, menu, busca, RPC `definir_perfis_do_usuario` (auditoria e guarda do último admin na mesma transação) e teste SQL escritos; `npm run check` verde.
+
+Desvios do texto acima, decididos na revisão:
+
+- O convite aponta para **`/convite`**, não `/login`: é a tela nova que troca o token do convite por sessão e pede a senha. Sem ela, o link caía numa página que não lê o token e o critério "a pessoa define a senha e entra" não fechava.
+- Perfis são **opcionais na criação** (o texto de "Convidar por e-mail" não os exige), para o estado "sem perfil" ser alcançável pela própria tela e não só pelo dashboard.
+
+Pendente de verificação manual/banco: aplicar a migration, rodar `supabase/tests/usuarios_do_hub.sql` (esperado `TESTE_OK`) e o advisor, conferir entrega do SMTP e o erro de e-mail já cadastrado, e criar Raíssa e Sabrina. Antes do primeiro convite, cadastrar `<origem>/convite` nas **Redirect URLs** do Supabase (Authentication → URL Configuration), senão o link cai na Site URL.

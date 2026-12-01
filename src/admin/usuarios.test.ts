@@ -54,10 +54,12 @@ describe("validarNovoUsuario", () => {
     });
   });
 
-  it("usuário sem perfil cai em /sem-acesso, então não passa", () => {
+  it("aceita convite sem perfil: a pessoa entra e cai em /sem-acesso até receber um", () => {
     expect(validarNovoUsuario({ email: "a@b.com", modo: "convite", perfis: [] })).toEqual({
-      ok: false,
-      erro: "Escolha pelo menos um perfil.",
+      ok: true,
+      email: "a@b.com",
+      modo: "convite",
+      perfis: [],
     });
   });
 

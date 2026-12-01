@@ -32,3 +32,11 @@ const PERMISSOES: Record<Perfil, readonly Acao[]> = {
 export function temPermissao(perfis: readonly Perfil[], acao: Acao): boolean {
   return perfis.some((perfil) => PERMISSOES[perfil].includes(acao));
 }
+
+/** O nome de cada perfil na tela: menu lateral e lista de usuários falam a mesma língua. */
+export const ROTULO_DO_PERFIL: Record<Perfil, string> = {
+  admin: "Administrador",
+  financeiro: "Financeiro",
+  aprovador: "Aprovador",
+  restrito: "Restrito",
+};

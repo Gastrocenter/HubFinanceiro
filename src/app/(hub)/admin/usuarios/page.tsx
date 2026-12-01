@@ -1,11 +1,9 @@
 import { Suspense } from "react";
 import { exigirAcesso } from "@/lib/sessao";
 import { lerUsuarios } from "@/admin/ler-usuarios";
+import { formatarDataHora } from "@/dominio/formatar-data";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { TabelaDeUsuarios, type UsuarioNaTela } from "./tabela-de-usuarios";
-
-const formatarAcesso = (data: Date | null) =>
-  data === null ? null : data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
 async function Conteudo() {
   const sessao = await exigirAcesso("gerenciar_usuarios");
@@ -14,7 +12,7 @@ async function Conteudo() {
     email: u.email,
     perfis: u.perfis,
     estado: u.estado,
-    ultimoAcesso: formatarAcesso(u.ultimoAcesso),
+    ultimoAcesso: u.ultimoAcesso === null ? null : formatarDataHora(u.ultimoAcesso),
   }));
 
   return (

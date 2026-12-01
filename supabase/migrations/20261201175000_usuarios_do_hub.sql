@@ -22,6 +22,14 @@ begin
     raise exception 'ator obrigatório: a auditoria precisa de quem mudou';
   end if;
 
+  -- A função não confia só na permissão da tela: quem muda perfil precisa ser administrador ativo.
+  if not exists (
+    select 1 from public.perfis_usuarios
+     where usuario_id = p_ator and perfil = 'admin' and ativo
+  ) then
+    raise exception 'quem muda perfil precisa ser administrador ativo' using errcode = 'HUB02';
+  end if;
+
   select exists (select 1 from public.perfis_usuarios where usuario_id = p_usuario)
     into tinha_linha;
 
@@ -40,7 +48,7 @@ begin
        and ativo
        and usuario_id <> p_usuario;
     if outros_admins = 0 then
-      raise exception 'o Hub precisa de pelo menos um administrador ativo';
+      raise exception 'o Hub precisa de pelo menos um administrador ativo' using errcode = 'HUB01';
     end if;
   end if;
 

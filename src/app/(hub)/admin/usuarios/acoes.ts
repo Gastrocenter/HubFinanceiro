@@ -1,45 +1,53 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { exigirAcesso } from "@/lib/sessao";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import type { Perfil } from "@/dominio/permissoes";
 import {
-  PERFIS,
   bloqueioDeUltimoAdmin,
   mensagemDaTrocaDePerfis,
+  normalizarPerfis,
   validarNovoUsuario,
 } from "@/admin/usuarios";
 import { lerUsuarios } from "@/admin/ler-usuarios";
 
-const PERFIS_VALIDOS = PERFIS.map((p) => p.valor);
+/** O endereço do Hub nesta requisição, para o convite cair na tela que define a senha. Sem ele, vale a Site URL. */
+async function enderecoDoConvite(): Promise<string | undefined> {
+  const cabecalhos = await headers();
+  const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host");
+  if (!host) return undefined;
+  const protocolo = cabecalhos.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${protocolo}://${host}/convite`;
+}
 
-/** Os perfis marcados no formulário; o que não é perfil conhecido é descartado. */
-const perfisDoFormulario = (formulario: FormData): Perfil[] =>
-  [...new Set(formulario.getAll("perfis").map(String))].filter((p): p is Perfil => PERFIS_VALIDOS.includes(p as Perfil));
+/** `raise ... using errcode` da migration: o Hub não pode ficar sem administrador ativo. */
+const CODIGO_ULTIMO_ADMIN = "HUB01";
 
 const ehUuid = (texto: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(texto);
 
-/** O erro do Auth em uma frase que a pessoa entende; o resto do detalhe fica para o log do servidor. */
-function mensagemDoAuth(mensagem: string | undefined, email: string): string {
-  const m = (mensagem ?? "").toLowerCase();
-  if (m.includes("already been registered") || m.includes("already registered") || m.includes("email_exists")) {
+/** O erro do Auth em uma frase que a pessoa entende. O código é do próprio Supabase; o texto é o reserva. */
+function mensagemDoAuth(erro: { code?: string; message?: string } | null, email: string): string {
+  const codigo = erro?.code ?? "";
+  const m = (erro?.message ?? "").toLowerCase();
+  if (codigo === "email_exists" || codigo === "user_already_exists" || m.includes("already been registered")) {
     return `Já existe um usuário com o e-mail ${email}. Use a lista abaixo para dar perfil a ele.`;
   }
-  if (m.includes("rate limit") || m.includes("too many")) {
+  if (codigo === "over_email_send_rate_limit" || codigo === "over_request_rate_limit" || m.includes("rate limit")) {
     return "O Supabase não conseguiu enviar o convite agora (limite de e-mails). Crie com senha e entregue por fora.";
   }
-  if (m.includes("invalid email") || m.includes("email address")) {
+  if (codigo === "validation_failed" || m.includes("invalid email")) {
     return "O Supabase recusou esse e-mail. Confira o endereço.";
   }
-  return `Não foi possível criar o usuário no login: ${mensagem ?? "erro desconhecido"}`;
+  return `Não foi possível criar o usuário no login: ${erro?.message ?? "erro desconhecido"}`;
 }
 
 /**
- * Cria o usuário do Hub: primeiro o login (Auth), depois os perfis. Sem perfil ele entra e cai em /sem-acesso, então
- * os perfis são obrigatórios no formulário (validarNovoUsuario). O convite manda o e-mail; com senha, o admin entrega.
+ * Cria o usuário do Hub: primeiro o login (Auth), depois os perfis. Sem perfil ele entra e cai em /sem-acesso, e a
+ * lista mostra "sem perfil" até alguém dar um. O convite manda o e-mail; com senha, o admin entrega.
  */
 export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("gerenciar_usuarios");
@@ -54,9 +62,18 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
   const db = criarClienteAdmin();
   const { data, error } =
     entrada.modo === "convite"
-      ? await db.auth.admin.inviteUserByEmail(entrada.email)
+      ? await db.auth.admin.inviteUserByEmail(entrada.email, { redirectTo: await enderecoDoConvite() })
       : await db.auth.admin.createUser({ email: entrada.email, password: entrada.senha!, email_confirm: true });
-  if (error || !data.user) return falha(mensagemDoAuth(error?.message, entrada.email));
+  if (error || !data.user) return falha(mensagemDoAuth(error, entrada.email));
+
+  // Audita a criação antes dos perfis: se a segunda etapa falhar, o login criado não fica sem rastro.
+  await registrarAuditoria({
+    usuarioId: sessao.usuarioId,
+    acao: entrada.modo === "convite" ? "usuario_convidado" : "usuario_criado",
+    entidade: "perfis_usuarios",
+    entidadeId: data.user.id,
+    detalhes: { email: entrada.email, perfis: entrada.perfis },
+  });
 
   const { error: erroDosPerfis } = await db.rpc("definir_perfis_do_usuario", {
     p_usuario: data.user.id,
@@ -69,30 +86,19 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
     return falha(`O login foi criado, mas os perfis não foram gravados: ${erroDosPerfis.message}`);
   }
 
-  await registrarAuditoria({
-    usuarioId: sessao.usuarioId,
-    acao: entrada.modo === "convite" ? "usuario_convidado" : "usuario_criado",
-    entidade: "perfis_usuarios",
-    entidadeId: data.user.id,
-    detalhes: { email: entrada.email, perfis: entrada.perfis },
-  });
-
   refresh();
+  const feito = entrada.modo === "convite" ? `Convite enviado para ${entrada.email}.` : `${entrada.email} criado, com senha provisória.`;
   return sucesso(
-    entrada.modo === "convite" ? `Convite enviado para ${entrada.email}.` : `${entrada.email} criado, com senha provisória.`,
+    entrada.perfis.length === 0
+      ? `${feito} Sem perfil, a pessoa entra e cai em /sem-acesso: dê um perfil na lista.`
+      : feito,
   );
 }
 
-/**
- * Troca os perfis de um usuário: o que foi marcado fica ativo, o que não foi fica desligado (a linha continua, para
- * a lista mostrar "desativado"). A função do banco confere o último administrador e grava a auditoria na mesma
- * transação — a tela pode estar aberta em duas abas.
- */
-export async function salvarPerfis(formulario: FormData): Promise<ResultadoDeAcao> {
+/** Aplica os perfis pedidos: confere a regra do último admin na tela, chama a função do banco e devolve o que mudou. */
+async function definirPerfis(usuarioId: string, pedidos: Perfil[]): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("gerenciar_usuarios");
-  const usuarioId = String(formulario.get("usuarioId") ?? "");
   if (!ehUuid(usuarioId)) return falha("Usuário inválido.");
-  const pedidos = perfisDoFormulario(formulario);
 
   const usuarios = await lerUsuarios();
   const alvo = usuarios.find((u) => u.usuarioId === usuarioId);
@@ -107,8 +113,11 @@ export async function salvarPerfis(formulario: FormData): Promise<ResultadoDeAca
     p_ator: sessao.usuarioId,
   });
   if (error) {
-    if (error.message.includes("pelo menos um administrador ativo")) return falha(bloqueio ?? error.message);
-    if (error.message.includes("foreign key")) return falha("Esse usuário não existe mais no login do Hub.");
+    // O código vem do `raise exception` da migration; o texto pode mudar sem quebrar a tela.
+    if (error.code === CODIGO_ULTIMO_ADMIN) {
+      return falha(bloqueio ?? "O Hub precisa de pelo menos um administrador ativo.");
+    }
+    if (error.code === "23503") return falha("Esse usuário não existe mais no login do Hub.");
     return falha(`Não foi possível salvar os perfis: ${error.message}`);
   }
 
@@ -116,4 +125,18 @@ export async function salvarPerfis(formulario: FormData): Promise<ResultadoDeAca
   const depois = (data?.depois ?? []) as Perfil[];
   refresh();
   return sucesso(mensagemDaTrocaDePerfis(antes, depois, alvo.email));
+}
+
+/**
+ * Troca os perfis de um usuário: o que foi marcado fica ativo, o que não foi fica desligado (a linha continua, para
+ * a lista mostrar "desativado"). A função do banco confere o último administrador e grava a auditoria na mesma
+ * transação — a tela pode estar aberta em duas abas.
+ */
+export async function salvarPerfis(formulario: FormData): Promise<ResultadoDeAcao> {
+  return definirPerfis(String(formulario.get("usuarioId") ?? ""), normalizarPerfis(formulario.getAll("perfis")));
+}
+
+/** Desliga todos os perfis: o login continua, mas a pessoa cai em /sem-acesso no próximo clique. */
+export async function desativarUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
+  return definirPerfis(String(formulario.get("usuarioId") ?? ""), []);
 }

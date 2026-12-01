@@ -1,4 +1,4 @@
-import type { Perfil } from "@/dominio/permissoes";
+import { ROTULO_DO_PERFIL, type Perfil } from "@/dominio/permissoes";
 
 /**
  * Tela /admin/usuarios (issue 29): as regras que decidem o que ela mostra e o que ela deixa fazer. O banco repete
@@ -6,15 +6,18 @@ import type { Perfil } from "@/dominio/permissoes";
  */
 
 export const PERFIS: readonly { valor: Perfil; rotulo: string; descricao: string }[] = [
-  { valor: "admin", rotulo: "Administrador", descricao: "Tudo, mais usuários e auditoria." },
-  { valor: "financeiro", rotulo: "Financeiro", descricao: "Contas, receita, repasses, cadastros e pendências." },
-  { valor: "aprovador", rotulo: "Aprovador", descricao: "Vê os números e aprova despesa." },
-  { valor: "restrito", rotulo: "Restrito", descricao: "Só a folha individual do próprio profissional." },
+  { valor: "admin", rotulo: ROTULO_DO_PERFIL.admin, descricao: "Tudo, mais usuários e auditoria." },
+  { valor: "financeiro", rotulo: ROTULO_DO_PERFIL.financeiro, descricao: "Contas, receita, repasses, cadastros e pendências." },
+  { valor: "aprovador", rotulo: ROTULO_DO_PERFIL.aprovador, descricao: "Vê os números e aprova despesa." },
+  { valor: "restrito", rotulo: ROTULO_DO_PERFIL.restrito, descricao: "Só a folha individual do próprio profissional." },
 ];
 
-const PERFIS_VALIDOS = PERFIS.map((p) => p.valor);
+export const rotuloDoPerfil = (perfil: Perfil): string => ROTULO_DO_PERFIL[perfil];
 
-export const rotuloDoPerfil = (perfil: Perfil): string => PERFIS.find((p) => p.valor === perfil)?.rotulo ?? perfil;
+/** Os perfis que existem, sem repetir e sem o que não é perfil: é o que chega do formulário. */
+export function normalizarPerfis(valores: readonly unknown[]): Perfil[] {
+  return [...new Set(valores.filter((v): v is Perfil => PERFIS.some((p) => p.valor === v)))];
+}
 
 /** Um usuário do Hub na lista: quem já tem login e quais perfis (só os ativos). */
 export type UsuarioComPerfis = { usuarioId: string; email: string; perfis: readonly Perfil[] };
@@ -37,9 +40,12 @@ export type UsuarioDaLista = {
   ultimoAcesso: Date | null;
 };
 
-/** O login vem do Auth (`auth.admin.listUsers`) e o acesso, de `perfis_usuarios`: um não conhece o outro. */
+/** Um login do Auth (`auth.admin.listUsers`), que não conhece os perfis. */
+export type LoginDoAuth = { id: string; email: string; ultimoAcesso: Date | null };
+
+/** O login vem do Auth e o acesso, de `perfis_usuarios`: um não conhece o outro. */
 export function montarUsuarios(
-  logins: readonly { id: string; email: string; ultimoAcesso: Date | null }[],
+  logins: readonly LoginDoAuth[],
   linhas: readonly { usuario_id: string; perfil: Perfil; ativo: boolean }[],
 ): UsuarioDaLista[] {
   const porUsuario = new Map<string, LinhaDePerfil[]>();
@@ -84,8 +90,8 @@ export function validarNovoUsuario(entrada: {
   const email = String(entrada.email ?? "").trim().toLowerCase();
   if (!ehEmail(email)) return { ok: false, erro: "Escreva um e-mail válido." };
 
-  const perfis = [...new Set(entrada.perfis.filter((p): p is Perfil => PERFIS_VALIDOS.includes(p as Perfil)))];
-  if (perfis.length === 0) return { ok: false, erro: "Escolha pelo menos um perfil." };
+  // Sem perfil é permitido: a pessoa entra e cai em /sem-acesso, e a lista mostra "sem perfil" até o admin dar um.
+  const perfis = normalizarPerfis(entrada.perfis);
 
   if (modo === "convite") return { ok: true, email, modo, perfis };
 
@@ -112,8 +118,10 @@ export function bloqueioDeUltimoAdmin(
     : null;
 }
 
-const lista = (perfis: readonly Perfil[]) =>
-  [...perfis].sort((a, b) => PERFIS_VALIDOS.indexOf(a) - PERFIS_VALIDOS.indexOf(b)).map(rotuloDoPerfil).join(", ");
+const ORDEM_DOS_PERFIS = PERFIS.map((p) => p.valor);
+
+const listarPerfis = (perfis: readonly Perfil[]) =>
+  [...perfis].sort((a, b) => ORDEM_DOS_PERFIS.indexOf(a) - ORDEM_DOS_PERFIS.indexOf(b)).map(rotuloDoPerfil).join(", ");
 
 /** O que o toast diz depois de salvar: o que entrou, o que saiu, ou que a pessoa ficou sem acesso. */
 export function mensagemDaTrocaDePerfis(antes: readonly Perfil[], depois: readonly Perfil[], email: string): string {
@@ -121,12 +129,12 @@ export function mensagemDaTrocaDePerfis(antes: readonly Perfil[], depois: readon
   const sairam = antes.filter((p) => !depois.includes(p));
 
   if (depois.length === 0) return `${email} ficou sem acesso ao Hub.`;
-  if (antes.length === 0) return `${email} voltou a ter acesso: ${lista(depois)}.`;
+  if (antes.length === 0) return `${email} voltou a ter acesso: ${listarPerfis(depois)}.`;
   if (entraram.length === 0 && sairam.length === 0) return "Os perfis já eram esses.";
 
   const partes = [
-    entraram.length > 0 ? `+ ${lista(entraram)}` : "",
-    sairam.length > 0 ? `− ${lista(sairam)}` : "",
+    entraram.length > 0 ? `+ ${listarPerfis(entraram)}` : "",
+    sairam.length > 0 ? `− ${listarPerfis(sairam)}` : "",
   ].filter(Boolean);
   return `Perfis de ${email}: ${partes.join("; ")}.`;
 }

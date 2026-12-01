@@ -2,18 +2,17 @@ import "server-only";
 import { lerTudo } from "@/lib/ler-tudo";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import type { Perfil } from "@/dominio/permissoes";
-import { montarUsuarios, type UsuarioDaLista } from "./usuarios";
+import { montarUsuarios, type LoginDoAuth, type UsuarioDaLista } from "./usuarios";
 
 const POR_PAGINA = 200;
 const MAXIMO_DE_PAGINAS = 50;
 
-type Login = { id: string; email: string; ultimoAcesso: Date | null };
 type LinhaDePerfilDoBanco = { usuario_id: string; perfil: Perfil; ativo: boolean };
 
 /** O Auth pagina; a clínica tem dezenas de usuários, mas o laço evita perder o último que passou da página. */
-async function lerLogins(): Promise<Login[]> {
+async function lerLogins(): Promise<LoginDoAuth[]> {
   const db = criarClienteAdmin();
-  const logins: Login[] = [];
+  const logins: LoginDoAuth[] = [];
   for (let pagina = 1; pagina <= MAXIMO_DE_PAGINAS; pagina++) {
     const { data, error } = await db.auth.admin.listUsers({ page: pagina, perPage: POR_PAGINA });
     if (error) throw new Error(`ler usuários do Auth: ${error.message}`);

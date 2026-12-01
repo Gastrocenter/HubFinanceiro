@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import Link from "next/link";
 import { classificarPendencia, type Categoria } from "@/conferencia/classificar-pendencia";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
+import { formatarDataHora } from "@/dominio/formatar-data";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { temPermissao } from "@/dominio/permissoes";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
@@ -58,8 +59,6 @@ const CATEGORIAS: Record<Categoria, string> = {
 const RESOLVIDAS_MOSTRADAS = 200;
 const SELECT_PENDENCIAS = "id, tipo, empresa, referencia, descricao, detalhes, estado, criado_em, resolvido_em, justificativa";
 
-const dataHora = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "nunca";
 const tipoDaExportacao = (rota: string) => (rota === ROTA_REPASSES ? "Repasses" : rota === ROTA_CONTAS ? "Contas a pagar/receber" : "Receita");
 
 async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado?: string }> }) {
@@ -147,7 +146,7 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
                 <TableRow key={`${s.empresa}:${s.rota}`} className={`${s.parado ? "bg-destructive/5" : ""}`}>
                   {variasEmpresas && <TableCell>{s.empresa}</TableCell>}
                   <TableCell>{s.nome}{s.parado && <Status tom="erro" className="ml-2">parada</Status>}</TableCell>
-                  <TableCell className="tabular-nums">{dataHora(s.ultimaConclusao)}</TableCell>
+                  <TableCell className="tabular-nums">{formatarDataHora(s.ultimaConclusao)}</TableCell>
                   <TableCell className="text-right tabular-nums">{s.falhas}</TableCell>
                   <TableCell className="min-w-64 text-xs whitespace-normal text-muted-foreground">{s.ultimoErro ? s.ultimoErro.slice(0, 200) : "—"}</TableCell>
                 </TableRow>
@@ -229,13 +228,13 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
             linhas={mostradas.map((p) => ({
               id: p.id,
               criadoEm: p.criado_em,
-              criadoEmTexto: dataHora(p.criado_em),
+              criadoEmTexto: formatarDataHora(p.criado_em),
               categoria: CATEGORIAS[p.classificacao.categoria],
               descricao: p.descricao,
               origem: p.classificacao.origem,
               resolucao:
                 estado === "resolvida"
-                  ? { tipo: "resolvida", quando: dataHora(p.resolvido_em), justificativa: p.justificativa }
+                  ? { tipo: "resolvida", quando: formatarDataHora(p.resolvido_em), justificativa: p.justificativa }
                   : !p.classificacao.resolveAMao
                     ? { tipo: "automatica" }
                     : podeResolver

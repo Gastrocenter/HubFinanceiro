@@ -8,7 +8,7 @@ import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
 import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
 import { levarSelecao } from "@/dominio/selecao";
-import type { Perfil } from "@/dominio/permissoes";
+import { ROTULO_DO_PERFIL, type Perfil } from "@/dominio/permissoes";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -32,13 +32,6 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-
-const ROTULO_DO_PERFIL: Record<Perfil, string> = {
-  admin: "Administrador",
-  financeiro: "Financeiro",
-  aprovador: "Aprovador",
-  restrito: "Restrito",
-};
 
 const iniciais = (email: string) => email.split("@")[0].slice(0, 2).toUpperCase() || "?";
 

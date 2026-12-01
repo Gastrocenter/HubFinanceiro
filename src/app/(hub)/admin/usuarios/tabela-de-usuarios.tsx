@@ -32,7 +32,7 @@ import {
   type ModoDeCriacao,
   type UsuarioComPerfis,
 } from "@/admin/usuarios";
-import { criarUsuario, salvarPerfis } from "./acoes";
+import { criarUsuario, desativarUsuario, salvarPerfis } from "./acoes";
 
 /** A lista já formatada no servidor: data não atravessa a fronteira como `Date` sem motivo. */
 export type UsuarioNaTela = UsuarioComPerfis & {
@@ -71,8 +71,16 @@ function CaixasDePerfil({ marcados, aoMudar }: { marcados: readonly Perfil[]; ao
   );
 }
 
-/** Diálogo de trocar os perfis de um usuário que já existe. */
-function EditarPerfis({ usuario, usuarios }: { usuario: UsuarioNaTela; usuarios: readonly UsuarioNaTela[] }) {
+/** Diálogo de trocar os perfis de um usuário que já existe (é também por onde se reativa). */
+function EditarPerfis({
+  usuario,
+  usuarios,
+  rotulo = "Perfis",
+}: {
+  usuario: UsuarioNaTela;
+  usuarios: readonly UsuarioNaTela[];
+  rotulo?: string;
+}) {
   const [aberto, setAberto] = useState(false);
   const [marcados, setMarcados] = useState<Perfil[]>([...usuario.perfis]);
   const bloqueio = bloqueioDeUltimoAdmin(usuarios, usuario.usuarioId, marcados);
@@ -87,8 +95,8 @@ function EditarPerfis({ usuario, usuarios }: { usuario: UsuarioNaTela; usuarios:
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          Perfis
+        <Button variant={usuario.estado === "ativo" ? "outline" : "default"} size="sm">
+          {rotulo}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -110,6 +118,41 @@ function EditarPerfis({ usuario, usuarios }: { usuario: UsuarioNaTela; usuarios:
               </Button>
             </DialogClose>
             <BotaoDeEnvio disabled={!mudou || bloqueio !== null}>Salvar perfis</BotaoDeEnvio>
+          </DialogFooter>
+        </FormularioDeAcao>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Tire o acesso agora, sem apagar o login: a pessoa cai em /sem-acesso no próximo clique. */
+function DesativarAcesso({ usuario }: { usuario: UsuarioNaTela }) {
+  const [aberto, setAberto] = useState(false);
+
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm">
+          Desativar
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <FormularioDeAcao acao={desativarUsuario} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Desativar o acesso de {usuario.email}?</DialogTitle>
+            <DialogDescription>
+              O login continua existindo, mas a pessoa perde o acesso na hora e os perfis ficam desligados. Você pode
+              reativar depois escolhendo os perfis de novo.
+            </DialogDescription>
+          </DialogHeader>
+          <input type="hidden" name="usuarioId" value={usuario.usuarioId} />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <BotaoDeEnvio variant="destructive">Desativar acesso</BotaoDeEnvio>
           </DialogFooter>
         </FormularioDeAcao>
       </DialogContent>
@@ -148,7 +191,8 @@ function NovoUsuario() {
           <DialogHeader>
             <DialogTitle>Novo usuário do Hub</DialogTitle>
             <DialogDescription>
-              E-mail e senha de acesso ao Hub. Sem perfil a pessoa entra e cai em /sem-acesso, então escolha pelo menos um.
+              E-mail e senha de acesso ao Hub. Os perfis podem ficar para depois: sem nenhum, a pessoa entra e cai
+              em /sem-acesso.
             </DialogDescription>
           </DialogHeader>
 
@@ -205,7 +249,7 @@ function NovoUsuario() {
           )}
 
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Perfis</legend>
+            <legend className="mb-2 text-sm font-medium">Perfis (opcional)</legend>
             <CaixasDePerfil marcados={perfis} aoMudar={setPerfis} />
           </fieldset>
 
@@ -215,7 +259,7 @@ function NovoUsuario() {
                 Cancelar
               </Button>
             </DialogClose>
-            <BotaoDeEnvio disabled={email.trim() === "" || perfis.length === 0}>{modo === "convite" ? "Convidar" : "Criar"}</BotaoDeEnvio>
+            <BotaoDeEnvio disabled={email.trim() === ""}>{modo === "convite" ? "Convidar" : "Criar"}</BotaoDeEnvio>
           </DialogFooter>
         </FormularioDeAcao>
       </DialogContent>
@@ -284,8 +328,15 @@ export function TabelaDeUsuarios({ usuarios, meuId }: { usuarios: UsuarioNaTela[
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{u.ultimoAcesso ?? "nunca"}</TableCell>
-                  <TableCell className="text-right">
-                    <EditarPerfis usuario={u} usuarios={usuarios} />
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <EditarPerfis
+                        usuario={u}
+                        usuarios={usuarios}
+                        rotulo={u.estado === "ativo" ? "Perfis" : u.estado === "desativado" ? "Reativar" : "Dar perfis"}
+                      />
+                      {u.estado === "ativo" && <DesativarAcesso usuario={u} />}
+                    </div>
                   </TableCell>
                 </TableRow>
               );
