@@ -20,7 +20,8 @@ export function ehDataIso(texto: string): boolean {
 // Aritmética de calendário em UTC, onde não há horário de verão: só o dia importa.
 const deIso = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const paraIso = (d: Date) => d.toISOString().slice(0, 10);
-const somarDias = (iso: string, dias: number) => {
+/** A data ISO somada de `dias` (negativo volta). */
+export const somarDias = (iso: string, dias: number) => {
   const d = deIso(iso);
   d.setUTCDate(d.getUTCDate() + dias);
   return paraIso(d);

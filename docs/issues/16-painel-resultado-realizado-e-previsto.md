@@ -51,7 +51,7 @@ Funciona no celular: em tela pequena os números ficam empilhados e legíveis.
 **Conferido em SQL.** `supabase/tests/resultado_do_mes.sql` deu TESTE_OK. Ele cobre as classes, o "vence hoje" como a vencer, as exclusões com motivo, as abas e a aba inválida. O realizado de out/2026 na aba Todas é **R$ 54.746,36** (R$ 782.841,81 recebido − R$ 728.095,45 pago), igual à soma feita à mão na tabela com as mesmas exclusões. Ficaram fora, entre outros, R$ 220.300 de transferência (dos dois lados), R$ 101.190,50 de Transição de sistema e R$ 1.671,25 de Investimento.
 
 **Revisão (01/12/2026).** Migration `20261201032705_resultado_do_mes_revisao`.
-- Vencido em aberto, como no glossário: conta em aberto com vencimento antes de hoje e até o fim do mês escolhido. Inclui o que venceu em meses anteriores e continua em aberto. Visto de 01/12, o vencido de novembro é R$ 271.875,53 a receber e R$ 282.124,52 a pagar, sem Transferência, Transição de sistema e caixa.
+- Vencido em aberto, como no glossário: conta em aberto com vencimento antes de hoje e até o fim do mês escolhido. Inclui o que venceu em meses anteriores e continua em aberto. Visto de 01/12, o vencido de novembro é R$ 271.490,53 a receber e R$ 280.625,52 a pagar, sem Transferência, Transição de sistema e caixa.
 - "Abaixo da linha" (Investimento e Retirada) é decidido no banco, numa coluna da função, e não mais por nome no TypeScript.
 - No cartão, a cor da variação segue o que ela significa: no vencido, subir é piorar. Mês futuro marca "projeção"; o corrente, "parcial".
 - O "hoje" vai do servidor para a função, e não sai do relógio do banco.

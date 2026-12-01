@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId } from "react";
 import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { TooltipDoGrafico } from "@/components/tooltip-do-grafico";
 
 /** Uma barra: o número só desenha; o texto (do valor exato, formatado no servidor) é o que se lê (ADR-0004). */
 export type BarraDeReceita = {
@@ -57,13 +58,9 @@ export function BarrasDeReceita({ barras }: { barras: BarraDeReceita[] }) {
               const barra = active ? (payload?.[0]?.payload as BarraDeReceita | undefined) : undefined;
               if (!barra) return null;
               return (
-                <div className="rounded-lg bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md">
-                  <p className="font-medium">
-                    {barra.rotulo}
-                    {barra.emAndamento && " · em andamento"}
-                  </p>
-                  <p className="tabular-nums">{barra.texto}</p>
-                </div>
+                <TooltipDoGrafico titulo={`${barra.rotulo}${barra.emAndamento ? " · em andamento" : ""}`}>
+                  <p>{barra.texto}</p>
+                </TooltipDoGrafico>
               );
             }}
           />

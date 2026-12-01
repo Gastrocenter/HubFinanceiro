@@ -73,6 +73,9 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   convenio_na_aba: { p_unidade: "sabin", p_aba: "todas" },
   validar_aba: { p_aba: "todas" },
   resultado_do_mes: { p_mes: "2026-10", p_aba: "todas", p_hoje: "2026-10-15" },
+  contas_do_resultado: { p_aba: "todas" },
+  realizado_por_mes: { p_aba: "todas", p_de: "2026-01", p_ate: "2026-10" },
+  realizado_por_categoria: { p_mes: "2026-10", p_aba: "todas" },
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {

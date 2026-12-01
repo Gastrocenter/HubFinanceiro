@@ -1,4 +1,4 @@
-import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { centavosParaDesenho, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +44,7 @@ export async function GraficoDeReceita() {
     mes: m.mes,
     rotulo: rotuloDoMes(m.mes),
     // Só geometria (ADR-0004): centavos inteiros, e líquido negativo desenha barra zerada; o texto sai da soma exata.
-    altura: Math.max(0, Number(arredondarParaCentavos(m.liquido))),
+    altura: Math.max(0, centavosParaDesenho(m.liquido)),
     texto: formatarReais(m.liquido),
     emAndamento: m.mes === emAndamento,
     href: `/receita?mes=${m.mes}`,

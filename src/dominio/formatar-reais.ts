@@ -10,6 +10,14 @@ export function arredondarParaCentavos(valor: ValorExato): bigint {
   return negativo ? -total : total;
 }
 
+/**
+ * Centavos como `number`, SÓ para geometria de gráfico (altura, largura, faixa): nunca conta nem texto. É o único lugar
+ * da exceção ao `Number` sobre dinheiro (CODING_STANDARDS).
+ */
+export function centavosParaDesenho(valor: ValorExato): number {
+  return Number(arredondarParaCentavos(valor));
+}
+
 /** "566865.90" → "R$ 566.865,90". Sem ponto flutuante em nenhum passo. */
 export function formatarReais(valor: ValorExato | null): string {
   if (valor === null) return "—";

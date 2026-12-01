@@ -8,6 +8,10 @@ import { hojeEmSaoPaulo, lerSelecao, type Busca } from "@/dominio/selecao";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
+import { EntradasESaidas } from "./entradas-e-saidas";
+import { ParaOndeVai } from "./para-onde-vai";
+import { Cascata } from "./cascata";
+import { QuadroCarregando, QuadroDeAcoes, type PodeVer } from "./quadro-de-acoes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
@@ -50,6 +54,12 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   const hoje = hojeEmSaoPaulo();
   const selecao = lerSelecao(await busca, hoje);
+  const podeVer: PodeVer = {
+    contas: pode("ver_contas"),
+    repasse: pode("ver_repasse"),
+    conferencia: pode("ver_conferencia"),
+    categorias: pode("revisar_cadastros"),
+  };
 
   return (
     <>
@@ -66,6 +76,24 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           <Suspense fallback={<ResultadoCarregando />}>
             <ResultadoDoMes selecao={selecao} />
           </Suspense>
+          {/* Issues 17 e 18: de onde vem e para onde vai, com as mesmas exclusões do resultado. */}
+          <div className="mt-6 grid gap-4 lg:grid-cols-5">
+            <div className="lg:col-span-3">
+              <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
+                <EntradasESaidas selecao={selecao} hoje={hoje} />
+              </Suspense>
+            </div>
+            <div className="lg:col-span-2">
+              <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
+                <ParaOndeVai selecao={selecao} hoje={hoje} />
+              </Suspense>
+            </div>
+          </div>
+          <div className="mt-4">
+            <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
+              <Cascata selecao={selecao} hoje={hoje} />
+            </Suspense>
+          </div>
         </section>
       )}
 
@@ -79,6 +107,19 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <Suspense fallback={<GraficoCarregando />}>
           <GraficoDeReceita />
         </Suspense>
+      )}
+
+      {/* "O que fazer hoje" (issue 19): cada cartão só para quem abre a tela dele. */}
+      {(podeVer.contas || podeVer.repasse || podeVer.conferencia || podeVer.categorias) && (
+        <section aria-labelledby="o-que-fazer-hoje" className="mt-10">
+          <h2 id="o-que-fazer-hoje" className="text-lg font-semibold">O que fazer hoje</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Os cartões mudam de coluna sozinhos, pela data e pela situação no ProDoctor. Contas da aba escolhida.
+          </p>
+          <Suspense fallback={<QuadroCarregando />}>
+            <QuadroDeAcoes aba={selecao.aba} hoje={hoje} pode={podeVer} />
+          </Suspense>
+        </section>
       )}
 
       {atalhos.length === 0 ? (
