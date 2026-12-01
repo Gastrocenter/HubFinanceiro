@@ -13,8 +13,20 @@ Sistema de gestão clínica e fonte operacional dos dados (atendimentos, procedi
 _Avoid_: PD (exceto na chave de idempotência)
 
 **Omie**:
-ERP financeiro/contábil que será adotado depois da validação do Hub. Ainda não é usado pela clínica.
+ERP financeiro/contábil contratado e ainda não usado. Entra depois da validação do Hub como registro do dinheiro: recebe do Hub o que o usuário enviar e devolve a baixa e a conciliação bancária (ADR-0006).
 _Avoid_: ERP
+
+**App do Omie**:
+Cada empresa no Omie, com credenciais próprias. Há um por unidade: Stella Central (com a TNI) e Albert Sabin.
+_Avoid_: Conta Omie, instância
+
+**Fila do Omie**:
+As contas do ProDoctor e os repasses que ainda não foram enviados ao Omie ou que mudaram depois do envio. Só o usuário do Hub, com a permissão "enviar ao Omie", manda o que está nela.
+_Avoid_: Integração automática
+
+**Data de corte**:
+O primeiro dia do mês a partir do qual um app do Omie é a fonte da baixa no Hub. Antes dela, vale a situação no ProDoctor.
+_Avoid_: Go-live, virada
 
 **Payload bruto**:
 A resposta original de uma API guardada sem alteração, para permitir reprocessar quando a regra mudar.
