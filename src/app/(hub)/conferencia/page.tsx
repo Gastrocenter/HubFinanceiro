@@ -107,7 +107,7 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-6xl p-8">
       <h1 className="text-2xl font-semibold">Conferência</h1>
 
       {(paradas.length > 0 || naoBatem.length > 0) && (

@@ -35,7 +35,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   for (const l of linhas) if (l.categoriaId !== null) usoPorCategoria.set(l.categoriaId, (usoPorCategoria.get(l.categoriaId) ?? 0) + 1);
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
       <h1 className="text-2xl font-semibold">Categorias</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Cada item do plano financeiro do ProDoctor, sem o sufixo da unidade, cai numa categoria do Hub. É a categoria que

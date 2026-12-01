@@ -195,7 +195,7 @@ export function DataTable<TData extends RowData>({
   const selecionadas = table.getFilteredSelectedRowModel().rows.length;
 
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       {(busca || escolherColunas) && (
         <div className="flex items-center gap-2">
           {busca && (

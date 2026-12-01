@@ -16,7 +16,7 @@ export function EsqueletoDeTela({
   largura?: string;
 }) {
   return (
-    <div className={`mx-auto ${largura} p-8 pt-4`} aria-busy="true" aria-label="Carregando">
+    <div className={`mx-auto w-full min-w-0 ${largura} p-8 pt-4`} aria-busy="true" aria-label="Carregando">
       <Skeleton className="h-8 w-72" />
       <Skeleton className="mt-3 h-4 w-full max-w-xl" />
       {filtros && (

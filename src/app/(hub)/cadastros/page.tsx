@@ -87,7 +87,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   const comSugestao = linhas.filter((l) => l.revisado_em === null && sugestoes.get(l.id)?.sugestao);
 
   return (
-    <div className="mx-auto max-w-4xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-4xl p-8">
       <h1 className="text-2xl font-semibold">Cadastros e de-para</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Vindos do ProDoctor. Cadastro novo fica &quot;a revisar&quot; até alguém confirmar.

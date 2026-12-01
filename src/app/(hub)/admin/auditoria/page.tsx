@@ -15,7 +15,7 @@ async function Conteudo() {
   if (error) throw new Error(error.message);
 
   return (
-    <div className="mx-auto max-w-4xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-4xl p-8">
       <h1 className="text-2xl font-semibold">Log de auditoria</h1>
       <p className="mt-1 text-sm text-muted-foreground">Últimos 100 eventos. O log só aceita inserção.</p>
       {(data ?? []).length === 0 ? (

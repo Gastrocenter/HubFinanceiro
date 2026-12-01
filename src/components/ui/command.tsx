@@ -59,7 +59,8 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
-        {children}
+        {/* Campo, lista e itens do cmdk só existem dentro de <Command>: sem ele, abrir o diálogo derruba a tela. */}
+        <Command>{children}</Command>
       </DialogContent>
     </Dialog>
   )

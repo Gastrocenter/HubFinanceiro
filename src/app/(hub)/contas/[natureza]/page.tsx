@@ -148,7 +148,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
   ] as const;
 
   return (
-    <div className="mx-auto max-w-7xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-7xl p-8">
       <ControleDePeriodo hoje={hoje} className="mb-6" />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -181,7 +181,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
         ))}
       </dl>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[18rem_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <MenuDeCategorias caminho={caminho} filtros={filtros} hoje={hoje} categorias={categorias} efetivado={t.efetivado} />
         <TabelaDeContas
           contas={contas}

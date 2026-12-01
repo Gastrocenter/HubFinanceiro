@@ -33,7 +33,8 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<BarraLateralCarregando />}>
           <BarraComSessao />
         </Suspense>
-        <SidebarInset className="bg-background">
+        {/* min-w-0 aqui e w-full min-w-0 no container de cada tela: tabela larga rola dentro dela, nunca a página. */}
+        <SidebarInset className="min-w-0 bg-background">
           <header className="flex h-14 shrink-0 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" aria-label="Mostrar ou esconder o menu" />
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />

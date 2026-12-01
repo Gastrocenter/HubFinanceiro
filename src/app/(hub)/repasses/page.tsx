@@ -78,7 +78,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const pendentes = (aRepassar ?? []) as ARepassar[];
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
       <h1 className="text-2xl font-semibold">Repasse ao profissional</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Lotes do ProDoctor pela data do repasse. Um título por profissional e lote; o valor é o repassado ao profissional

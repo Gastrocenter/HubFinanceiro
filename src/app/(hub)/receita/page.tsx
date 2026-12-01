@@ -42,7 +42,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const disponiveis = (meses ?? []) as string[];
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
       <h1 className="text-2xl font-semibold">Receita por competência</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Procedimentos do ProDoctor pela data do atendimento. Líquido = bruto − glosa + recuperado.
