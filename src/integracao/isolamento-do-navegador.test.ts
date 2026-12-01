@@ -36,12 +36,12 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   aplicar_plano_de_cadastro: { p_empresa: "X", p_tipo: "unidade", p_plano: {} },
   aplicar_mes_de_procedimentos: { p_empresa: "X", p_mes: "2026-10", p_diferenca: {} },
   conferir_receita_do_job: { p_job_id: 1 },
-  resumo_receita: { p_mes: "2026-10" },
+  resumo_receita: { p_mes: "2026-10", p_aba: "todas" },
   meses_com_receita: {},
   aplicar_mes_de_repasses: { p_empresa: "X", p_mes: "2026-10", p_diferenca: {} },
   conferir_repasse_do_job: { p_job_id: 1 },
-  resumo_repasses: { p_mes: "2026-10" },
-  a_repassar: {},
+  resumo_repasses: { p_mes: "2026-10", p_aba: "todas" },
+  a_repassar: { p_aba: "todas" },
   meses_com_repasse: {},
   integridade_das_exportacoes: {},
   resolver_pendencia: { p_id: 1, p_usuario: "00000000-0000-0000-0000-000000000000", p_justificativa: "x" },
@@ -68,6 +68,10 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   totais_contas_filtradas: filtrosDeTeste,
   resumo_por_categoria: filtrosDeTeste,
   conferir_itens_sem_categoria: {},
+  conferir_convenios_sem_unidade: {},
+  definir_unidade_do_convenio: { p_de_para_id: 1, p_unidade: "sabin", p_usuario: "00000000-0000-0000-0000-000000000000" },
+  convenio_na_aba: { p_unidade: "sabin", p_aba: "todas" },
+  validar_aba: { p_aba: "todas" },
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {

@@ -68,6 +68,16 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         resolveAMao: false,
       };
     }
+    case "convenio_sem_unidade":
+      // Fecha sozinha quando o convênio ganha unidade em Cadastros (issue 13); o banco recusa resolver à mão.
+      return {
+        categoria: "de_para",
+        origem: {
+          texto: `Convênio “${comoTexto(detalhes.nome) || referencia}” sem unidade`,
+          link: "/cadastros?tipo=convenio&filtro=sem-unidade",
+        },
+        resolveAMao: false,
+      };
     case "repasse_sumiu": {
       const lote = referencia.split(":")[3];
       return {

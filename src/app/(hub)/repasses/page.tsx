@@ -55,7 +55,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const db = criarClienteAdmin();
   const [{ data: meses, error: e1 }, { data: aRepassar, error: e2 }] = await Promise.all([
     db.rpc("meses_com_repasse"),
-    db.rpc("a_repassar"),
+    db.rpc("a_repassar", { p_aba: aba }),
   ]);
   if (e1) throw new Error(e1.message);
   if (e2) throw new Error(e2.message);
@@ -66,7 +66,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   let linhas: Linha[] = [];
   if (mes) {
-    const { data, error } = await db.rpc("resumo_repasses", { p_mes: mes });
+    const { data, error } = await db.rpc("resumo_repasses", { p_mes: mes, p_aba: aba });
     if (error) throw new Error(error.message);
     linhas = (data ?? []) as Linha[];
   }
@@ -81,12 +81,13 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       <h1 className="text-2xl font-semibold">Repasse ao profissional</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Lotes do ProDoctor pela data do repasse. Um título por profissional e lote; o valor é o repassado ao profissional
-        calculado pelo ProDoctor, arredondado uma vez no total do título.
+        calculado pelo ProDoctor, arredondado uma vez no total do título. Numa aba de unidade, o título entra só com os
+        procedimentos dos convênios dela.
       </p>
       <ControleDePeriodo hoje={hoje} className="mt-6" />
       <AbasDeUnidade hoje={hoje} className="mt-4" />
 
-      <AvisoDeUnidade aba={aba}>
+      <AvisoDeUnidade aba={aba} />
       {mes ? (
         <>
 
@@ -221,7 +222,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
         )}
       </section>
-      </AvisoDeUnidade>
     </div>
   );
 }

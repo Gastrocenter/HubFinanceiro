@@ -94,9 +94,18 @@ describe("classificarPendencia", () => {
     ).toEqual({ texto: "Item “CPRE” (a receber) sem categoria", link: "/cadastros/categorias?natureza=receber" });
   });
 
+  it("convênio sem unidade aponta para Cadastros → Convênios sem unidade e não se resolve à mão (issue 13)", () => {
+    expect(classificarPendencia({ tipo: "convenio_sem_unidade", referencia: "82", detalhes: { nome: "Sabin Sinai", convenio_id: 82 } })).toEqual({
+      categoria: "de_para",
+      origem: { texto: "Convênio “Sabin Sinai” sem unidade", link: "/cadastros?tipo=convenio&filtro=sem-unidade" },
+      resolveAMao: false,
+    });
+  });
+
   it("todo tipo que o Hub cria tem tratamento próprio (nenhum cai em 'outra')", () => {
     const tipos = [
       "procedimento_sumiu", "repasse_sumiu", "repasse_sem_procedimento", "glosa_apos_repasse", "conta_sumiu", "item_sem_categoria",
+      "convenio_sem_unidade",
       "unidade_sem_par", "profissional_sem_par", "profissional_ambiguo", "convenio_sem_par", "convenio_ambiguo",
     ];
     for (const tipo of tipos) {

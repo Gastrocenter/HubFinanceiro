@@ -1,30 +1,19 @@
-import { Building2 } from "lucide-react";
+import Link from "next/link";
 import type { Aba } from "@/dominio/selecao";
-import { Vazio } from "@/components/vazio";
 
 /**
- * Receita e repasse ainda não separam a Albert Sabin (todo procedimento vem do local Stella Central; a separação
- * pelo convênio é a issue 13). Até lá a aba Albert Sabin avisa em vez de ficar vazia, e Stella Central diz que
- * mostra as duas unidades.
+ * Na receita e nos repasses, a unidade vem do convênio (issue 13). Numa aba de unidade, lembra que o convênio sem
+ * unidade só entra em Todas, e leva a quem pode corrigir.
  */
-export function AvisoDeUnidade({ aba, children }: { aba: Aba; children: React.ReactNode }) {
-  if (aba === "sabin") {
-    return (
-      <Vazio
-        icone={Building2}
-        titulo="Produção da Albert Sabin ainda não separada no Hub"
-        descricao="Todo procedimento chega do ProDoctor no local Stella Central. A separação pelo convênio vem a seguir; até lá, a aba Todas mostra as duas unidades juntas."
-      />
-    );
-  }
+export function AvisoDeUnidade({ aba }: { aba: Aba }) {
+  if (aba === "todas") return null;
   return (
-    <>
-      {aba === "stella" && (
-        <p className="mt-4 rounded-xl border border-dashed px-4 py-2 text-sm text-muted-foreground">
-          Até o Hub separar a Albert Sabin pelo convênio, Stella Central mostra a produção das duas unidades.
-        </p>
-      )}
-      {children}
-    </>
+    <p className="mt-4 text-sm text-muted-foreground">
+      Separado pela unidade do convênio. Convênio sem unidade aparece só na aba Todas;{" "}
+      <Link href="/cadastros?tipo=convenio&filtro=sem-unidade" className="underline">
+        ver convênios sem unidade
+      </Link>
+      .
+    </p>
   );
 }

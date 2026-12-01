@@ -4,7 +4,9 @@ import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-t
 import { Status, type Tom } from "@/components/status";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import type { SinaisComSugestao } from "@/cadastros/sinais";
-import { revisarCadastro } from "./acoes";
+import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
+import { ROTULO_DA_ABA } from "@/dominio/selecao";
+import { definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
 
 /** Uma linha do de-para pronta para a tela; a situação já vem decidida do servidor. */
 export type LinhaDeCadastro = {
@@ -16,6 +18,8 @@ export type LinhaDeCadastro = {
   sinais: SinaisComSugestao | null;
   revisado: boolean;
   medico: boolean | null;
+  /** Só para convênio (issue 13). */
+  unidade: UnidadeDoConvenio;
 };
 
 function Sinais({ sinais }: { sinais: SinaisComSugestao | null }) {
@@ -74,6 +78,35 @@ function RevisaoSimples({ linha }: { linha: LinhaDeCadastro }) {
   );
 }
 
+const OPCOES_DE_UNIDADE = [
+  { valor: "stella", rotulo: ROTULO_DA_ABA.stella },
+  { valor: "sabin", rotulo: ROTULO_DA_ABA.sabin },
+  { valor: "", rotulo: "Sem unidade" },
+] as const;
+
+/** A unidade do convênio, com a escolhida marcada. Trocar audita e muda a aba dos procedimentos dele (issue 13). */
+function UnidadeDoConvenioNaTabela({ linha }: { linha: LinhaDeCadastro }) {
+  const atual = linha.unidade ?? "";
+  return (
+    <FormularioDeAcao acao={definirUnidadeDoConvenio} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={linha.id} />
+      {linha.unidade === null && <Status tom="atencao">Sem unidade</Status>}
+      {OPCOES_DE_UNIDADE.filter((o) => o.valor !== "" || linha.unidade !== null).map((o) => (
+        <BotaoDeEnvio
+          key={o.valor}
+          name="unidade"
+          value={o.valor}
+          size="sm"
+          variant={o.valor === atual ? "default" : "outline"}
+          aria-pressed={o.valor === atual}
+        >
+          {o.rotulo}
+        </BotaoDeEnvio>
+      ))}
+    </FormularioDeAcao>
+  );
+}
+
 const c = colunasDe<LinhaDeCadastro>();
 
 const nome = c.accessor("nome", {
@@ -111,6 +144,19 @@ const colunasDeProfissional = c.columns([
   c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoDeProfissional linha={row.original} /> }),
 ]);
 
+const colunasDeConvenio = c.columns([
+  nome,
+  codigo,
+  situacao,
+  c.accessor((l) => (l.unidade ? ROTULO_DA_ABA[l.unidade] : "Sem unidade"), {
+    id: "unidade",
+    meta: { rotulo: "Unidade" },
+    header: ({ column }) => <DataTableColumnHeader column={column} titulo="Unidade" />,
+    cell: ({ row }) => <UnidadeDoConvenioNaTabela linha={row.original} />,
+  }),
+  c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoSimples linha={row.original} /> }),
+]);
+
 const colunasSimples = c.columns([
   nome,
   codigo,
@@ -118,11 +164,13 @@ const colunasSimples = c.columns([
   c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoSimples linha={row.original} /> }),
 ]);
 
-export function TabelaDeCadastros({ linhas, profissional }: { linhas: LinhaDeCadastro[]; profissional: boolean }) {
+const COLUNAS = { profissional: colunasDeProfissional, convenio: colunasDeConvenio, unidade: colunasSimples };
+
+export function TabelaDeCadastros({ linhas, tipo }: { linhas: LinhaDeCadastro[]; tipo: keyof typeof COLUNAS }) {
   return (
     <DataTable
       className="mt-3"
-      columns={profissional ? colunasDeProfissional : colunasSimples}
+      columns={COLUNAS[tipo]}
       data={linhas}
       getRowId={(l) => String(l.id)}
       busca={{ placeholder: "Buscar nome, código ou especialidade…" }}

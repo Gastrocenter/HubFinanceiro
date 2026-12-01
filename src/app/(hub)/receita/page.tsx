@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
-import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
@@ -49,8 +49,8 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       </p>
       <ControleDePeriodo hoje={hoje} className="mt-6" />
       <AbasDeUnidade hoje={hoje} className="mt-4" />
-      <AvisoDeUnidade aba={aba}>
-        {disponiveis.length === 0 ? (
+      <AvisoDeUnidade aba={aba} />
+      {disponiveis.length === 0 ? (
           <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
         ) : !disponiveis.includes(mes) ? (
           <MesSemDados
@@ -61,15 +61,14 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
             oQue="receita"
           />
         ) : (
-          <ReceitaDoMes mes={mes} />
+          <ReceitaDoMes mes={mes} aba={aba} />
         )}
-      </AvisoDeUnidade>
     </div>
   );
 }
 
-async function ReceitaDoMes({ mes }: { mes: string }) {
-  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes });
+async function ReceitaDoMes({ mes, aba }: { mes: string; aba: Aba }) {
+  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
   if (error) throw new Error(error.message);
   const linhas = (data ?? []) as Linha[];
   const total = linhas.find((l) => l.agrupamento === "total");
@@ -92,8 +91,9 @@ async function ReceitaDoMes({ mes }: { mes: string }) {
       )}
       <p className="mt-2 text-xs text-muted-foreground">{total?.linhas ?? 0} procedimentos em {rotuloDoMes(mes)}</p>
 
-      <Tabela titulo="Por unidade" linhas={unidades} total={total} />
-      <Tabela titulo="Por profissional" linhas={profissionais} total={total} mostrarMedico />
+      {/* Numa aba de unidade, a tabela por unidade teria uma linha só: aparece em Todas, com a linha "Sem unidade". */}
+      {aba === "todas" && <Tabela titulo="Por unidade" linhas={unidades} total={total} />}
+      <Tabela titulo="Por profissional" linhas={profissionais} total={total} profissional />
     </>
   );
 }
@@ -102,13 +102,14 @@ function Tabela({
   titulo,
   linhas,
   total,
-  mostrarMedico = false,
+  profissional = false,
 }: {
   titulo: string;
   linhas: Linha[];
   /** Linha "total" do banco: os grupos particionam a mesma base, então somam exatamente isto. */
   total?: Linha;
-  mostrarMedico?: boolean;
+  /** Por profissional: marca quem está sem de-para ou a revisar. A linha de unidade (do convênio) não tem id. */
+  profissional?: boolean;
 }) {
   return (
     <section className="mt-8">
@@ -126,14 +127,14 @@ function Tabela({
           </TableHeader>
           <TableBody>
             {linhas.map((l) => (
-              <TableRow key={`${l.agrupamento}-${l.id ?? "sem"}`}>
+              <TableRow key={`${l.agrupamento}-${l.id ?? l.nome}`}>
                 <TableCell>
                   {l.nome}
-                  {l.id === null && <Status tom="erro" className="ml-2">sem de-para</Status>}
-                  {mostrarMedico && l.id !== null && l.eh_medico === null && (
+                  {profissional && l.id === null && <Status tom="erro" className="ml-2">sem de-para</Status>}
+                  {profissional && l.id !== null && l.eh_medico === null && (
                     <Status tom="atencao" className="ml-2">a revisar</Status>
                   )}
-                  {mostrarMedico && l.eh_medico === false && (
+                  {profissional && l.eh_medico === false && (
                     <Status tom="neutro" className="ml-2">não é médico</Status>
                   )}
                 </TableCell>

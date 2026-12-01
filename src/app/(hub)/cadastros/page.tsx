@@ -13,6 +13,7 @@ import { Lightbulb, ListChecks } from "lucide-react";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
 
 const TIPOS = [
   { valor: "profissional", rotulo: "Profissionais" },
@@ -30,11 +31,29 @@ type Linha = {
   visto_na_ultima_sync: boolean;
   revisado_em: string | null;
   profissionais: { eh_medico: boolean | null } | null;
+  convenios: { unidade: UnidadeDoConvenio } | null;
 };
 
 type Filtros = { tipo?: string; filtro?: string };
 
-function href(tipo: Tipo, filtro: string) {
+/** "Sem unidade" só existe para convênio (issue 13): é onde a pendência de convênio sem unidade leva. */
+type Filtro = "a-revisar" | "todos" | "sem-unidade";
+
+const TEXTO_DO_FILTRO: Record<Filtro, { contagem: string; vazio: string; descricaoDoVazio: string }> = {
+  "a-revisar": {
+    contagem: "a revisar",
+    vazio: "Nada a revisar",
+    descricaoDoVazio: "Cadastro novo do ProDoctor aparece aqui na próxima sincronização.",
+  },
+  todos: { contagem: "no total", vazio: "Nenhum cadastro", descricaoDoVazio: "Ainda não veio cadastro deste tipo do ProDoctor." },
+  "sem-unidade": {
+    contagem: "sem unidade",
+    vazio: "Todo convênio tem unidade",
+    descricaoDoVazio: "Convênio novo sem unidade reconhecível no nome aparece aqui na próxima sincronização.",
+  },
+};
+
+function href(tipo: Tipo, filtro: Filtro) {
   return `/cadastros?tipo=${tipo}&filtro=${filtro}`;
 }
 
@@ -42,17 +61,26 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   await exigirAcesso("revisar_cadastros");
   const filtros = await busca;
   const tipo: Tipo = TIPOS.some((t) => t.valor === filtros.tipo) ? (filtros.tipo as Tipo) : "profissional";
-  const soARevisar = filtros.filtro !== "todos";
+  const filtro: Filtro =
+    filtros.filtro === "todos" ? "todos" : filtros.filtro === "sem-unidade" && tipo === "convenio" ? "sem-unidade" : "a-revisar";
+  const semUnidade = filtro === "sem-unidade";
+  const soARevisar = filtro === "a-revisar";
 
   const db = criarClienteAdmin();
   const linhas = await lerTudo<Linha>((de, ate) => {
     let consulta = db
       .from("de_para")
-      .select("id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(eh_medico)")
+      .select(
+        `id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(eh_medico), ${
+          semUnidade ? "convenios!inner(unidade)" : "convenios(unidade)"
+        }`,
+      )
       .eq("tipo", tipo)
       .order("nome_origem")
       .order("id");
     if (soARevisar) consulta = consulta.is("revisado_em", null);
+    // Os mesmos da pendência: sem unidade e vistos na última sincronização.
+    if (semUnidade) consulta = consulta.is("convenios.unidade", null).eq("visto_na_ultima_sync", true);
     return consulta.range(de, ate).returns<Linha[]>();
   }, "ler cadastros");
   const sugestoes = tipo === "profissional" ? await carregarSugestoes(db) : new Map<number, SinaisComSugestao>();
@@ -78,10 +106,21 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         ))}
         <span className="mx-2 self-center text-muted-foreground/70">|</span>
         <Link href={href(tipo, "a-revisar")} className={soARevisar ? "font-semibold underline" : "underline"}>A revisar</Link>
-        <Link href={href(tipo, "todos")} className={!soARevisar ? "font-semibold underline" : "underline"}>Todos</Link>
+        <Link href={href(tipo, "todos")} className={filtro === "todos" ? "font-semibold underline" : "underline"}>Todos</Link>
+        {tipo === "convenio" && (
+          <Link href={href(tipo, "sem-unidade")} className={semUnidade ? "font-semibold underline" : "underline"}>Sem unidade</Link>
+        )}
       </nav>
 
-      <p className="mt-4 text-sm text-muted-foreground">{linhas.length} {soARevisar ? "a revisar" : "no total"}</p>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {linhas.length} {TEXTO_DO_FILTRO[filtro].contagem}
+      </p>
+      {tipo === "convenio" && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          A unidade do convênio separa a receita e os repasses nas abas Stella Central e Albert Sabin. Convênio sem
+          unidade aparece só na aba Todas.
+        </p>
+      )}
 
       {comSugestao.length > 0 && (
         <FormularioDeAcao acao={aceitarSugestoes} className="mt-4">
@@ -111,13 +150,13 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
       {linhas.length === 0 ? (
         <Vazio
           icone={ListChecks}
-          titulo={soARevisar ? "Nada a revisar" : "Nenhum cadastro"}
-          descricao={soARevisar ? "Cadastro novo do ProDoctor aparece aqui na próxima sincronização." : "Ainda não veio cadastro deste tipo do ProDoctor."}
+          titulo={TEXTO_DO_FILTRO[filtro].vazio}
+          descricao={TEXTO_DO_FILTRO[filtro].descricaoDoVazio}
         />
       ) : (
         <TabelaDeCadastros
           key={tipo}
-          profissional={tipo === "profissional"}
+          tipo={tipo}
           linhas={linhas.map((l) => ({
             id: l.id,
             nome: l.nome_origem,
@@ -126,6 +165,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
             sinais: sugestoes.get(l.id) ?? null,
             revisado: l.revisado_em !== null,
             medico: l.profissionais?.eh_medico ?? null,
+            unidade: l.convenios?.unidade ?? null,
           }))}
         />
       )}

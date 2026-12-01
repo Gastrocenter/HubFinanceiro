@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
-import { ABAS, lerSelecao, mesDe, mesesDoControle, mudarSelecao, somarMeses, type Aba, type Selecao } from "@/dominio/selecao";
+import { ABAS, ROTULO_DA_ABA, lerSelecao, mesDe, mesesDoControle, mudarSelecao, somarMeses, type Selecao } from "@/dominio/selecao";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -98,8 +98,6 @@ export function ControleDePeriodo({ hoje, className }: { hoje: string; className
     </div>
   );
 }
-
-const ROTULO_DA_ABA: Record<Aba, string> = { stella: "Stella Central", sabin: "Albert Sabin", todas: "Todas" };
 
 /** Abas de unidade comuns (issue 12): Stella Central (com a TNI), Albert Sabin e Todas. Trocar mantém o resto. */
 export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: string }) {

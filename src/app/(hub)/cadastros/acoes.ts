@@ -7,6 +7,8 @@ import { sugestoesAplicaveis } from "@/cadastros/sugestoes-aplicaveis";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerTudo } from "@/lib/ler-tudo";
+import { ROTULO_DA_ABA } from "@/dominio/selecao";
+import { lerUnidadePedida } from "@/cadastros/unidade-do-convenio";
 
 /** Revisa um cadastro do de-para. Para profissional, `medico` diz se é médico (D-J). */
 export async function revisarCadastro(formulario: FormData): Promise<ResultadoDeAcao> {
@@ -23,6 +25,24 @@ export async function revisarCadastro(formulario: FormData): Promise<ResultadoDe
   if (error) return falha(`Não foi possível revisar: ${error.message}`);
   refresh();
   return sucesso(medico === "sim" ? "Marcado como médico." : medico === "nao" ? "Marcado como não médico." : "Cadastro confirmado.");
+}
+
+/** Corrige a unidade de um convênio (issue 13). Só admin e financeiro (`revisar_cadastros`); auditado no banco. */
+export async function definirUnidadeDoConvenio(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const id = Number(formulario.get("id"));
+  const unidade = lerUnidadePedida(formulario.get("unidade"));
+  if (!Number.isInteger(id)) return falha("Convênio inválido.");
+  if (unidade === undefined) return falha("Unidade inválida.");
+
+  const { error } = await criarClienteAdmin().rpc("definir_unidade_do_convenio", {
+    p_de_para_id: id,
+    p_unidade: unidade,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Não foi possível mudar a unidade: ${error.message}`);
+  refresh();
+  return sucesso(unidade === null ? "Convênio sem unidade: aparece só na aba Todas." : `Convênio ligado a ${ROTULO_DA_ABA[unidade]}.`);
 }
 
 /**

@@ -21,9 +21,28 @@ Toda a receita (32.446 procedimentos) e todo o repasse (15.437) estão no local 
 - As abas da issue 12 passam a filtrar a receita e os repasses pela unidade do convênio.
 
 ## Critérios de aceite
-- [ ] Função pura que lê a unidade a partir do nome do convênio, testada com todas as variações de sufixo acima e com "Sabin Sinai" retornando vazio.
-- [ ] Tabela ou coluna nova com RLS ligado e sem policy, e o advisor de segurança rodado depois da migration.
-- [ ] Receita de out/2026 em Stella Central + Albert Sabin + sem unidade = aba Todas, conferida em SQL.
-- [ ] Editar a unidade de um convênio grava na auditoria e muda a aba dos procedimentos dele.
+- [x] Função pura que lê a unidade a partir do nome do convênio, testada com todas as variações de sufixo acima e com "Sabin Sinai" retornando vazio.
+- [x] Tabela ou coluna nova com RLS ligado e sem policy, e o advisor de segurança rodado depois da migration.
+- [x] Receita de out/2026 em Stella Central + Albert Sabin + sem unidade = aba Todas, conferida em SQL.
+- [x] Editar a unidade de um convênio grava na auditoria e muda a aba dos procedimentos dele.
 - [ ] Convênio novo sem sufixo reconhecível gera pendência na próxima sincronização.
-- [ ] Nenhum dado de paciente exposto (ADR-0005).
+- [x] Nenhum dado de paciente exposto (ADR-0005).
+
+## Comments
+
+**Implementação (30/11/2026).**
+- Coluna `convenios.unidade` (`stella`, `sabin` ou nula), na tabela que já tem RLS sem policy. Migration `20261201022412_unidade_do_convenio`; advisor de segurança rodado (só os avisos que já existiam).
+- Regra pelo nome em `src/cadastros/unidade-do-convenio.ts`: "Sabin Sinai" (qualquer variação) fica em branco; "Sabin" como palavra inteira vai para Albert Sabin; o resto, Stella Central. A migration aplicou a mesma regra uma vez nos 302 convênios (243 Stella, 50 Sabin, 9 sem unidade), conferida nome a nome.
+- Sincronização: convênio novo nasce com a unidade do nome; renomear na origem não muda a unidade (pode ter sido corrigida à mão). Depois de cada sincronização de convênios, `conferir_convenios_sem_unidade` abre ou fecha a pendência `convenio_sem_unidade`, idempotente. A pendência não se resolve à mão: fecha escolhendo a unidade.
+- Cadastros → Convênios: coluna Unidade com Stella Central / Albert Sabin / Sem unidade (`revisar_cadastros`, só admin e financeiro), auditada em `unidade_do_convenio_alterada`, e o filtro "Sem unidade".
+- `resumo_receita`, `resumo_repasses` e `a_repassar` recebem a aba (padrão `todas`, então o painel inicial não mudou). Na receita, o grupo "Por unidade" virou a unidade do convênio (o local do ProDoctor é sempre Stella Central) e só aparece em Todas. No repasse, numa aba de unidade, cada título entra só com as linhas dos convênios dela, arredondado uma vez.
+
+**Conferido em SQL.**
+- Receita out/2026: Stella R$ 370.667,14 + Sabin R$ 157.185,79 + sem unidade R$ 39.012,97 = Todas R$ 566.865,90 (igual à soma direta na tabela); 2.191 + 378 + 98 = 2.667 procedimentos.
+- Repasse out/2026 e set/2026: Stella + Sabin + sem unidade = Todas, ao centavo. Hoje nenhum lote mistura as duas unidades.
+- `supabase/tests/unidade_do_convenio.sql` deu TESTE_OK no banco real (auditoria da edição, troca de aba, pendência idempotente que fecha sozinha, recusa de resolver à mão); os testes antigos de `resumo_receita` e `resumo_repasses` também.
+
+**Em aberto.**
+- Critério "Convênio novo sem sufixo reconhecível gera pendência": hoje só um convênio novo "Sabin Sinai" fica sem unidade; um novo sem "Sabin" no nome vai direto para Stella Central (a mesma regra da migration), sem pendência. Se o financeiro preferir conferir todo convênio novo que não seja da Sabin, a sincronização passa a criá-lo sem unidade. Decisão do usuário.
+- Na aba Todas dos repasses não há linha "Sem unidade" (na receita há). Os 9 convênios "Sabin Sinai" somam R$ 12.589,58 do repasse de out/2026.
+- Não verificado no navegador (exige login): a coluna Unidade em Cadastros e as abas na Receita e nos Repasses.
