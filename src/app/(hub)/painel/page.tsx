@@ -4,7 +4,10 @@ import { ArrowUpRight } from "lucide-react";
 import { menuPara } from "@/dominio/menu";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
-import type { Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, type Busca } from "@/dominio/selecao";
+import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
+import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
@@ -45,8 +48,27 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
     pode("ver_conferencia") && <ComCarregamento key="sincronizacoes"><IndicadorDeSincronizacoes /></ComCarregamento>,
   ].filter(Boolean);
 
+  const hoje = hojeEmSaoPaulo();
+  const selecao = lerSelecao(await busca, hoje);
+
   return (
     <>
+      {/* "Como estamos" (issue 16): o resultado do mês e da aba escolhidos. Só quem vê as contas. */}
+      {pode("ver_contas") && (
+        <section aria-labelledby="resultado-do-mes" className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="resultado-do-mes" className="text-lg font-semibold">
+              Resultado de {rotuloDoMes(selecao.mes)}
+            </h2>
+            <ControleDePeriodo hoje={hoje} />
+          </div>
+          <AbasDeUnidade hoje={hoje} className="mt-3" />
+          <Suspense fallback={<ResultadoCarregando />}>
+            <ResultadoDoMes selecao={selecao} />
+          </Suspense>
+        </section>
+      )}
+
       {indicadores.length > 0 && (
         <section aria-label="Indicadores" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {indicadores}

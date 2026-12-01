@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compararValores, lerValorProDoctor } from "./valor";
+import { compararValores, lerValorProDoctor, negarValor, somarValores } from "./valor";
 
 describe("lerValorProDoctor", () => {
   it("lê vírgula decimal sem separador de milhar", () => {
@@ -44,5 +44,14 @@ describe("compararValores", () => {
   it("valores iguais com casas diferentes empatam", () => {
     expect(compararValores("10", "10.000")).toBe(0);
     expect(compararValores("-0", "0")).toBe(0);
+  });
+});
+
+describe("negarValor", () => {
+  it("troca o sinal sem mexer nas casas, e zero continua zero", () => {
+    expect(negarValor("400.05")).toBe("-400.05");
+    expect(negarValor("-0.1")).toBe("0.1");
+    expect(negarValor("0")).toBe("0");
+    expect(somarValores(["1000.1", negarValor("400.05")])).toBe("600.05");
   });
 });

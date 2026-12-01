@@ -35,6 +35,12 @@ export function somarValores(valores: readonly ValorExato[]): ValorExato {
   return `${negativo ? "-" : ""}${inteiro}${fracao ? `.${fracao}` : ""}`;
 }
 
+/** O valor com o sinal trocado, exato ("400.05" → "-400.05"); zero continua "0". Para subtrair com `somarValores`. */
+export function negarValor(v: ValorExato): ValorExato {
+  if (/^-?0*(\.0*)?$/.test(v)) return "0";
+  return v.startsWith("-") ? v.slice(1) : `-${v}`;
+}
+
 /**
  * Lê um valor numérico do ProDoctor sem perder casas decimais.
  * Texto vazio ou ausente é "não informado" (null), nunca zero (ADR-0004).

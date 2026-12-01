@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
 import type { ValorExato } from "@/dominio/valor";
-import { hojeEmSaoPaulo, mesDe } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, mesDe, type Aba } from "@/dominio/selecao";
+import { montarResultado, type Resultado, type TotalDoResultado } from "@/contas/resultado";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 
 /** Meses no gráfico de receita do painel. */
@@ -77,3 +78,12 @@ export async function lerSaudeDasSincronizacoes(): Promise<{ total: number; para
     paradas: status.filter((s) => s.parado).map((s) => (variasEmpresas ? `${s.nome} (${s.empresa})` : s.nome)),
   };
 }
+
+/** O resultado do mês na aba (issue 16), somado no banco e montado em `montarResultado`. */
+export const lerResultado = cache(async (mes: string, aba: Aba): Promise<Resultado> => {
+  // O "hoje" vem daqui, o mesmo da tela, e não do relógio do banco.
+  const { data, error } = await criarClienteAdmin().rpc("resultado_do_mes", { p_mes: mes, p_aba: aba, p_hoje: hojeEmSaoPaulo() });
+  if (error) throw new Error(error.message);
+  type Linha = Omit<TotalDoResultado, "abaixoDaLinha"> & { abaixo_da_linha: boolean };
+  return montarResultado(((data ?? []) as Linha[]).map(({ abaixo_da_linha, ...l }) => ({ ...l, abaixoDaLinha: abaixo_da_linha })));
+});

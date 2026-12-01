@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, CircleAlert, CircleCheck, Equal, Minus } from "lucide-react";
+import { ArrowUpRight, CircleAlert, CircleCheck } from "lucide-react";
 import { cn } from "cn";
 import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { comparacaoDoMes, hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
-import { variacao, type Variacao } from "@/dominio/variacao";
+import { variacao } from "@/dominio/variacao";
+import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   contarPendenciasAbertas,
@@ -23,30 +24,6 @@ const FUNDOS = {
   azul: "bg-tile-blue",
 } as const;
 
-const SENTIDO = {
-  alta: { icone: ArrowUpRight, cor: "text-tile-alta", palavra: "alta" },
-  queda: { icone: ArrowDownRight, cor: "text-tile-queda", palavra: "queda" },
-  igual: { icone: Equal, cor: "", palavra: "sem mudança" },
-} as const;
-
-/**
- * "+8% (+R$ 74,07) vs out 2026" (issue 15). O sinal, o ícone e a palavra para o leitor de tela dizem o sentido; a cor
- * do ícone só reforça. Mês em andamento avisa que a conta é parcial.
- */
-function LinhaDeVariacao({ v, contra, parcial }: { v: Variacao; contra: string; parcial: boolean }) {
-  const sentido = v.sentido ? SENTIDO[v.sentido] : null;
-  const Icone = sentido?.icone ?? Minus;
-  return (
-    <span className="mt-2 flex w-fit items-center gap-1 rounded-full bg-tile-foreground/8 px-2 py-0.5 text-xs font-medium tabular-nums">
-      <Icone className={cn("size-3.5 shrink-0", sentido?.cor)} aria-hidden />
-      {sentido && <span className="sr-only">{sentido.palavra}:</span>}
-      {/* Sem dado no mês comparado, "—" (como na spec e no glossário); o title diz por quê. */}
-      {sentido ? `${v.percentual} (${v.diferenca}) vs ${contra}` : <span title={`Sem dado em ${contra}`}>— vs {contra}</span>}
-      {parcial && sentido && <span className="font-normal opacity-80">· parcial</span>}
-    </span>
-  );
-}
-
 /**
  * A variação de um tile: o número do mês `mes` contra o mês de comparação (issue 12). `lerComparado` devolve os
  * centavos do mês comparado, ou `null` quando ele não tem dado.
@@ -64,7 +41,7 @@ async function Comparacao({
 }) {
   const contra = comparacaoDoMes(await busca, mes, hojeEmSaoPaulo());
   const v = variacao(centavos, await lerComparado(contra));
-  return <LinhaDeVariacao v={v} contra={rotuloDoMes(contra)} parcial={mes === mesCorrente()} />;
+  return <LinhaDeVariacao v={v} contra={rotuloDoMes(contra)} aviso={avisoDoMes(mes, mesCorrente())} className="mt-2" />;
 }
 
 const receitaLiquidaEmCentavos = async (mes: string) => {
