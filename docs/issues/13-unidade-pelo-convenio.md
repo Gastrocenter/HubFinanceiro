@@ -25,7 +25,7 @@ Toda a receita (32.446 procedimentos) e todo o repasse (15.437) estão no local 
 - [x] Tabela ou coluna nova com RLS ligado e sem policy, e o advisor de segurança rodado depois da migration.
 - [x] Receita de out/2026 em Stella Central + Albert Sabin + sem unidade = aba Todas, conferida em SQL.
 - [x] Editar a unidade de um convênio grava na auditoria e muda a aba dos procedimentos dele.
-- [ ] Convênio novo sem sufixo reconhecível gera pendência na próxima sincronização.
+- [x] Convênio novo sem sufixo reconhecível gera pendência na próxima sincronização.
 - [x] Nenhum dado de paciente exposto (ADR-0005).
 
 ## Comments
@@ -42,7 +42,9 @@ Toda a receita (32.446 procedimentos) e todo o repasse (15.437) estão no local 
 - Repasse out/2026 e set/2026: Stella + Sabin + sem unidade = Todas, ao centavo. Hoje nenhum lote mistura as duas unidades.
 - `supabase/tests/unidade_do_convenio.sql` deu TESTE_OK no banco real (auditoria da edição, troca de aba, pendência idempotente que fecha sozinha, recusa de resolver à mão); os testes antigos de `resumo_receita` e `resumo_repasses` também.
 
+**Revisão (30/11/2026).**
+- Convênio novo que chega na sincronização: com a marca da Sabin no nome, nasce Albert Sabin; sem ela (não há sufixo de Stella), nasce sem unidade e vira pendência, para o financeiro conferir (`unidadeDeConvenioNovo`). A regra "o resto é Stella Central" valeu só para o preenchimento inicial da migration.
+- Repasses, aba Todas: tabela "Por unidade do convênio" com Stella Central, Albert Sabin e Sem unidade (migration `20261201024526_repasses_por_unidade`). Em out/2026: R$ 152.075,04 (262 títulos) + R$ 165.698,28 (115) + R$ 12.589,58 (20) = R$ 330.362,90 (397). Um lote que misture unidades conta nas duas, cada uma com a sua parte.
+
 **Em aberto.**
-- Critério "Convênio novo sem sufixo reconhecível gera pendência": hoje só um convênio novo "Sabin Sinai" fica sem unidade; um novo sem "Sabin" no nome vai direto para Stella Central (a mesma regra da migration), sem pendência. Se o financeiro preferir conferir todo convênio novo que não seja da Sabin, a sincronização passa a criá-lo sem unidade. Decisão do usuário.
-- Na aba Todas dos repasses não há linha "Sem unidade" (na receita há). Os 9 convênios "Sabin Sinai" somam R$ 12.589,58 do repasse de out/2026.
 - Não verificado no navegador (exige login): a coluna Unidade em Cadastros e as abas na Receita e nos Repasses.

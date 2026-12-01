@@ -15,7 +15,7 @@ import { Status } from "@/components/status";
 import { Vazio } from "@/components/vazio";
 
 type Linha = {
-  agrupamento: "total" | "profissional" | "titulo";
+  agrupamento: "total" | "unidade" | "profissional" | "titulo";
   numero_repasse: string | null;
   data_repasse: string | null;
   profissional_id: number | null;
@@ -72,6 +72,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   }
   const total = linhas.find((l) => l.agrupamento === "total");
   // A ordem (maior valor primeiro) vem do banco, em numeric exato.
+  const unidades = linhas.filter((l) => l.agrupamento === "unidade");
   const profissionais = linhas.filter((l) => l.agrupamento === "profissional");
   const titulos = linhas.filter((l) => l.agrupamento === "titulo");
   const pendentes = (aRepassar ?? []) as ARepassar[];
@@ -102,6 +103,38 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
                 ),
               )}
             </dl>
+          )}
+
+          {/* Só em Todas (o banco só devolve aí): numa aba de unidade seria uma linha só. */}
+          {unidades.length > 0 && (
+            <section className="mt-8">
+              <h2 className="text-lg font-semibold">Por unidade do convênio</h2>
+              <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Unidade</TableHead>
+                      <TableHead className="text-right">Títulos</TableHead>
+                      <TableHead className="text-right">Proced.</TableHead>
+                      <TableHead className="text-right">A pagar</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {unidades.map((l) => (
+                      <TableRow key={l.nome}>
+                        <TableCell>{l.nome}</TableCell>
+                        <TableCell className="text-right tabular-nums">{l.titulos}</TableCell>
+                        <TableCell className="text-right tabular-nums">{l.linhas}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatarCentavos(l.total_centavos)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Um lote com convênios das duas unidades conta nas duas, cada uma com a sua parte.
+              </p>
+            </section>
           )}
 
           <section className="mt-8">

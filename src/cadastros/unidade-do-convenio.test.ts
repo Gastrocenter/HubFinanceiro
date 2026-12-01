@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerUnidadePedida, unidadeDoConvenio } from "./unidade-do-convenio";
+import { lerUnidadePedida, unidadeDeConvenioNovo, unidadeDoConvenio } from "./unidade-do-convenio";
 
 describe("unidadeDoConvenio (issue 13)", () => {
   it("sufixo da Sabin, em todas as grafias do ProDoctor → Albert Sabin", () => {
@@ -46,5 +46,18 @@ describe("lerUnidadePedida", () => {
     expect(lerUnidadePedida("sabin")).toBe("sabin");
     expect(lerUnidadePedida("")).toBeNull();
     for (const v of ["todas", "tni", null]) expect(lerUnidadePedida(v)).toBeUndefined();
+  });
+});
+
+describe("unidadeDeConvenioNovo: o que a sincronização grava num convênio que acabou de chegar", () => {
+  it("com a marca da Sabin, Albert Sabin", () => {
+    expect(unidadeDeConvenioNovo("Golden Cross - Unidade Sabin")).toBe("sabin");
+    expect(unidadeDeConvenioNovo("Particular - U Sabin Boleto")).toBe("sabin");
+  });
+
+  it("sem sufixo reconhecível fica sem unidade, para alguém conferir (vira pendência)", () => {
+    for (const nome of ["Golden Cross", "Unimed - Consultas 2", "Sabin Sinai - Dra. Nova", "Sabinópolis Saúde"]) {
+      expect(unidadeDeConvenioNovo(nome), nome).toBeNull();
+    }
   });
 });

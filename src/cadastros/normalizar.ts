@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerCadastros, type TipoDeCadastro } from "./ler-cadastros";
 import { reconciliar, type CadastroAtual } from "./reconciliar";
-import { unidadeDoConvenio } from "./unidade-do-convenio";
+import { unidadeDeConvenioNovo } from "./unidade-do-convenio";
 import { lerTudo } from "@/lib/ler-tudo";
 
 export const ROTA_PARA_TIPO: Record<string, TipoDeCadastro> = {
@@ -42,9 +42,9 @@ export async function normalizarCadastrosDoJob(db: SupabaseClient, job: { id: st
 
   const plano = reconciliar(atuais, vindos);
   const ehConvenio = tipo === "convenio";
-  // Issue 13: convênio novo nasce com a unidade lida do nome; o que já existe guarda a dele (pode ter sido corrigida à
-  // mão). Depois de aplicar, o convênio sem unidade vira pendência.
-  const criar = ehConvenio ? plano.criar.map((c) => ({ ...c, unidade: unidadeDoConvenio(c.nome) })) : plano.criar;
+  // Issue 13: convênio novo nasce Albert Sabin se tiver a marca no nome, senão sem unidade; o que já existe guarda a
+  // dele (pode ter sido corrigida à mão). Depois de aplicar, o convênio sem unidade vira pendência.
+  const criar = ehConvenio ? plano.criar.map((c) => ({ ...c, unidade: unidadeDeConvenioNovo(c.nome) })) : plano.criar;
   const { error } = await db.rpc("aplicar_plano_de_cadastro", { p_empresa: job.empresa, p_tipo: tipo, p_plano: { ...plano, criar } });
   if (error) throw new Error(`aplicar plano de ${tipo}: ${error.message}`);
   const { error: e } = ehConvenio ? await db.rpc("conferir_convenios_sem_unidade") : { error: null };

@@ -94,6 +94,14 @@ begin
   if t.total_centavos <> '301' or t.numero_repasse <> '77' then falhas := falhas || ' REPASSE_SABIN_' || t.total_centavos; end if;
   select * into t from public.resumo_repasses('1999-06') where agrupamento = 'total';
   if t.total_centavos <> '1001' then falhas := falhas || ' REPASSE_TODAS_' || t.total_centavos; end if;
+  -- Em Todas, uma linha por unidade com a parte de cada título; nas abas de unidade, não.
+  if (select total_centavos from public.resumo_repasses('1999-06') where agrupamento = 'unidade' and nome = 'Stella Central') <> '701'
+     or (select total_centavos from public.resumo_repasses('1999-06') where agrupamento = 'unidade' and nome = 'Albert Sabin') <> '301' then
+    falhas := falhas || ' REPASSE_POR_UNIDADE';
+  end if;
+  if exists (select 1 from public.resumo_repasses('1999-06', 'sabin') where agrupamento = 'unidade') then
+    falhas := falhas || ' REPASSE_UNIDADE_FORA_DE_TODAS';
+  end if;
 
   -- A repassar: cada aba tem só os procedimentos dela; as duas juntas cabem em Todas (que ainda tem os sem unidade).
   if (select coalesce(sum(procedimentos), 0) from public.a_repassar('stella')) + (select coalesce(sum(procedimentos), 0) from public.a_repassar('sabin'))
