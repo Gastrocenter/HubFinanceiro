@@ -56,6 +56,15 @@ export function lerSelecao(busca: Busca, hoje: string): Selecao {
 }
 
 /**
+ * O mês de comparação de um número que mostra `mes` (o painel mostra o último mês com dado, não o escolhido). A
+ * comparação do endereço só vale se foi escolhida para esse mesmo mês; senão, o mês anterior ao do número.
+ */
+export function comparacaoDoMes(busca: Busca, mes: Mes, hoje: string): Mes {
+  const selecao = lerSelecao(busca, hoje);
+  return selecao.mes === mes ? selecao.comparar : somarMeses(mes, -1);
+}
+
+/**
  * A comparação quando o mês passa a ser `mes`: a escolhida (diferente do mês anterior) fica, menos quando vira o
  * próprio mês; a padrão acompanha o mês novo.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hojeEmSaoPaulo, lerSelecao, levarSelecao, mesesDoControle, mudarSelecao, paraQuery } from "./selecao";
+import { hojeEmSaoPaulo, lerSelecao, levarSelecao, mesesDoControle, mudarSelecao, paraQuery, comparacaoDoMes } from "./selecao";
 
 const hoje = "2026-11-26";
 
@@ -109,5 +109,21 @@ describe("mesesDoControle", () => {
 describe("paraQuery", () => {
   it("o searchParams do Next vira query string, com parâmetros repetidos", () => {
     expect(paraQuery({ mes: "2026-08", categoria: ["imposto", "pessoal"], vazio: undefined })).toBe("mes=2026-08&categoria=imposto&categoria=pessoal");
+  });
+});
+
+describe("comparacaoDoMes: contra o que comparar um número de outro mês (issue 15)", () => {
+  const hoje = "2026-11-26";
+  it("sem escolha no endereço, o mês anterior ao do número", () => {
+    expect(comparacaoDoMes({}, "2026-10", hoje)).toBe("2026-09");
+  });
+  it("a comparação escolhida no endereço vale quando o mês do endereço é o do número", () => {
+    expect(comparacaoDoMes({ mes: "2026-10", comparar: "2026-03" }, "2026-10", hoje)).toBe("2026-03");
+    // Sem mês no endereço, o mês da seleção é o corrente.
+    expect(comparacaoDoMes({ comparar: "2026-03" }, "2026-11", hoje)).toBe("2026-03");
+  });
+  it("escolhida para outro mês, não vale: o número compara com o mês anterior a ele", () => {
+    expect(comparacaoDoMes({ mes: "2026-08", comparar: "2026-07" }, "2026-11", hoje)).toBe("2026-10");
+    expect(comparacaoDoMes({ comparar: "2026-03" }, "2026-10", hoje)).toBe("2026-09");
   });
 });

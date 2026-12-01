@@ -15,6 +15,7 @@ Lido na revisão (`/code-review`). Cada regra é um julgamento que nenhum linter
 - Exceção: o total de um título é somado no TypeScript, por `somarValores` (`src/dominio/valor.ts`, BigInt exato), porque o arredondamento do título é regra pura e testada (`montarTitulos`, issue 07). Nenhuma outra soma de dinheiro em TS.
 - **Arredondar para centavos só em `arredondarParaCentavos`** (`src/dominio/formatar-reais.ts`), meio para cima, e só no total que vira título ou tela — nunca linha a linha.
 - Sinal na revisão: `Number(...)`, `parseFloat`, `+` ou `toFixed` sobre valor de dinheiro; `numeric` selecionado sem `::text`.
+  Exceção: a altura de uma barra de gráfico pode virar `Number` (centavos inteiros), porque só desenha; o texto do tooltip e dos rótulos sai da soma exata.
 
 ## Jobs da fila
 

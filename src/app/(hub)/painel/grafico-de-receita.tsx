@@ -1,12 +1,10 @@
-import Link from "next/link";
-import { cn } from "cn";
-import { alturasDasBarras, ESCALA } from "@/dominio/grafico";
-import { formatarReais } from "@/dominio/formatar-reais";
+import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { lerReceitaPorMes, mesCorrente } from "./dados";
+import { BarrasDeReceita, type BarraDeReceita } from "./barras-de-receita";
 
 function Moldura({ children, descricao }: { children: React.ReactNode; descricao: string }) {
   return (
@@ -29,8 +27,8 @@ export function GraficoCarregando() {
 }
 
 /**
- * Barras desenhadas no servidor, sem biblioteca de gráfico: a altura sai de `alturasDasBarras`, que compara os
- * valores exatos em centavos (bigint). Cada barra leva à receita do mês e mostra o valor ao passar o mouse ou focar.
+ * Receita líquida dos últimos meses. A soma é exata no banco; o gráfico recebe o valor em reais só para a altura da
+ * barra (centavos inteiros), e o texto do tooltip e dos rótulos vem formatado daqui, da soma exata (ADR-0004).
  */
 export async function GraficoDeReceita() {
   const meses = await lerReceitaPorMes();
@@ -41,8 +39,16 @@ export async function GraficoDeReceita() {
       </Moldura>
     );
   }
-  const alturas = alturasDasBarras(meses.map((m) => m.liquido));
   const emAndamento = meses.at(-1)?.mes === mesCorrente() ? meses.at(-1)?.mes : undefined;
+  const barras: BarraDeReceita[] = meses.map((m) => ({
+    mes: m.mes,
+    rotulo: rotuloDoMes(m.mes),
+    // Só geometria (ADR-0004): centavos inteiros, e líquido negativo desenha barra zerada; o texto sai da soma exata.
+    altura: Math.max(0, Number(arredondarParaCentavos(m.liquido))),
+    texto: formatarReais(m.liquido),
+    emAndamento: m.mes === emAndamento,
+    href: `/receita?mes=${m.mes}`,
+  }));
 
   return (
     <Moldura
@@ -50,46 +56,7 @@ export async function GraficoDeReceita() {
         emAndamento ? ` ${rotuloDoMes(emAndamento)} ainda está em andamento.` : ""
       } Clique numa barra para abrir o mês.`}
     >
-      <ol className="flex h-56 items-end gap-3 border-b border-border pt-8 sm:gap-6" aria-label="Receita líquida por mês">
-        {meses.map((m, i) => {
-          const rotulo = rotuloDoMes(m.mes);
-          const valor = formatarReais(m.liquido);
-          return (
-            <li key={m.mes} className="flex h-full flex-1 flex-col justify-end">
-              <Link
-                href={`/receita?mes=${m.mes}`}
-                aria-label={`${rotulo}${m.mes === emAndamento ? " (em andamento)" : ""}: ${valor}`}
-                className="group relative flex h-full flex-col justify-end rounded-t-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute left-1/2 z-10 mb-1 -translate-x-1/2 rounded-lg bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background tabular-nums opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                  style={{ bottom: `${(alturas[i] / ESCALA) * 100}%` }}
-                >
-                  {valor}
-                </span>
-                <span
-                  className={cn(
-                    "w-full rounded-t-[4px] transition-opacity group-hover:opacity-80",
-                    // Mês em andamento: mesma cor com listras, para não parecer queda.
-                    m.mes === emAndamento
-                      ? "bg-[repeating-linear-gradient(135deg,var(--chart-1)_0_6px,transparent_6px_10px)] ring-1 ring-chart-1 ring-inset"
-                      : "bg-chart-1",
-                  )}
-                  style={{ height: `${(alturas[i] / ESCALA) * 100}%` }}
-                />
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-2 flex gap-3 sm:gap-6" aria-hidden>
-        {meses.map((m) => (
-          <span key={m.mes} className="flex-1 text-center text-xs text-muted-foreground">
-            {rotuloDoMes(m.mes)}
-          </span>
-        ))}
-      </div>
+      <BarrasDeReceita barras={barras} />
 
       <details className="mt-4 text-sm">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ver como tabela</summary>

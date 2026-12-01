@@ -125,5 +125,8 @@ Resultado operacional menos Investimento e Retirada; o último degrau da cascata
 **Mês de comparação**:
 Mês contra o qual cada número mostra a variação. Por padrão é o mês anterior ao período; o usuário pode escolher outro.
 
+**Variação**:
+Diferença de um número contra o mês de comparação, em reais e em percentual ("+8% (+R$ 74,07) vs out 2026"). Sem dado no mês comparado, fica "—"; com o comparado em zero, só o percentual fica "—". No mês em andamento, é parcial.
+
 **Mês conferido**:
 Mês cujos números já foram validados contra a planilha do financeiro. Mês sem essa marcação mostra o selo "não conferido com a planilha".

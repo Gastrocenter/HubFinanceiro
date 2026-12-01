@@ -40,6 +40,10 @@
   --tile-olive: #a6af68;
   --tile-blue: #b5c9ec;
   --tile-foreground: #141414;
+  /* Ícone de variação no tile (issue 15). Fixos nos dois temas: passam de 3:1 (gráfico) sobre os oito fundos de tile,
+     claros e escuros (o pior é o oliva escuro, 3,6:1). O texto da variação fica em --tile-foreground. */
+  --tile-alta: #174a1d;
+  --tile-queda: #7a1a10;
 
   /* === BASE === */
   --background: var(--neutral-100);
@@ -212,6 +216,8 @@
   --color-tile-olive: var(--tile-olive);
   --color-tile-blue: var(--tile-blue);
   --color-tile-foreground: var(--tile-foreground);
+  --color-tile-alta: var(--tile-alta);
+  --color-tile-queda: var(--tile-queda);
 
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);

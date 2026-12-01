@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { menuPara } from "@/dominio/menu";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
+import type { Busca } from "@/dominio/selecao";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
@@ -31,15 +32,15 @@ function ComCarregamento({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<IndicadorCarregando />}>{children}</Suspense>;
 }
 
-async function Conteudo() {
+async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const sessao = await exigirAcesso("acessar_painel");
   const pode = (acao: Parameters<typeof temPermissao>[1]) => temPermissao(sessao.perfis, acao);
   const atalhos = menuPara(sessao.perfis).flatMap((s) => s.itens).filter((i) => i.href !== "/painel");
 
   // Só aparece o número de quem pode abrir a tela dele; a própria tela confere o acesso de novo.
   const indicadores = [
-    pode("ver_receita") && <ComCarregamento key="receita"><IndicadorDeReceita /></ComCarregamento>,
-    pode("ver_repasse") && <ComCarregamento key="repasse"><IndicadorDeRepasse /></ComCarregamento>,
+    pode("ver_receita") && <ComCarregamento key="receita"><IndicadorDeReceita busca={busca} /></ComCarregamento>,
+    pode("ver_repasse") && <ComCarregamento key="repasse"><IndicadorDeRepasse busca={busca} /></ComCarregamento>,
     pode("ver_conferencia") && <ComCarregamento key="pendencias"><IndicadorDePendencias /></ComCarregamento>,
     pode("ver_conferencia") && <ComCarregamento key="sincronizacoes"><IndicadorDeSincronizacoes /></ComCarregamento>,
   ].filter(Boolean);
@@ -84,7 +85,7 @@ async function Conteudo() {
   );
 }
 
-export default function Painel() {
+export default function Painel({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
     <div className="mx-auto w-full max-w-6xl p-8 pt-4">
       <h1 className="text-4xl font-semibold tracking-tight">Painel</h1>
@@ -98,7 +99,7 @@ export default function Painel() {
           </div>
         }
       >
-        <Conteudo />
+        <Conteudo busca={searchParams} />
       </Suspense>
     </div>
   );
