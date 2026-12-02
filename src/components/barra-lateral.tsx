@@ -1,5 +1,6 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronsUpDown, LayoutDashboard, LogOut } from "lucide-react";
@@ -70,6 +71,7 @@ export function BarraLateral({
   usuario: { email: string; perfis: readonly Perfil[] } | null;
 }) {
   const pathname = usePathname();
+  const [saindo, iniciar] = useTransition();
   // Mês, comparação e aba acompanham a navegação entre telas (issue 12).
   const atual = useSearchParams().toString();
   const hrefAtivo = itemAtivo(pathname, menu.flatMap((s) => s.itens.map((i) => i.href)));
@@ -136,14 +138,11 @@ export function BarraLateral({
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <form action={sair}>
-                    <DropdownMenuItem asChild>
-                      <button type="submit" className="w-full">
-                        <LogOut />
-                        Sair
-                      </button>
-                    </DropdownMenuItem>
-                  </form>
+                  {/* Chama a ação direto: um <form> dentro do menu é desmontado quando o menu fecha, antes do envio. */}
+                  <DropdownMenuItem disabled={saindo} onSelect={() => iniciar(() => sair())}>
+                    <LogOut />
+                    {saindo ? "Saindo…" : "Sair"}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </SidebarMenuItem>
