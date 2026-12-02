@@ -20,7 +20,7 @@ import { variacao } from "@/dominio/variacao";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { lerIndicadoresDoMes, mesCorrente } from "../dados";
+import { lerIndicadoresDoMes, mesCorrente } from "../painel/dados";
 import { CartaoDeIndicador } from "./cartao-de-indicador";
 
 const premissa = (rotulo: string) => PREMISSAS.find((p) => p.rotulo === rotulo)?.texto;

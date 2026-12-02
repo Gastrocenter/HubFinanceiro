@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Gauge } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { menuPara } from "@/dominio/menu";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
@@ -13,7 +13,6 @@ import { ParaOndeVai } from "./para-onde-vai";
 import { Cascata } from "./cascata";
 import { QuadroCarregando, QuadroDeAcoes, type PodeVer } from "./quadro-de-acoes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
 import {
@@ -63,17 +62,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   return (
     <>
-      {/* Dashboard executivo (issue nova): os KPIs do mês, com a fonte e a premissa de cada número. */}
-      {pode("ver_contas") && pode("ver_receita") && pode("ver_repasse") && (
-        <div className="mt-6">
-          <Button asChild variant="outline">
-            <Link href="/painel/dashboard">
-              <Gauge aria-hidden />
-              Abrir dashboard de indicadores
-            </Link>
-          </Button>
-        </div>
-      )}
       {/* "Como estamos" (issue 16): o resultado do mês e da aba escolhidos. Só quem vê as contas. */}
       {pode("ver_contas") && (
         <section aria-labelledby="resultado-do-mes" className="mt-6">

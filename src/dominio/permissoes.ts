@@ -13,11 +13,13 @@ export type Acao =
   | "ver_repasse"
   | "ver_conferencia"
   | "resolver_pendencia"
-  | "ver_contas";
+  | "ver_contas"
+  // Baixar as planilhas para a contabilidade montar o Omie (issue 23): só admin.
+  | "preparar_omie";
 
 const PERMISSOES: Record<Perfil, readonly Acao[]> = {
   admin: ["acessar_painel", "gerenciar_usuarios", "ver_auditoria", "revisar_cadastros", "ver_receita", "ver_repasse",
-    "ver_conferencia", "resolver_pendencia", "ver_contas"],
+    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie"],
   financeiro: ["acessar_painel", "lancar_despesa", "pagar_despesa", "revisar_cadastros", "ver_receita", "ver_repasse",
     "ver_conferencia", "resolver_pendencia", "ver_contas"],
   aprovador: ["acessar_painel", "aprovar_despesa", "ver_receita", "ver_repasse", "ver_conferencia", "ver_contas"],

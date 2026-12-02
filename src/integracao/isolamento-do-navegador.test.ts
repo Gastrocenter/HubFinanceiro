@@ -74,6 +74,9 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   validar_aba: { p_aba: "todas" },
   resultado_do_mes: { p_mes: "2026-10", p_aba: "todas", p_hoje: "2026-10-15" },
   contas_do_resultado: { p_aba: "todas" },
+  planilha_omie_categorias: { p_de: "2026-01-01", p_ate: "2026-12-01" },
+  planilha_omie_cadastros: { p_de: "2026-01-01", p_ate: "2026-12-01" },
+  planilha_omie_medicos: { p_de: "2026-01" },
   realizado_por_mes: { p_aba: "todas", p_de: "2026-01", p_ate: "2026-10" },
   realizado_por_categoria: { p_mes: "2026-10", p_aba: "todas" },
 };

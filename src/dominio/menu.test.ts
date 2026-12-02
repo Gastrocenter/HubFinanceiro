@@ -5,11 +5,11 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/painel", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia", "/cadastros", "/cadastros/categorias", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/painel", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/painel", "/indicadores", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia"]);
   });
 
   it("restrito só vê o painel, e seção sem item some", () => {
@@ -19,7 +19,7 @@ describe("menuPara", () => {
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/painel", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/painel", "/indicadores", "/receita", "/repasses", "/contas/pagar", "/contas/receber", "/conferencia", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {
@@ -69,6 +69,16 @@ describe("itemAtivo", () => {
 });
 
 describe("trilhaDe", () => {
+  it("Preparar Omie fica em Controle e só para admin (issue 23)", () => {
+    expect(trilhaDe("/cadastros/preparar-omie")).toEqual([{ rotulo: "Controle" }, { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie" }]);
+    expect(hrefs(["financeiro"])).not.toContain("/cadastros/preparar-omie");
+  });
+
+  it("Indicadores fica em Geral, e o restrito não o vê", () => {
+    expect(trilhaDe("/indicadores")).toEqual([{ rotulo: "Geral" }, { rotulo: "Indicadores", href: "/indicadores" }]);
+    expect(hrefs(["restrito"])).not.toContain("/indicadores");
+  });
+
   it("Categorias fica em Controle, não em Cadastros e de-para", () => {
     expect(trilhaDe("/cadastros/categorias")).toEqual([{ rotulo: "Controle" }, { rotulo: "Categorias", href: "/cadastros/categorias" }]);
   });

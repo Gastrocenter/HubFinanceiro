@@ -6,7 +6,14 @@ export type PassoDaTrilha = { rotulo: string; href?: string };
 
 /** As telas do Hub, na ordem do menu. Cada uma só aparece para quem tem a permissão que a própria página exige. */
 const MENU: readonly SecaoDoMenu[] = [
-  { titulo: "Geral", itens: [{ rotulo: "Painel", href: "/painel", acao: "acessar_painel" }] },
+  {
+    titulo: "Geral",
+    itens: [
+      { rotulo: "Painel", href: "/painel", acao: "acessar_painel" },
+      // Dashboard executivo: receita, repasse e contas juntos. Só quem vê as três telas.
+      { rotulo: "Indicadores", href: "/indicadores", acao: "ver_contas" },
+    ],
+  },
   {
     titulo: "Financeiro",
     itens: [
@@ -24,6 +31,8 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Cadastros e de-para", href: "/cadastros", acao: "revisar_cadastros" },
       // Editar categorias segue a permissão de cadastros: só admin e financeiro (issue 11, D-11).
       { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros" },
+      // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
+      { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie" },
       { rotulo: "Auditoria", href: "/admin/auditoria", acao: "ver_auditoria" },
     ],
   },
@@ -43,6 +52,7 @@ export type GrupoDaBusca = { titulo: string; destinos: DestinoDaBusca[] };
 /** Outras palavras para achar cada tela: o que a pessoa digita nem sempre é o nome do menu. */
 const PALAVRAS: Record<string, string[]> = {
   "/painel": ["início", "resumo", "indicadores"],
+  "/indicadores": ["dashboard", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
   "/receita": ["faturamento", "procedimentos", "glosa", "competência", "bruto", "líquido"],
   "/repasses": ["profissional", "médico", "pagamento", "lote"],
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
@@ -50,6 +60,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],
+  "/cadastros/preparar-omie": ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"],
   "/admin/auditoria": ["log", "histórico", "quem fez"],
 };
 
