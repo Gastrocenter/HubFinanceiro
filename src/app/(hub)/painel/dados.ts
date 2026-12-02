@@ -2,7 +2,11 @@ import "server-only";
 import { cache } from "react";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
 import { hojeEmSaoPaulo, mesDe, type Aba } from "@/dominio/selecao";
+import { arredondarParaCentavos } from "@/dominio/formatar-reais";
+import { montarIndicadores, type IndicadoresDoMes, type TempoDeRecebimento } from "@/dominio/indicadores-financeiros";
+import { somarValores } from "@/dominio/valor";
 import { montarResultado, type Resultado, type TotalDoResultado } from "@/contas/resultado";
+import { periodoDoMes } from "@/contas/periodo";
 import type { RealizadoDoMes } from "@/contas/entradas-e-saidas";
 import type { CategoriaRealizada } from "@/contas/cascata";
 import type { LinhaDeConta } from "@/contas/consultar-contas";
@@ -155,3 +159,82 @@ export async function contarPendenciasPorTipo(): Promise<{ todas: number; semCat
   const [todas, semCategoria] = await Promise.all([contar(false), contar(true)]);
   return { todas, semCategoria };
 }
+
+/** Centavos inteiros em texto ("450000") para o valor exato em reais ("4500.00"). Só texto, sem `number`. */
+function centavosComoReais(centavos: string): string {
+  const negativo = centavos.startsWith("-");
+  const digitos = centavos.replace("-", "").padStart(3, "0");
+  return `${negativo ? "-" : ""}${digitos.slice(0, -2)}.${digitos.slice(-2)}`;
+}
+
+/** Dias de calendário entre duas datas ISO ("2026-11-10" → "2026-11-20" = 10), em UTC para não sofrer fuso. */
+const diasEntre = (de: string, ate: string) =>
+  Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+/** Profissionais que fizeram procedimento no mês (a linha "profissional" do `resumo_receita`). Sem de-para fica fora. */
+export const lerProfissionaisDoMes = cache(async (mes: string, aba: Aba): Promise<number> => {
+  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
+  if (error) throw new Error(error.message);
+  type Linha = { agrupamento: string; id: number | null };
+  return ((data ?? []) as Linha[]).filter((l) => l.agrupamento === "profissional" && l.id !== null).length;
+});
+
+/**
+ * Recebimentos baixados no mês, para o prazo médio: dias entre vencimento e baixa, com o valor efetivado como peso.
+ * Lê pelos mesmos filtros da página de contas (efetivação no mês, já recebidas).
+ */
+export const lerPrazosDoMes = cache(async (mes: string, aba: Aba): Promise<TempoDeRecebimento[]> => {
+  const { de, ate } = periodoDoMes(mes);
+  const db = criarClienteAdmin();
+  const p = {
+    p_natureza: "receber",
+    p_aba: aba,
+    p_de: de,
+    p_ate: ate,
+    p_tipo_data: "efetivacao",
+    p_situacoes: ["efetivada"],
+    p_categorias: [],
+    p_fornecedor: null,
+    p_hoje: hojeEmSaoPaulo(),
+  };
+  const linhas = await lerTudo<LinhaDeConta>(
+    (inicio, fim) => db.rpc("listar_contas", p).order("id").range(inicio, fim),
+    `prazos de recebimento de ${mes}`,
+  );
+  return linhas.flatMap((l) => {
+    if (!l.data_vencimento || !l.data_efetivacao) return [];
+    const valor = arredondarParaCentavos(l.efetivado);
+    if (valor <= 0n) return [];
+    return [{ dias: diasEntre(l.data_vencimento, l.data_efetivacao), valor }];
+  });
+});
+
+/**
+ * Os indicadores do mês e da aba, juntando as fontes que o Hub já tem: receita (competência), repasse (competência),
+ * contas pagas (caixa, sem investimento e retirada) e recebimentos (para o prazo médio). O que não tem fonte — a
+ * ocupação — chega como `null` em vez de estimativa.
+ */
+export const lerIndicadoresDoMes = cache(async (mes: string, aba: Aba): Promise<IndicadoresDoMes> => {
+  const [receita, repasse, categorias, prazos, profissionais] = await Promise.all([
+    lerReceitaDoMes(mes, aba),
+    lerRepasseDoMes(mes, aba),
+    lerRealizadoPorCategoria(mes, aba),
+    lerPrazosDoMes(mes, aba),
+    lerProfissionaisDoMes(mes, aba),
+  ]);
+
+  // Custo operacional pago no mês: tudo que é despesa do resultado, sem investimento e retirada (abaixo da linha).
+  const custos = categorias.filter((c) => c.natureza === "pagar" && !c.abaixoDaLinha).map((c) => c.total);
+
+  return montarIndicadores({
+    mes,
+    bruto: receita.bruto,
+    glosa: receita.glosa,
+    liquido: receita.liquido,
+    procedimentos: receita.procedimentos,
+    repasse: repasse.titulos === 0 ? null : centavosComoReais(repasse.centavos),
+    custos: custos.length === 0 ? null : somarValores(custos),
+    prazos,
+    profissionaisAtivos: profissionais === 0 ? null : profissionais,
+  });
+});
