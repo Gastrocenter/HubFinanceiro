@@ -130,7 +130,7 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Sincronizações</h2>
-        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+        <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
           <Table>
             <TableHeader>
               <TableRow>
@@ -162,7 +162,7 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
           Último job concluído de cada mês nos 119 dias (antes do expurgo do bruto), conferido contra o que veio do ProDoctor (linhas e total; nos
           repasses, também os títulos). {integridade.length - naoBatem.length} de {integridade.length} batem.
         </p>
-        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+        <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
           <Table>
             <TableHeader>
               <TableRow>

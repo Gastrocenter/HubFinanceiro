@@ -114,7 +114,7 @@ function Tabela({
   return (
     <section className="mt-8">
       <h2 className="text-lg font-semibold">{titulo}</h2>
-      <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+      <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
         <Table>
           <TableHeader>
             <TableRow>

@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-// Fonte do design system (grotesca geométrica, próxima da referência). A Geist fica para o login.
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+// Fontes da identidade: Figtree no texto, Bricolage Grotesque nos títulos e números. A Geist Mono fica para código.
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
+});
+
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
 });
 
@@ -27,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${figtree.variable} ${bricolage.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

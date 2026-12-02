@@ -109,7 +109,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           {unidades.length > 0 && (
             <section className="mt-8">
               <h2 className="text-lg font-semibold">Por unidade do convênio</h2>
-              <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+              <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -139,7 +139,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
           <section className="mt-8">
             <h2 className="text-lg font-semibold">Por profissional em {rotuloDoMes(mes)}</h2>
-            <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+            <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -175,7 +175,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
           <section className="mt-8">
             <h2 className="text-lg font-semibold">Títulos por profissional e lote</h2>
-            <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+            <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -231,7 +231,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         {pendentes.length === 0 ? (
           <Vazio icone={CircleCheck} titulo="Nada a repassar" descricao="Todo procedimento do Hub já tem repasse no ProDoctor." />
         ) : (
-        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+        <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
           <Table>
             <TableHeader>
               <TableRow>

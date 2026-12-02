@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design system do Hub, extraído de docs/Design_System/interface1.webp.
+ * Design system do Hub, na identidade finora (inspirada em docs/Design_System/interface1.webp).
  * Creme quente de fundo, tinta quase preta para ações, rosa como cor de marca,
  * tiles pastel para KPIs. Plano: quase sem sombra, cantos generosos.
  */
@@ -14,7 +14,7 @@
   --brand-50: #fdf2f8;
   --brand-100: #fbe4f1;
   --brand-200: #f8d2e8;
-  --brand-300: #f4bfdd;
+  --brand-300: #f5b8da;
   --brand-400: #ec9bc9;
   --brand-500: #e073b0;
   --brand-600: #c95293;
@@ -23,22 +23,22 @@
   --brand-900: #5e2347;
 
   /* === ESCALA NEUTRA (cinza quente / creme) === */
-  --neutral-50: #fcf9f3;
-  --neutral-100: #faf4e8;
-  --neutral-200: #f2ebdd;
-  --neutral-300: #e3d9c6;
+  --neutral-50: #fffbf0;
+  --neutral-100: #faf4e4;
+  --neutral-200: #eee8d8;
+  --neutral-300: #ddd6c4;
   --neutral-400: #c4b9a4;
   --neutral-500: #9a907e;
   --neutral-600: #6e675b;
   --neutral-700: #4a453d;
   --neutral-800: #2a2723;
-  --neutral-900: #141414;
+  --neutral-900: #141312;
 
   /* === TILES PASTEL (cards de KPI) === */
-  --tile-yellow: #f3d46a;
-  --tile-pink: #f4bfdd;
-  --tile-olive: #a6af68;
-  --tile-blue: #b5c9ec;
+  --tile-yellow: #f5d867;
+  --tile-pink: #f5b8da;
+  --tile-olive: #a9b96f;
+  --tile-blue: #b8cbea;
   --tile-foreground: #141414;
   /* Ícone de variação no tile (issue 15). Fixos nos dois temas: passam de 3:1 (gráfico) sobre os oito fundos de tile,
      claros e escuros (o pior é o oliva escuro, 3,6:1). O texto da variação fica em --tile-foreground. */
@@ -62,11 +62,11 @@
   --primary-foreground: var(--neutral-100);
 
   /* === SECONDARY === */
-  --secondary: #ece4d4;
+  --secondary: #e5ddca;
   --secondary-foreground: var(--neutral-900);
 
   /* === MUTED === */
-  --muted: #efe8da;
+  --muted: #e8e1cf;
   --muted-foreground: var(--neutral-600);
 
   /* === ACCENT (realce rosa suave: hover, seleção) === */
@@ -93,8 +93,8 @@
   --chart-5: #6f95d6;
 
   /* === SIDEBAR (preta, como no design) === */
-  --sidebar: #121212;
-  --sidebar-foreground: #ede6d8;
+  --sidebar: #141312;
+  --sidebar-foreground: #f4efe2;
   --sidebar-primary: var(--brand-300);
   --sidebar-primary-foreground: var(--neutral-900);
   --sidebar-accent: #222120;
@@ -169,7 +169,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-bricolage), var(--font-figtree), ui-sans-serif, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -268,4 +269,22 @@
     font-family: var(--font-sans);
     font-feature-settings: "tnum" 1;
   }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+  }
+}
+
+/* Cartão pastel: dentro dele, texto, trilhos e etiquetas usam a tinta fixa, nos dois temas. */
+@utility em-tile {
+  --foreground: #141312;
+  --card-foreground: #141312;
+  --muted-foreground: rgb(20 19 18 / 0.76);
+  --muted: rgb(255 251 240 / 0.7);
+  --secondary: rgb(255 251 240 / 0.8);
+  --secondary-foreground: #141312;
+  --primary: #141312;
+  color: #141312;
 }

@@ -43,7 +43,7 @@ export function CartaoDeIndicador({
 }) {
   const largura = barra === undefined ? null : Math.max(0, Math.min(1, barra.fracao)) * 100;
   return (
-    <Card className="gap-0">
+    <Card className={cn("em-tile gap-0", FUNDOS[fundo])}>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-1.5">
@@ -51,13 +51,13 @@ export function CartaoDeIndicador({
             {dica && <Dica texto={dica} rotulo={rotulo} />}
           </div>
           <span
-            className={cn("grid size-9 shrink-0 place-items-center rounded-xl text-tile-foreground", FUNDOS[fundo])}
+            className={"grid size-9 shrink-0 place-items-center rounded-full bg-tile-foreground text-white"}
             aria-hidden
           >
             <Icone className="size-4" />
           </span>
         </div>
-        <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{valor}</CardTitle>
+        <CardTitle className="font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{valor}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
         {largura !== null && barra && (

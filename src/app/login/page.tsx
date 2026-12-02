@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { FormularioDeLogin } from "./formulario";
 import "./login.css";
 import "./formulario.css";
@@ -6,17 +5,6 @@ import "./formulario.css";
 export default function Login() {
   return (
     <main className="login-pagina">
-      <Image
-        src="/illustrations/auth-background.webp"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="login-fundo"
-        aria-hidden
-      />
-      <div className="login-veu" aria-hidden />
-
       <div className="login-conteudo">
         <div className="login-cartao">
           <div className="login-painelFormulario">
@@ -32,7 +20,12 @@ export default function Login() {
             </div>
             <FormularioDeLogin />
           </div>
-          <div className="login-decorativo" aria-hidden />
+          <div className="login-decorativo" aria-hidden>
+            <span className="login-bloco login-blocoRosa" />
+            <span className="login-bloco login-blocoAzul" />
+            <span className="login-bloco login-blocoAmarelo" />
+            <span className="login-bloco login-blocoOliva" />
+          </div>
         </div>
       </div>
     </main>

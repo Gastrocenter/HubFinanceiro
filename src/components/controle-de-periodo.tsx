@@ -16,6 +16,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+/** Botão dentro da pílula escura do período. */
+const NA_PILULA =
+  "hover:bg-primary-foreground/15 hover:text-primary-foreground aria-expanded:bg-primary-foreground/15 aria-expanded:text-primary-foreground dark:hover:bg-primary-foreground/15";
+
 /** O endereço da tela atual com a seleção mudada. `hoje` vem do servidor, no fuso de São Paulo. */
 function useSelecao(hoje: string) {
   const caminho = usePathname();
@@ -64,20 +68,20 @@ export function ControleDePeriodo({ hoje, className }: { hoje: string; className
 
   return (
     <div role="group" aria-label="Período" className={cn("flex flex-wrap items-center gap-2 text-sm", className)}>
-      <div className="flex items-center rounded-lg border bg-card">
-        <Button variant="ghost" size="icon" asChild className="rounded-r-none">
+      <div className="flex items-center rounded-full bg-primary p-0.5 text-primary-foreground">
+        <Button variant="ghost" size="icon" asChild className={NA_PILULA}>
           <Link href={link({ mes: somarMeses(selecao.mes, -1) })} aria-label="Mês anterior">
             <ChevronLeft />
           </Link>
         </Button>
         <ListaDeMeses rotulo="Período" valor={selecao.mes} meses={lista} aoEscolher={(mes) => router.push(link({ mes }))}>
-          <Button variant="ghost" className="rounded-none font-medium tabular-nums" aria-label={`Período: ${rotuloDoMes(selecao.mes)}`}>
+          <Button variant="ghost" className={cn(NA_PILULA, "tabular-nums")} aria-label={`Período: ${rotuloDoMes(selecao.mes)}`}>
             <CalendarDays data-icon="inline-start" />
             {rotuloDoMes(selecao.mes)}
-            {selecao.mes === corrente && <span className="font-normal text-muted-foreground">· em andamento</span>}
+            {selecao.mes === corrente && <span className="font-normal text-primary-foreground/70">· em andamento</span>}
           </Button>
         </ListaDeMeses>
-        <Button variant="ghost" size="icon" asChild className="rounded-l-none">
+        <Button variant="ghost" size="icon" asChild className={NA_PILULA}>
           <Link href={link({ mes: somarMeses(selecao.mes, 1) })} aria-label="Mês seguinte">
             <ChevronRight />
           </Link>
@@ -103,15 +107,15 @@ export function ControleDePeriodo({ hoje, className }: { hoje: string; className
 export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: string }) {
   const { selecao, link } = useSelecao(hoje);
   return (
-    <nav className={cn("flex gap-1 border-b", className)} aria-label="Unidade">
+    <nav className={cn("flex flex-wrap gap-1.5", className)} aria-label="Unidade">
       {ABAS.map((aba) => (
         <Link
           key={aba}
           href={link({ aba })}
           aria-current={aba === selecao.aba ? "page" : undefined}
           className={cn(
-            "-mb-px border-b-2 px-4 py-2 text-sm",
-            aba === selecao.aba ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground",
+            "rounded-full px-4 py-1.5 text-xs font-semibold",
+            aba === selecao.aba ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
           )}
         >
           {ROTULO_DA_ABA[aba]}

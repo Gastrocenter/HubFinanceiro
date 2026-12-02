@@ -27,15 +27,15 @@ function Variacao({
   polaridade?: "positiva" | "negativa";
 }) {
   const v = variacao(arredondarParaCentavos(atual), c.comparado ? arredondarParaCentavos(doComparado(c.comparado)) : null);
-  return <LinhaDeVariacao v={v} contra={c.contra} aviso={c.aviso} polaridade={polaridade} superficie="cartao" className="mt-2" />;
+  return <LinhaDeVariacao v={v} contra={c.contra} aviso={c.aviso} polaridade={polaridade} className="mt-2" />;
 }
 
-function Numero({ titulo, valor, children }: { titulo: string; valor: ValorExato; children: React.ReactNode }) {
+function Numero({ titulo, valor, fundo, children }: { titulo: string; valor: ValorExato; fundo: string; children: React.ReactNode }) {
   return (
-    <Card className="gap-0">
+    <Card className={`em-tile gap-0 ${fundo}`}>
       <CardHeader>
         <CardDescription className="font-medium text-foreground">{titulo}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{formatarReais(valor)}</CardTitle>
+        <CardTitle className="font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{formatarReais(valor)}</CardTitle>
       </CardHeader>
       <CardContent className="text-sm text-muted-foreground">{children}</CardContent>
     </Card>
@@ -68,19 +68,19 @@ export async function ResultadoDoMes({ selecao }: { selecao: Selecao }) {
   return (
     <>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <Numero titulo="Resultado realizado" valor={r.realizado}>
+        <Numero fundo="bg-tile-pink" titulo="Resultado realizado" valor={r.realizado}>
           <Variacao atual={r.realizado} doComparado={(x) => x.realizado} c={c} />
           <p className="mt-2 tabular-nums">
             Recebido {formatarReais(r.recebido)} · pago {formatarReais(r.pago)}
           </p>
         </Numero>
-        <Numero titulo="Resultado previsto" valor={r.previsto}>
+        <Numero fundo="bg-tile-blue" titulo="Resultado previsto" valor={r.previsto}>
           <Variacao atual={r.previsto} doComparado={(x) => x.previsto} c={c} />
           <p className="mt-2 tabular-nums">
             Realizado + {formatarReais(r.aReceber)} a receber − {formatarReais(r.aPagar)} a pagar até o fim do mês
           </p>
         </Numero>
-        <Card className="gap-0">
+        <Card className="em-tile gap-0 bg-tile-yellow">
           <CardHeader>
             <CardDescription className="font-medium text-foreground">Vencido em aberto</CardDescription>
             <p className="text-xs text-muted-foreground">

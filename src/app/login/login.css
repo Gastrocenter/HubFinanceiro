@@ -1,37 +1,17 @@
-/* Tokens extraídos de https://epic.new/auth/signin (estilos computados) */
+/* Identidade finora: creme, tinta quase preta e blocos pastel. */
 .login-pagina {
-  --login-fundo: #2d2621;
-  --login-texto: #ece5d8;
-  --login-cartao: #221f1b;
-  --login-primario: #d4a574;
-  --login-borda: #4a4039;
-  --login-suave: #c5bcac;
-  --login-realce: #59493e;
-  --login-anel: #c0a080;
+  --login-fundo: #faf4e4;
+  --login-texto: #141312;
 
   position: relative;
   display: flex;
   min-height: 100vh;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  padding: 1rem;
   background-color: var(--login-fundo);
   color: var(--login-texto);
-  font-family: var(--font-geist-sans), Geist, sans-serif;
-}
-
-.login-fundo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.login-veu {
-  position: absolute;
-  inset: 0;
-  background: rgb(0 0 0 / 0.1);
+  font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
 .login-conteudo {
@@ -47,10 +27,7 @@
   width: min(100%, 28rem);
   overflow: hidden;
   border-radius: 1.5rem;
-  background: var(--login-fundo);
-  box-shadow:
-    2px 3px 5px 0 #3a332c1f,
-    2px 4px 6px -1px #3a332c1f;
+  background: #eee8d8;
 }
 
 .login-painelFormulario {
@@ -71,16 +48,17 @@
   width: 1.75rem;
   height: 1.75rem;
   place-items: center;
-  border-radius: 0.5rem;
-  background: var(--login-primario);
-  color: var(--login-fundo);
+  border-radius: 50%;
+  background: #f5b8da;
+  color: var(--login-texto);
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: -0.04em;
 }
 
 .login-marcaTexto {
-  font-size: 1.125rem;
+  font-family: var(--font-bricolage), sans-serif;
+  font-size: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.75rem;
@@ -94,10 +72,11 @@
 .login-titulo h1 {
   margin: 0;
   color: var(--login-texto);
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.875rem;
+  font-family: var(--font-bricolage), sans-serif;
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 2.5rem;
 }
 
 .login-titulo p {
@@ -113,40 +92,47 @@
 
 @media (min-width: 1024px) {
   .login-cartao {
-    width: 1041px;
-    height: 679px;
-    border-radius: 50px;
-    box-shadow: 0 9px 42.3px 0 rgb(0 0 0 / 0.37);
+    display: grid;
+    grid-template-columns: 434px 1fr;
+    width: min(100%, 1041px);
+    min-height: 640px;
+    padding: 0.75rem;
+    border-radius: 32px;
   }
 
   .login-painelFormulario {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 434px;
-    height: 679px;
+    align-self: center;
     max-width: none;
-    padding: 0 4.5rem;
-    overflow-y: auto;
-    border-radius: 50px 0 0 50px;
-    background: var(--login-fundo);
-  }
-
-  .login-marca {
-    padding-top: 4.5rem;
-    padding-bottom: 3.5rem;
+    padding: 2rem 3.75rem;
   }
 
   .login-decorativo {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: block;
-    width: 607px;
-    height: 679px;
-    border-top: 0.5px solid rgb(255 255 255 / 0.3);
-    border-right: 0.5px solid rgb(255 255 255 / 0.3);
-    border-bottom: 0.5px solid rgb(255 255 255 / 0.3);
-    border-radius: 0 50px 50px 0;
-    background: rgb(255 255 255 / 0.05);
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    grid-template-rows: 1.4fr 1fr;
+    gap: 0.875rem;
+    padding: 1.5rem;
+    border-radius: 22px;
+    background: #141312;
+  }
+
+  .login-bloco {
+    border-radius: 20px;
+  }
+
+  .login-blocoRosa {
+    background: #f5b8da;
+  }
+
+  .login-blocoAzul {
+    background: #b8cbea;
+  }
+
+  .login-blocoAmarelo {
+    background: #f5d867;
+  }
+
+  .login-blocoOliva {
+    background: #a9b96f;
   }
 }

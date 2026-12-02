@@ -76,7 +76,7 @@ function Indicador({
         {rotulo}
         <ArrowUpRight className="size-4 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
       </span>
-      <span className="mt-auto pt-4 text-3xl font-semibold tracking-tight tabular-nums">{valor}</span>
+      <span className="mt-auto pt-4 font-heading text-3xl font-semibold tracking-tight tabular-nums">{valor}</span>
       {comparacao}
       <span className="mt-1 text-sm text-tile-foreground/85">{detalhe}</span>
     </Link>

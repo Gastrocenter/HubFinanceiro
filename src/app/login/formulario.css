@@ -1,6 +1,6 @@
 .login-esqueceu:focus-visible,
 .login-olho:focus-visible {
-  outline: 2px solid #c0a080;
+  outline: 2px solid #141312;
   outline-offset: 2px;
 }
 
@@ -22,11 +22,10 @@
   width: 100%;
   height: 2.25rem;
   padding: 0.25rem 0.75rem;
-  border: 0;
+  border: 1px solid #ddd6c4;
   border-radius: 9999px;
-  background: #4a4039;
-  box-shadow: 2px 3px 5px 0 #3a332c1f;
-  color: #ece5d8;
+  background: #fffbf0;
+  color: #141312;
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -34,14 +33,12 @@
 }
 
 .login-entrada::placeholder {
-  color: rgb(197 188 172 / 0.7);
+  color: #6e675b;
 }
 
 .login-entrada:focus {
   outline: none;
-  box-shadow:
-    2px 3px 5px 0 #3a332c1f,
-    0 0 0 1px #c0a080;
+  box-shadow: 0 0 0 3px #f5b8da;
 }
 
 .login-entradaComOlho {
@@ -59,12 +56,12 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: rgb(197 188 172 / 0.7);
+  color: #6e675b;
   cursor: pointer;
 }
 
 .login-olho:hover {
-  color: #ece5d8;
+  color: #141312;
 }
 
 .login-opcoes {
@@ -87,7 +84,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #c5bcac;
+  color: #6e675b;
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 500;
@@ -101,14 +98,14 @@
   height: 1rem;
   flex-shrink: 0;
   margin: 0;
-  border: 0.5px solid #d4a574;
+  border: 1px solid #141312;
   border-radius: 0.3125rem;
   background: transparent;
   cursor: pointer;
 }
 
 .login-lembrar input:checked {
-  background: #d4a574;
+  background: #141312;
 }
 
 .login-lembrar input:checked::after {
@@ -117,14 +114,14 @@
   left: 0.25rem;
   width: 0.25rem;
   height: 0.5rem;
-  border: solid #2d2621;
+  border: solid #fffbf0;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
   content: "";
 }
 
 .login-lembrar input:focus-visible {
-  outline: 2px solid #c0a080;
+  outline: 2px solid #141312;
   outline-offset: 2px;
 }
 
@@ -132,7 +129,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #ece5d8;
+  color: #141312;
   cursor: pointer;
   font: inherit;
   font-size: 0.875rem;
@@ -149,10 +146,10 @@
   width: 100%;
   height: 2.5rem;
   padding: 0 1.5rem;
-  border: 0.5px solid #4a4039;
+  border: 0;
   border-radius: 9999px;
-  background: #d4a574;
-  color: #2d2621;
+  background: #141312;
+  color: #fffbf0;
   cursor: pointer;
   font: inherit;
   font-size: 0.875rem;
@@ -162,11 +159,11 @@
 }
 
 .login-enviar:hover:not(:disabled) {
-  background: #c5996b;
+  background: #34312b;
 }
 
 .login-enviar:focus-visible {
-  outline: 2px solid #c0a080;
+  outline: 2px solid #141312;
   outline-offset: 2px;
 }
 
@@ -178,17 +175,17 @@
 .login-erro {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid rgb(232 154 130 / 0.35);
+  border: 1px solid rgb(179 54 47 / 0.35);
   border-radius: 0.75rem;
-  background: rgb(180 70 60 / 0.15);
-  color: #f0b8a8;
+  background: #f5b8da66;
+  color: #8a1f19;
   font-size: 0.8125rem;
   line-height: 1.25rem;
 }
 
 .login-aviso {
   margin: 0 0 0.75rem;
-  color: #c5bcac;
+  color: #6e675b;
   font-size: 0.75rem;
   line-height: 1rem;
 }

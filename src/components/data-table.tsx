@@ -241,7 +241,7 @@ export function DataTable<TData extends RowData>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border bg-card">
+      <div className="overflow-hidden rounded-[20px] bg-card px-1">
         <Table aria-busy={carregando || undefined}>
           <TableHeader>
             {table.getHeaderGroups().map((grupo) => (

@@ -59,13 +59,13 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
   const linha = (valor: bigint | null, doAnterior: bigint | null, polaridade: "positiva" | "negativa" = "positiva") => {
     const v = comparado(valor, doAnterior);
     return v ? (
-      <LinhaDeVariacao v={v} contra={contra} aviso={aviso} superficie="cartao" polaridade={polaridade} />
+      <LinhaDeVariacao v={v} contra={contra} aviso={aviso} polaridade={polaridade} />
     ) : null;
   };
 
   if (i.procedimentos === 0) {
     return (
-      <Empty className="mt-6 border bg-card">
+      <Empty className="mt-6 rounded-[20px] bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarOff />

@@ -41,7 +41,7 @@ function MenuDeCategorias({ caminho, filtros, hoje, categorias, efetivado }: {
   const semConta = filtros.categorias.filter((s) => !categorias.some((c) => c.slug === s));
   if (categorias.length === 0 && semConta.length === 0) return null;
   return (
-    <section aria-labelledby="titulo-categorias" className="rounded-2xl border bg-card p-4">
+    <section aria-labelledby="titulo-categorias" className="rounded-[20px] bg-card p-4">
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="titulo-categorias" className="text-sm font-semibold">Categorias</h2>
         {marcadas.size > 0 && (

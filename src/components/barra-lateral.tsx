@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronsUpDown, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronsUpDown, LayoutDashboard, LogOut } from "lucide-react";
 import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
 import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
@@ -30,6 +30,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSkeleton,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 const ROTULO_DO_PERFIL: Record<Perfil, string> = {
@@ -41,24 +42,39 @@ const ROTULO_DO_PERFIL: Record<Perfil, string> = {
 
 const iniciais = (email: string) => email.split("@")[0].slice(0, 2).toUpperCase() || "?";
 
+/** Botão rosa que recolhe o menu. No celular o menu é uma gaveta, aberta e fechada pelo topo. */
+function Recolher() {
+  const { toggleSidebar, state } = useSidebar();
+  return (
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      aria-label={state === "collapsed" ? "Abrir o menu" : "Recolher o menu"}
+      className="mx-auto hidden size-6 place-items-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground md:grid group-data-[state=expanded]:absolute group-data-[state=expanded]:top-3 group-data-[state=expanded]:right-3"
+    >
+      <ChevronLeft className="size-3.5 group-data-[collapsible=icon]:rotate-180" aria-hidden />
+    </button>
+  );
+}
+
 function Marca() {
   return (
-    <SidebarHeader>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton size="lg" asChild>
-            <Link href="/painel">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
-                H
-              </span>
-              <span className="flex flex-col leading-tight">
-                <span className="text-base font-semibold tracking-tight">Hub Financeiro</span>
-                <span className="text-xs text-sidebar-foreground/60">Gastrocenter</span>
-              </span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
+    <SidebarHeader className="relative items-stretch gap-3 pt-10 pb-3 group-data-[collapsible=icon]:pt-4">
+      <Recolher />
+      <Link
+        href="/painel"
+        className="rounded-xl text-center font-heading leading-none outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      >
+        <span className="block text-[1.6rem] font-semibold tracking-[-0.04em] group-data-[collapsible=icon]:hidden">
+          Hub Financeiro
+        </span>
+        <span className="mt-1.5 block font-sans text-xs text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
+          Gastrocenter
+        </span>
+        <span className="hidden text-xl font-semibold group-data-[collapsible=icon]:block" aria-hidden>
+          H
+        </span>
+      </Link>
     </SidebarHeader>
   );
 }
@@ -94,7 +110,7 @@ export function BarraLateral({
                       asChild
                       isActive={ativo}
                       tooltip={item.rotulo}
-                      className="data-active:text-sidebar-primary"
+                      className="h-9 gap-3 rounded-l-none rounded-r-[10px] border-l-2 border-transparent px-2.5 data-[active=true]:border-sidebar-primary data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary group-data-[collapsible=icon]:rounded-[10px] group-data-[collapsible=icon]:border-l-0"
                     >
                       <Link href={levarSelecao(item.href, atual)} aria-current={ativo ? "page" : undefined}>
                         <Icone />
