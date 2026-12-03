@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  CalendarDays,
   ClipboardCheck,
   HandCoins,
   LayoutDashboard,
@@ -17,6 +18,7 @@ const ICONES: Record<string, LucideIcon> = {
   "/repasses": HandCoins,
   "/contas/pagar": ArrowUpFromLine,
   "/contas/receber": ArrowDownToLine,
+  "/agenda": CalendarDays,
   "/conferencia": ClipboardCheck,
   "/cadastros": Users,
   "/cadastros/categorias": Tags,

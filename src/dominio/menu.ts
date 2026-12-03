@@ -22,6 +22,8 @@ const MENU: readonly SecaoDoMenu[] = [
       // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
       { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
+      // Os vencimentos da semana ou do mês (issue 31), com as mesmas contas das duas telas acima.
+      { rotulo: "Agenda", href: "/agenda", acao: "ver_contas" },
     ],
   },
   {
@@ -57,6 +59,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/repasses": ["profissional", "médico", "pagamento", "lote"],
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
+  "/agenda": ["calendário", "vencimentos", "semana", "dia", "pagar", "receber"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],
