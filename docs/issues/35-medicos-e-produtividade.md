@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-**Tipo:** AFK · **Depende de:** 07, 13 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
+**Tipo:** AFK · **Depende de:** 06, 07 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 
 ## Contexto
 O finora tem uma tela de médicos (`js/pages/medicos.js`):

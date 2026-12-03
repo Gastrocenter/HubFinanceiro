@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-**Tipo:** AFK · **Depende de:** 13, 14 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
+**Tipo:** AFK · **Depende de:** 06, 13 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 
 ## Contexto
 A tela de convênios do finora (`js/pages/convenios.js`) junta o que a clínica precisa saber de cada convênio:
@@ -18,7 +18,7 @@ No Hub, `recebiveis` traz convênio, glosa e recuperado por atendimento. São 94
 
 ## O que construir
 Uma tela **Convênios** (`/convenios`), com a permissão `ver_receita`:
-- **Lista:** convênio, unidade (issue 14), produzido, glosa, taxa de glosa, recuperado e a receber, no mês e na aba. Ordena e exporta em CSV.
+- **Lista:** convênio, unidade (issue 13), produzido, glosa, taxa de glosa, recuperado e a receber, no mês e na aba. Ordena e exporta em CSV.
 - **Página do convênio** (`/convenios/[id]`):
   - **blocos:** produzido, glosa, a receber e margem (produzido menos glosa menos repasse);
   - **evolução em 6 meses:** produzido, glosa e recebido;

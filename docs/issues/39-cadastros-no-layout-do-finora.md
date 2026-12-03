@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-**Tipo:** AFK · **Depende de:** 06, 11, 14 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
+**Tipo:** AFK · **Depende de:** 05, 11, 13 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 
 ## Contexto
 O finora junta os cadastros numa tela só, com abas em pílula (`js/pages/cadastros.js`): clientes, fornecedores, plano de contas e centros de custo, cada um com busca. No Hub, os cadastros estão espalhados: profissionais e convênios (de-para) em `/cadastros`, categorias em `/cadastros/categorias` e Preparar Omie em outra rota.

@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-**Tipo:** AFK · **Depende de:** 13, 14 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
+**Tipo:** AFK · **Depende de:** 06, 13 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 
 ## Contexto
 A tela de produção do finora (`js/pages/producao.js`) mostra procedimentos, produzido, glosado e repasse em quatro blocos. Depois vem a lista de procedimentos, com filtro de glosa. A tela de receita do Hub tem os mesmos números em tabela, por convênio e profissional.
