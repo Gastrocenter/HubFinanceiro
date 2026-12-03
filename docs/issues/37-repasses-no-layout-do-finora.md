@@ -27,3 +27,8 @@ Na tela `/repasses`, no mês e na aba:
 - [ ] Devido é igual ao total da tela de repasses de hoje.
 - [ ] Pago mais a pagar mais sem conta é igual ao devido.
 - [ ] O demonstrativo de um médico soma o mesmo que a linha dele.
+
+## Atualização de 03/12/2026 ([planilhas da clínica](../specs/planilhas-da-clinica.md), D5 e Q3)
+- **O que foi verificado:** nenhuma conta a pagar do ProDoctor traz o `num_repasse`, então todo título aparece como "sem conta". A tela explica isso.
+- **Como a clínica fecha o repasse:** numa planilha mensal, com o repasse do ProDoctor mais o repasse manual ou complementar, menos o valor negativo e as despesas Equipedoc. A planilha também guarda a data em que foi pago e se o relatório foi emitido e enviado.
+- **Decisão:** o Hub continua mostrando só o que vem do ProDoctor. O fechamento fica na planilha até o repasse ir para o Omie (issue 27), que é de onde o "pago" virá.

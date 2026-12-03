@@ -21,3 +21,6 @@ Os relatórios do finora têm "Orçado × realizado": a meta mensal de algumas c
 ## Critérios de aceite
 - [ ] O realizado de cada categoria é igual ao de "Maiores despesas" do painel.
 - [ ] Mudar uma meta não muda os meses anteriores.
+
+## Atualização de 03/12/2026
+As planilhas da clínica ([planilhas da clínica](../specs/planilhas-da-clinica.md)) não têm metas por categoria. A única "meta" é a média dos últimos três meses do repasse por médico (aba "Média" da planilha de repasses). As decisões acima continuam abertas. Se as metas forem por grupo do plano gerencial, esta issue passa a depender da 33.

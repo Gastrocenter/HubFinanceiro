@@ -25,19 +25,20 @@ Cada tela do finora vira uma issue. A issue copia o layout e o funcionamento de 
 | Finora | Issue | Situação |
 |---|---|---|
 | Dashboard | — | Feito (`4bdc863`) |
-| Contas a pagar e a receber | 30 | Pronta |
-| Agenda financeira | 31 | Pronta |
-| Fluxo de caixa | 32 | Pronta |
-| DRE gerencial | 33 | Espera decisão da gestão |
-| Relatórios | 34 | Pronta |
-| Médicos e produtividade | 35 | Pronta |
-| Convênios | 36 | Pronta (v1 sem tabela de preços) |
-| Repasse médico | 37 | Pronta |
-| Produção | 38 | Pronta |
-| Cadastros | 39 | Pronta |
-| Contas bancárias | 40 | Pronta (sem saldo até o Omie) |
+| Contas a pagar e a receber | 30 | Feita |
+| Agenda financeira | 31 | Feita |
+| Fluxo de caixa | 32 | Feita |
+| DRE gerencial | 33 | Pronta (decidida pelas [planilhas da clínica](planilhas-da-clinica.md)) |
+| Relatórios | 34 | Feita |
+| Médicos e produtividade | 35 | Feita |
+| Convênios | 36 | Feita |
+| Repasse médico | 37 | Feita |
+| Produção | 38 | Feita |
+| Cadastros | 39 | Feita |
+| Contas bancárias | 40 | Feita |
 | Orçado × realizado (em Relatórios) | 41 | Espera decisão da gestão |
 | Conciliação bancária | 28 | Vem com o Omie |
+| Exportações no formato da clínica | 42 | Pronta |
 | Configurações (backup e restaurar) | — | Não se aplica: o Hub tem banco. O equivalente é a tela de usuários (29). |
 
 ## Ordem sugerida
