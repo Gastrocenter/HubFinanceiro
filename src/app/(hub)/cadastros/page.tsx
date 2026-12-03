@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerTudo } from "@/lib/ler-tudo";
@@ -13,6 +12,10 @@ import { Lightbulb, ListChecks } from "lucide-react";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Pilulas } from "@/components/pilulas";
+import { temPermissao } from "@/dominio/permissoes";
+import { lerBusca, trechoParaIlike } from "@/cadastros/busca";
+import { AbasDeCadastros } from "./abas-de-cadastros";
 import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
 
 const TIPOS = [
@@ -34,7 +37,7 @@ type Linha = {
   convenios: { unidade: UnidadeDoConvenio } | null;
 };
 
-type Filtros = { tipo?: string; filtro?: string };
+type Filtros = { tipo?: string; filtro?: string; q?: string };
 
 /** "Sem unidade" só existe para convênio (issue 13): é onde a pendência de convênio sem unidade leva. */
 type Filtro = "a-revisar" | "todos" | "sem-unidade";
@@ -53,13 +56,16 @@ const TEXTO_DO_FILTRO: Record<Filtro, { contagem: string; vazio: string; descric
   },
 };
 
-function href(tipo: Tipo, filtro: Filtro) {
-  return `/cadastros?tipo=${tipo}&filtro=${filtro}`;
+function href(tipo: Tipo, filtro: Filtro, q = "") {
+  const busca = new URLSearchParams({ tipo, filtro });
+  if (q) busca.set("q", q);
+  return `/cadastros?${busca}`;
 }
 
 async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
-  await exigirAcesso("revisar_cadastros");
+  const sessao = await exigirAcesso("revisar_cadastros");
   const filtros = await busca;
+  const q = lerBusca(filtros);
   const tipo: Tipo = TIPOS.some((t) => t.valor === filtros.tipo) ? (filtros.tipo as Tipo) : "profissional";
   const filtro: Filtro =
     filtros.filtro === "todos" ? "todos" : filtros.filtro === "sem-unidade" && tipo === "convenio" ? "sem-unidade" : "a-revisar";
@@ -79,6 +85,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
       .order("nome_origem")
       .order("id");
     if (soARevisar) consulta = consulta.is("revisado_em", null);
+    if (q) consulta = consulta.ilike("nome_origem", trechoParaIlike(q));
     // Os mesmos da pendência: sem unidade e vistos na última sincronização.
     if (semUnidade) consulta = consulta.is("convenios.unidade", null).eq("visto_na_ultima_sync", true);
     return consulta.range(de, ate).returns<Linha[]>();
@@ -87,33 +94,33 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   const comSugestao = linhas.filter((l) => l.revisado_em === null && sugestoes.get(l.id)?.sugestao);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Cadastros e de-para</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Vindos do ProDoctor. Cadastro novo fica &quot;a revisar&quot; até alguém confirmar.
-      </p>
+    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+      <header>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Vindos do ProDoctor. Cadastro novo fica &quot;a revisar&quot; até alguém confirmar. Criar e editar continua no ProDoctor.
+        </p>
+      </header>
 
-      <nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Tipo de cadastro">
-        {TIPOS.map((t) => (
-          <Link
-            key={t.valor}
-            href={href(t.valor, soARevisar ? "a-revisar" : "todos")}
-            aria-current={t.valor === tipo ? "page" : undefined}
-            className={`rounded-lg border px-3 py-1 ${t.valor === tipo ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-          >
-            {t.rotulo}
-          </Link>
-        ))}
-        <span className="mx-2 self-center text-muted-foreground/70">|</span>
-        <Link href={href(tipo, "a-revisar")} className={soARevisar ? "font-semibold underline" : "underline"}>A revisar</Link>
-        <Link href={href(tipo, "todos")} className={filtro === "todos" ? "font-semibold underline" : "underline"}>Todos</Link>
-        {tipo === "convenio" && (
-          <Link href={href(tipo, "sem-unidade")} className={semUnidade ? "font-semibold underline" : "underline"}>Sem unidade</Link>
-        )}
-      </nav>
+      <AbasDeCadastros
+        atual={tipo}
+        busca={q}
+        acaoDaBusca="/cadastros"
+        manter={{ tipo, filtro }}
+        prepararOmie={temPermissao(sessao.perfis, "preparar_omie")}
+      />
+      <Pilulas
+        rotulo="Situação do de-para"
+        opcoes={[
+          { href: href(tipo, "a-revisar", q), rotulo: "A revisar", ativa: soARevisar },
+          { href: href(tipo, "todos", q), rotulo: "Todos", ativa: filtro === "todos" },
+          ...(tipo === "convenio" ? [{ href: href(tipo, "sem-unidade", q), rotulo: "Sem unidade", ativa: semUnidade }] : []),
+        ]}
+      />
 
-      <p className="mt-4 text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {linhas.length} {TEXTO_DO_FILTRO[filtro].contagem}
+        {q && <> com &quot;{q}&quot; no nome</>}
       </p>
       {tipo === "convenio" && (
         <p className="mt-1 text-sm text-muted-foreground">
@@ -184,7 +191,7 @@ function situacaoDe(l: Linha, tipo: Tipo): LinhaDeCadastro["situacao"] {
 
 export default function Cadastros({ searchParams }: { searchParams: Promise<Filtros> }) {
   return (
-    <Suspense fallback={<EsqueletoDeTela largura="max-w-4xl" />}>
+    <Suspense fallback={<EsqueletoDeTela largura="max-w-5xl" />}>
       <Conteudo busca={searchParams} />
     </Suspense>
   );

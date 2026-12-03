@@ -133,14 +133,16 @@ const TIPOS: Record<"clientes" | "fornecedores", readonly string[]> = {
   fornecedores: ["Fornecedor", "Prestador de Serviço"],
 };
 
+/** As linhas de um lado do cadastro: a planilha e a aba Fornecedores de Cadastros (issue 39) usam o mesmo filtro. */
+export const linhasDoCadastro = (linhas: readonly LinhaDeCadastro[], quais: "clientes" | "fornecedores") =>
+  linhas.filter((l) => TIPOS[quais].includes(l.tipo));
+
 export function planilhaDeCadastros(linhas: LinhaDeCadastro[], quais: "clientes" | "fornecedores"): Planilha {
   return {
     // "Nome/Razão Social" é a coluna obrigatória do modelo de importação do Omie.
     // As outras colunas são para a contabilidade conferir; não existem no modelo do Omie.
     colunas: ["Nome/Razão Social", "Tipo no ProDoctor", "Unidades (apps do Omie)", "Contas no período", "Pago no período", "Recebido no período", "Contas em aberto", "Valor em aberto"],
-    linhas: linhas
-      .filter((l) => TIPOS[quais].includes(l.tipo))
-      .map((l) => [
+    linhas: linhasDoCadastro(linhas, quais).map((l) => [
         l.nome,
         l.tipo,
         l.unidades.map(nomeDaUnidade).sort().join(", "),

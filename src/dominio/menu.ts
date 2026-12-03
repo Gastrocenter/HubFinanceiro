@@ -27,13 +27,17 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
       // Os vencimentos da semana ou do mês (issue 31), com as mesmas contas das duas telas acima.
       { rotulo: "Agenda", href: "/agenda", acao: "ver_contas" },
+      // Issues 32, 40 e 34: o caixa dia a dia, o movimento por conta corrente e os relatórios, das mesmas contas.
+      { rotulo: "Fluxo de caixa", href: "/fluxo", acao: "ver_contas" },
+      { rotulo: "Contas correntes", href: "/contas-correntes", acao: "ver_contas" },
+      { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
     ],
   },
   {
     titulo: "Controle",
     itens: [
       { rotulo: "Conferência", href: "/conferencia", acao: "ver_conferencia" },
-      { rotulo: "Cadastros e de-para", href: "/cadastros", acao: "revisar_cadastros" },
+      { rotulo: "Cadastros", href: "/cadastros", acao: "revisar_cadastros" },
       // Editar categorias segue a permissão de cadastros: só admin e financeiro (issue 11, D-11).
       { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros" },
       // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
@@ -65,8 +69,11 @@ const PALAVRAS: Record<string, string[]> = {
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
   "/agenda": ["calendário", "vencimentos", "semana", "dia", "pagar", "receber"],
+  "/fluxo": ["caixa", "saldo", "projeção", "acumulado", "entradas", "saídas", "diário"],
+  "/contas-correntes": ["banco", "conta bancária", "caixa", "movimento", "extrato", "pix", "forma de pagamento"],
+  "/relatorios": ["atraso", "inadimplência", "aging", "maiores clientes", "maiores fornecedores", "exportar"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
-  "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão"],
+  "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],
   "/cadastros/preparar-omie": ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"],
   "/admin/auditoria": ["log", "histórico", "quem fez"],
@@ -78,6 +85,7 @@ const ATALHOS: readonly (DestinoDaBusca & { acao: Acao })[] = [
   { rotulo: "Profissionais a revisar", href: "/cadastros?tipo=profissional&filtro=a-revisar", acao: "revisar_cadastros", palavras: ["médico", "sugestão"] },
   { rotulo: "Convênios", href: "/cadastros?tipo=convenio&filtro=todos", acao: "revisar_cadastros", palavras: ["plano", "operadora"] },
   { rotulo: "Unidades", href: "/cadastros?tipo=unidade&filtro=todos", acao: "revisar_cadastros", palavras: ["local", "clínica"] },
+  { rotulo: "Fornecedores", href: "/cadastros/fornecedores", acao: "revisar_cadastros", palavras: ["prestador", "cadastro", "cnpj"] },
 ];
 
 /** O que a busca rápida oferece a quem tem estes perfis: as telas do menu, por seção, e os atalhos permitidos. */

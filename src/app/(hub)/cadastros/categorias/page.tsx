@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { Tags, TriangleAlert } from "lucide-react";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -9,14 +8,20 @@ import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ListaDeCategorias } from "./lista-de-categorias";
+import { Pilulas } from "@/components/pilulas";
+import { temPermissao } from "@/dominio/permissoes";
+import { contemBusca, lerBusca } from "@/cadastros/busca";
+import { AbasDeCadastros } from "../abas-de-cadastros";
 import { TabelaDeItens } from "./tabela-de-itens";
 
-type Filtros = { natureza?: string };
+type Filtros = { natureza?: string; q?: string };
 
 async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   // Editar categorias segue a permissão de cadastros: só admin e financeiro (D-11).
-  await exigirAcesso("revisar_cadastros");
-  const natureza: Natureza = lerNatureza((await busca).natureza);
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const filtros = await busca;
+  const natureza: Natureza = lerNatureza(filtros.natureza);
+  const q = lerBusca(filtros);
 
   const db = criarClienteAdmin();
   const [itens, categorias] = await Promise.all([
@@ -30,30 +35,36 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
       "ler categorias",
     ),
   ]);
-  const { linhas, resumo } = montarItens(itens, categorias);
+  const { linhas: todas, resumo } = montarItens(itens, categorias);
+  const linhas = todas.filter((l) => contemBusca(l.item, q) || contemBusca(l.categoria ?? "", q));
   const usoPorCategoria = new Map<number, number>();
-  for (const l of linhas) if (l.categoriaId !== null) usoPorCategoria.set(l.categoriaId, (usoPorCategoria.get(l.categoriaId) ?? 0) + 1);
+  for (const l of todas) if (l.categoriaId !== null) usoPorCategoria.set(l.categoriaId, (usoPorCategoria.get(l.categoriaId) ?? 0) + 1);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
-      <h1 className="text-2xl font-semibold">Categorias</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Cada item do plano financeiro do ProDoctor, sem o sufixo da unidade, cai numa categoria do Hub. É a categoria que
-        aparece nas contas a pagar e a receber.
-      </p>
+    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+      <header>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Cada item do plano financeiro do ProDoctor, sem o sufixo da unidade, cai numa categoria do Hub. É a categoria que
+          aparece nas contas a pagar e a receber.
+        </p>
+      </header>
 
-      <nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Lista de categorias">
-        {NATUREZAS.map((n) => (
-          <Link
-            key={n.valor}
-            href={`/cadastros/categorias?natureza=${n.valor}`}
-            aria-current={n.valor === natureza ? "page" : undefined}
-            className={`rounded-lg border px-3 py-1 ${n.valor === natureza ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
-          >
-            {n.rotulo}
-          </Link>
-        ))}
-      </nav>
+      <AbasDeCadastros
+        atual="categorias"
+        busca={q}
+        acaoDaBusca="/cadastros/categorias"
+        manter={{ natureza }}
+        prepararOmie={temPermissao(sessao.perfis, "preparar_omie")}
+      />
+      <Pilulas
+        rotulo="Lista de categorias"
+        opcoes={NATUREZAS.map((n) => ({
+          href: `/cadastros/categorias?${new URLSearchParams({ natureza: n.valor, ...(q ? { q } : {}) })}`,
+          rotulo: n.rotulo,
+          ativa: n.valor === natureza,
+        }))}
+      />
 
       {resumo.semCategoria > 0 && (
         <Alert variant="atencao" className="mt-4">
@@ -75,7 +86,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
 
       <h2 className="mt-8 text-base font-semibold">Itens do plano</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {resumo.itens} itens. A natureza é a do código do plano: conta a receber lançada num item de despesa usa a
+        {q ? `${linhas.length} de ${resumo.itens} itens com "${q}".` : `${resumo.itens} itens.`} A natureza é a do código do plano: conta a receber lançada num item de despesa usa a
         categoria da despesa.
       </p>
       {linhas.length === 0 ? (
