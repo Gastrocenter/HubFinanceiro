@@ -11,6 +11,11 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
 import { Vazio } from "@/components/vazio";
+import { Skeleton } from "@/components/ui/skeleton";
+import { temPermissao } from "@/dominio/permissoes";
+import { lerLista } from "@/receita/lista-de-procedimentos";
+import { BlocosCarregando, BlocosDaProducao } from "./blocos-da-producao";
+import { ListaDeProcedimentos } from "./lista-de-procedimentos";
 
 type Linha = {
   agrupamento: "total" | "unidade" | "profissional";
@@ -32,41 +37,61 @@ function porBruto(a: Linha, b: Linha) {
 }
 
 async function Conteudo({ busca }: { busca: Promise<Busca> }) {
-  await exigirAcesso("ver_receita");
+  const sessao = await exigirAcesso("ver_receita");
   const hoje = hojeEmSaoPaulo();
   const endereco = await busca;
-  const { mes, aba } = lerSelecao(endereco, hoje);
+  const selecao = lerSelecao(endereco, hoje);
+  const { mes, aba } = selecao;
+  const query = paraQuery(endereco);
   const db = criarClienteAdmin();
   const { data: meses, error: e1 } = await db.rpc("meses_com_receita");
   if (e1) throw new Error(e1.message);
   const disponiveis = (meses ?? []) as string[];
+  const { filtro, pagina } = lerLista(endereco);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
-      <h1 className="text-2xl font-semibold">Receita por competência</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Procedimentos do ProDoctor pela data do atendimento. Líquido = bruto − glosa + recuperado.
-      </p>
-      <ControleDePeriodo hoje={hoje} className="mt-6" />
-      <AbasDeUnidade hoje={hoje} className="mt-4" />
-      <AvisoDeUnidade aba={aba} />
+    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Receita por competência</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Procedimentos do ProDoctor pela data do atendimento. Líquido = bruto − glosa + recuperado.
+          </p>
+        </div>
+        <ControleDePeriodo hoje={hoje} />
+      </header>
+      <div>
+        <AbasDeUnidade hoje={hoje} />
+        <AvisoDeUnidade aba={aba} />
+      </div>
       {disponiveis.length === 0 ? (
-          <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
-        ) : !disponiveis.includes(mes) ? (
-          <MesSemDados
-            titulo={`Nenhum procedimento em ${rotuloDoMes(mes)}`}
-            descricao="O ProDoctor ainda não tem atendimento faturado neste mês."
-            ultimo={disponiveis[0]}
-            href={`/receita?${mudarSelecao(paraQuery(endereco), { mes: disponiveis[0] }, hoje)}`}
-            oQue="receita"
-          />
-        ) : (
-          <ReceitaDoMes mes={mes} aba={aba} />
-        )}
+        <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
+      ) : !disponiveis.includes(mes) ? (
+        <MesSemDados
+          titulo={`Nenhum procedimento em ${rotuloDoMes(mes)}`}
+          descricao="O ProDoctor ainda não tem atendimento faturado neste mês."
+          ultimo={disponiveis[0]}
+          href={`/receita?${mudarSelecao(query, { mes: disponiveis[0] }, hoje)}`}
+          oQue="receita"
+        />
+      ) : (
+        <>
+          <Suspense fallback={<BlocosCarregando />}>
+            <BlocosDaProducao selecao={selecao} verRepasse={temPermissao(sessao.perfis, "ver_repasse")} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+            <ListaDeProcedimentos selecao={selecao} filtro={filtro} pagina={pagina} query={query} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-64 rounded-[20px]" />}>
+            <ReceitaDoMes mes={mes} aba={aba} />
+          </Suspense>
+        </>
+      )}
     </div>
   );
 }
 
+/** Os resumos de antes, por unidade e por profissional, abaixo da lista (issue 38). */
 async function ReceitaDoMes({ mes, aba }: { mes: string; aba: Aba }) {
   const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
   if (error) throw new Error(error.message);
@@ -76,25 +101,11 @@ async function ReceitaDoMes({ mes, aba }: { mes: string; aba: Aba }) {
   const profissionais = linhas.filter((l) => l.agrupamento === "profissional").sort(porBruto);
 
   return (
-    <>
-      {total && (
-        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {([["Bruto", total.bruto], ["Glosa", total.glosa], ["Recuperado", total.recuperado], ["Líquido", total.liquido]] as const).map(
-            ([rotulo, valor]) => (
-              <div key={rotulo} className="rounded-xl bg-card p-4">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums">{formatarReais(valor)}</dd>
-              </div>
-            ),
-          )}
-        </dl>
-      )}
-      <p className="mt-2 text-xs text-muted-foreground">{total?.linhas ?? 0} procedimentos em {rotuloDoMes(mes)}</p>
-
+    <div className="grid gap-6 xl:grid-cols-2">
       {/* Numa aba de unidade, a tabela por unidade teria uma linha só: aparece em Todas, com a linha "Sem unidade". */}
       {aba === "todas" && <Tabela titulo="Por unidade" linhas={unidades} total={total} />}
       <Tabela titulo="Por profissional" linhas={profissionais} total={total} profissional />
-    </>
+    </div>
   );
 }
 
@@ -112,9 +123,9 @@ function Tabela({
   profissional?: boolean;
 }) {
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold">{titulo}</h2>
-      <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
+    <section className="min-w-0">
+      <h2 className="font-heading text-lg font-semibold">{titulo}</h2>
+      <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
         <Table>
           <TableHeader>
             <TableRow>
