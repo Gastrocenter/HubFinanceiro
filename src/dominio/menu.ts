@@ -18,6 +18,9 @@ const MENU: readonly SecaoDoMenu[] = [
     titulo: "Financeiro",
     itens: [
       { rotulo: "Receita", href: "/receita", acao: "ver_receita" },
+      // Produção por médico e por convênio (issues 35 e 36): a mesma receita, por outro corte.
+      { rotulo: "Médicos", href: "/medicos", acao: "ver_receita" },
+      { rotulo: "Convênios", href: "/convenios", acao: "ver_receita" },
       { rotulo: "Repasses", href: "/repasses", acao: "ver_repasse" },
       // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
       { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
@@ -56,7 +59,9 @@ const PALAVRAS: Record<string, string[]> = {
   "/painel": ["início", "resumo", "indicadores"],
   "/indicadores": ["dashboard", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
   "/receita": ["faturamento", "procedimentos", "glosa", "competência", "bruto", "líquido"],
-  "/repasses": ["profissional", "médico", "pagamento", "lote"],
+  "/medicos": ["produtividade", "ranking", "profissional", "especialidade", "ticket"],
+  "/convenios": ["glosa", "operadora", "plano", "faturamento", "a receber"],
+  "/repasses": ["profissional", "médico", "pagamento", "lote", "demonstrativo"],
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
   "/agenda": ["calendário", "vencimentos", "semana", "dia", "pagar", "receber"],

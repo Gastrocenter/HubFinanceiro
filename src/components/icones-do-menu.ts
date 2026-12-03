@@ -1,11 +1,13 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Building2,
   CalendarDays,
   ClipboardCheck,
   HandCoins,
   LayoutDashboard,
   ScrollText,
+  Stethoscope,
   Tags,
   TrendingUp,
   Users,
@@ -15,6 +17,8 @@ import {
 const ICONES: Record<string, LucideIcon> = {
   "/painel": LayoutDashboard,
   "/receita": TrendingUp,
+  "/medicos": Stethoscope,
+  "/convenios": Building2,
   "/repasses": HandCoins,
   "/contas/pagar": ArrowUpFromLine,
   "/contas/receber": ArrowDownToLine,
