@@ -2,8 +2,11 @@ import { ArrowDownRight, ArrowUpRight, Equal, Minus } from "lucide-react";
 import { cn } from "cn";
 import type { Variacao } from "@/dominio/variacao";
 
-/** Onde a linha aparece: no tile pastel (cores fixas, que passam de 3:1 nos oito fundos) ou num cartão do tema. */
-type Superficie = "tile" | "cartao";
+/**
+ * Onde a linha aparece: no tile pastel (cores fixas, que passam de 3:1 nos oito fundos), num cartão do tema ou no bloco
+ * escuro do painel (tinta quase preta nos dois temas).
+ */
+type Superficie = "tile" | "cartao" | "escuro";
 
 /**
  * Se subir é bom ("positiva": resultado, receita) ou ruim ("negativa": vencido). A cor do ícone segue o que a variação
@@ -12,8 +15,8 @@ type Superficie = "tile" | "cartao";
 type Polaridade = "positiva" | "negativa";
 
 const COR = {
-  melhora: { tile: "text-tile-alta", cartao: "text-success" },
-  piora: { tile: "text-tile-queda", cartao: "text-destructive" },
+  melhora: { tile: "text-tile-alta", cartao: "text-success", escuro: "text-tile-olive" },
+  piora: { tile: "text-tile-queda", cartao: "text-destructive", escuro: "text-tile-pink" },
 } as const;
 
 const SENTIDO = {
@@ -22,7 +25,7 @@ const SENTIDO = {
   igual: { icone: Equal, palavra: "sem mudança" },
 } as const;
 
-const FUNDO: Record<Superficie, string> = { tile: "bg-tile-foreground/8", cartao: "bg-muted" };
+const FUNDO: Record<Superficie, string> = { tile: "bg-tile-foreground/8", cartao: "bg-muted", escuro: "bg-white/10" };
 
 function corDoIcone(sentido: Variacao["sentido"], polaridade: Polaridade, superficie: Superficie) {
   if (sentido !== "alta" && sentido !== "queda") return "";

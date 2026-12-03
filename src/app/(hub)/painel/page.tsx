@@ -1,155 +1,150 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { menuPara } from "@/dominio/menu";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { cn } from "cn";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
-import { hojeEmSaoPaulo, lerSelecao, paraQuery, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, levarSelecao, lerSelecao, paraQuery, type Busca } from "@/dominio/selecao";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
+import { saudacao } from "@/painel/dashboard";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { IndicadoresCarregando, IndicadoresDoMes } from "../indicadores/indicadores-do-mes";
 import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
+import { UnidadesDoMes } from "./unidades-do-mes";
 import { EntradasESaidas } from "./entradas-e-saidas";
 import { ParaOndeVai } from "./para-onde-vai";
-import { Cascata } from "./cascata";
-import { QuadroCarregando, QuadroDeAcoes, type PodeVer } from "./quadro-de-acoes";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { GraficoCarregando, GraficoDeReceita } from "./grafico-de-receita";
-import {
-  IndicadorCarregando,
-  IndicadorDePendencias,
-  IndicadorDeRepasse,
-  IndicadorDeSincronizacoes,
-} from "./indicadores";
+import { Atencao, ProximosVencimentos, type PodeVer } from "./acoes-do-dia";
 
-/** O que cada tela responde, para o atalho do painel. */
-const DESCRICOES: Record<string, string> = {
-  "/receita": "Procedimentos do ProDoctor por competência, bruto, glosa e líquido.",
-  "/repasses": "Quanto cada profissional recebe no mês.",
-  "/contas/pagar": "Despesas por categoria, com filtro por dia, unidade e situação.",
-  "/contas/receber": "Receitas por categoria, com filtro por dia, unidade e situação.",
-  "/conferencia": "Pendências, sincronizações e integridade das exportações.",
-  "/cadastros": "Profissionais, convênios e de-para vindos do ProDoctor.",
-  "/admin/auditoria": "Quem fez o quê no Hub.",
-};
-
-/** Cada indicador carrega sozinho: um número lento não segura os outros. */
-function ComCarregamento({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<IndicadorCarregando />}>{children}</Suspense>;
+/** A hora de agora em São Paulo (0–23), para a saudação. */
+function horaEmSaoPaulo(): number {
+  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date());
+  return Number(hora);
 }
 
+/** Cada caixa carrega sozinha: uma leitura lenta não segura as outras. */
+function Caixa({ children, altura = "h-80" }: { children: React.ReactNode; altura?: string }) {
+  return <Suspense fallback={<Skeleton className={`${altura} rounded-[20px]`} />}>{children}</Suspense>;
+}
+
+/**
+ * O painel no formato do dashboard do finora: saudação e período no topo; os quatro números do mês; as unidades; à
+ * esquerda, entradas × saídas e os próximos vencimentos; à direita, "Atenção" e as maiores despesas; e, no fim, os
+ * indicadores do mês. Cada parte só aparece para quem abre a tela de onde ela vem, e a própria tela confere de novo.
+ */
 async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const sessao = await exigirAcesso("acessar_painel");
   const pode = (acao: Parameters<typeof temPermissao>[1]) => temPermissao(sessao.perfis, acao);
-  const atalhos = menuPara(sessao.perfis).flatMap((s) => s.itens).filter((i) => i.href !== "/painel");
-
-  // Só aparece o número de quem pode abrir a tela dele; a própria tela confere o acesso de novo.
-  const indicadores = [
-    pode("ver_repasse") && <ComCarregamento key="repasse"><IndicadorDeRepasse busca={busca} /></ComCarregamento>,
-    pode("ver_conferencia") && <ComCarregamento key="pendencias"><IndicadorDePendencias /></ComCarregamento>,
-    pode("ver_conferencia") && <ComCarregamento key="sincronizacoes"><IndicadorDeSincronizacoes /></ComCarregamento>,
-  ].filter(Boolean);
 
   const hoje = hojeEmSaoPaulo();
   const endereco = await busca;
   const selecao = lerSelecao(endereco, hoje);
+  const query = paraQuery(endereco);
   const podeVer: PodeVer = {
     contas: pode("ver_contas"),
     repasse: pode("ver_repasse"),
     conferencia: pode("ver_conferencia"),
     categorias: pode("revisar_cadastros"),
   };
+  const receita = pode("ver_receita");
+  const temNumeros = podeVer.contas || receita || podeVer.repasse;
+  const temAtencao = podeVer.contas || podeVer.repasse || podeVer.conferencia || podeVer.categorias;
+  const temIndicadores = podeVer.contas && receita && podeVer.repasse;
 
   return (
     <>
-      {/* "Como estamos" (issue 16): o resultado do mês e da aba escolhidos. Só quem vê as contas. */}
-      {pode("ver_contas") && (
-        <section aria-labelledby="resultado-do-mes" className="mt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="resultado-do-mes" className="text-lg font-semibold">
-              Resultado de {rotuloDoMes(selecao.mes)}
-            </h2>
-            <ControleDePeriodo hoje={hoje} />
-          </div>
-          <AbasDeUnidade hoje={hoje} className="mt-3" />
-          <Suspense fallback={<ResultadoCarregando />}>
-            <ResultadoDoMes selecao={selecao} />
-          </Suspense>
-          {/* Issues 17 e 18: de onde vem e para onde vai, com as mesmas exclusões do resultado. */}
-          <div className="mt-6 grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
-              <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-                <EntradasESaidas selecao={selecao} hoje={hoje} />
-              </Suspense>
-            </div>
-            <div className="lg:col-span-2">
-              <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-                <ParaOndeVai selecao={selecao} hoje={hoje} />
-              </Suspense>
-            </div>
-          </div>
-          <div className="mt-4">
-            <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-              <Cascata selecao={selecao} hoje={hoje} />
-            </Suspense>
-          </div>
-        </section>
-      )}
-
-      {indicadores.length > 0 && (
-        <section aria-label="Indicadores" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {indicadores}
-        </section>
-      )}
-
-      {/* Issue 20: a produção por competência fecha a primeira camada; mede produção, não dinheiro. */}
-      {pode("ver_receita") && !pode("ver_contas") && (
-        // Sem o resultado em cima, o mês e a aba do gráfico de receita ficam aqui.
-        <div className="mt-8 flex flex-col gap-3">
-          <ControleDePeriodo hoje={hoje} />
-          <AbasDeUnidade hoje={hoje} />
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[1.7rem] leading-tight font-medium md:text-[2.125rem]">{saudacao(horaEmSaoPaulo())}</h1>
+          <p className="mt-0.5 text-muted-foreground">Veja como está o financeiro da clínica.</p>
         </div>
-      )}
-      {pode("ver_receita") && (
-        <Suspense fallback={<GraficoCarregando />}>
-          <GraficoDeReceita selecao={selecao} hoje={hoje} query={paraQuery(endereco)} />
-        </Suspense>
-      )}
+        <div className="flex flex-wrap items-center gap-2">
+          {temNumeros && <ControleDePeriodo hoje={hoje} />}
+          {podeVer.contas && (
+            <>
+              <Link href={levarSelecao("/contas/pagar", query)} className={buttonVariants()}>
+                <ArrowUpRight aria-hidden />
+                Contas a pagar
+              </Link>
+              <Link href={levarSelecao("/contas/receber", query)} className={cn(buttonVariants(), "bg-tile-pink text-tile-foreground hover:bg-tile-pink/80")}>
+                <ArrowDownLeft aria-hidden />
+                Contas a receber
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
 
-      {/* "O que fazer hoje" (issue 19): cada cartão só para quem abre a tela dele. */}
-      {(podeVer.contas || podeVer.repasse || podeVer.conferencia || podeVer.categorias) && (
-        <section aria-labelledby="o-que-fazer-hoje" className="mt-10">
-          <h2 id="o-que-fazer-hoje" className="text-lg font-semibold">O que fazer hoje</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Os cartões mudam de coluna sozinhos, pela data e pela situação no ProDoctor. Contas da aba escolhida.
-          </p>
-          <Suspense fallback={<QuadroCarregando />}>
-            <QuadroDeAcoes aba={selecao.aba} hoje={hoje} pode={podeVer} />
-          </Suspense>
-        </section>
-      )}
-
-      {atalhos.length === 0 ? (
+      {!temNumeros && !temAtencao ? (
         <p className="mt-6 text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
       ) : (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Telas</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {atalhos.map((a) => (
-              <Link key={a.href} href={a.href} className="group rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                <Card className="h-full transition-colors group-hover:bg-accent">
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between">
-                      {a.rotulo}
-                      <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </CardTitle>
-                    <CardDescription>{DESCRICOES[a.href]}</CardDescription>
-                  </CardHeader>
-                </Card>
-              </Link>
-            ))}
+        <>
+          {temNumeros && <AbasDeUnidade hoje={hoje} className="mt-4" />}
+
+          {podeVer.contas && (
+            <section aria-label={`Resultado de ${rotuloDoMes(selecao.mes)}`} className="mt-5">
+              <Suspense fallback={<ResultadoCarregando />}>
+                <ResultadoDoMes selecao={selecao} />
+              </Suspense>
+            </section>
+          )}
+
+          {temNumeros && (
+            <div className="mt-4">
+              <Caixa altura="h-44">
+                <UnidadesDoMes selecao={selecao} colunas={{ receita, repasse: podeVer.repasse, contas: podeVer.contas }} />
+              </Caixa>
+            </div>
+          )}
+
+          <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {podeVer.contas && (
+                <>
+                  <Caixa>
+                    <EntradasESaidas selecao={selecao} hoje={hoje} />
+                  </Caixa>
+                  <Caixa>
+                    <ProximosVencimentos aba={selecao.aba} hoje={hoje} />
+                  </Caixa>
+                </>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              {temAtencao && (
+                <Caixa altura="h-56">
+                  <Atencao aba={selecao.aba} hoje={hoje} pode={podeVer} />
+                </Caixa>
+              )}
+              {podeVer.contas && (
+                <Caixa>
+                  <ParaOndeVai selecao={selecao} hoje={hoje} />
+                </Caixa>
+              )}
+            </div>
           </div>
-        </section>
+
+          {temIndicadores && (
+            <section aria-labelledby="indicadores-do-mes" className="mt-10">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="indicadores-do-mes" className="text-xl font-medium">
+                  Indicadores de {rotuloDoMes(selecao.mes)}
+                </h2>
+                <Link href={levarSelecao("/indicadores", query)} className="text-sm font-medium underline-offset-4 hover:underline">
+                  Como calculamos
+                </Link>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Contra {rotuloDoMes(selecao.comparar)}. Receita e repasse por competência; contas pagas pelo dia do
+                pagamento.
+              </p>
+              <Suspense fallback={<IndicadoresCarregando />}>
+                <IndicadoresDoMes selecao={selecao} />
+              </Suspense>
+            </section>
+          )}
+        </>
       )}
     </>
   );
@@ -157,15 +152,12 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
 export default function Painel({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <div className="mx-auto w-full max-w-6xl p-8 pt-4">
-      <h1 className="text-4xl font-semibold tracking-tight">Painel</h1>
-      <p className="mt-2 text-muted-foreground">Como está o financeiro hoje.</p>
+    <div className="mx-auto w-full min-w-0 max-w-7xl p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <Suspense
         fallback={
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="min-h-36 rounded-3xl" />
-            ))}
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-12 w-72 rounded-lg" />
+            <ResultadoCarregando />
           </div>
         }
       >
