@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cn } from "cn";
@@ -7,7 +7,12 @@ import { formatarData } from "@/dominio/formatar-data";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { comFiltros, filtrosLigados, lerFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { comFiltros, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { PILULAS, linkDaPilula, pilulaAtiva, situacaoDaLinha, type ChaveDaPilula } from "@/contas/visao-do-mes";
+import { Download } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Aguardando, CartoesCarregando, ColunaCarregando, ColunaDoMes, UltimasBaixas } from "./visao-do-mes";
 import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
 import { consultarContas, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
@@ -107,22 +112,49 @@ function MenuDeCategorias({ caminho, filtros, hoje, categorias, efetivado }: {
   );
 }
 
-async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: string }>; searchParams: Promise<Busca> }) {
-  const { natureza } = await params;
-  if (!ehNatureza(natureza)) notFound();
-  await exigirAcesso("ver_contas");
+/** Uma leitura por página: o menu de categorias (à esquerda) e a tabela (à direita) dividem a mesma consulta. */
+const consultarDoEndereco = cache((natureza: Natureza, busca: string, hoje: string) =>
+  consultarContas(criarClienteAdmin(), natureza, lerFiltros(new URLSearchParams(busca), hoje)),
+);
 
-  const hoje = hojeEmSaoPaulo();
-  const filtros = lerFiltros(await searchParams, hoje);
-  const caminho = `/contas/${natureza}`;
-  const t = TEXTOS[natureza];
-  const { linhas, totais, resumo } = await consultarContas(criarClienteAdmin(), natureza, filtros);
-  const categorias = agrupar(resumo);
-  // Opções do painel e do cabeçalho: as do período e as marcadas que não têm conta nele (para poder desmarcar).
-  const opcoes = [
+type DaPagina = { natureza: Natureza; filtros: FiltrosDeContas; hoje: string };
+const consultar = ({ natureza, filtros, hoje }: DaPagina) => consultarDoEndereco(natureza, filtrosParaBusca(filtros, hoje), hoje);
+
+/** As categorias do período, mais as marcadas que não têm conta nele (para poder desmarcar). */
+function opcoesDeCategoria(categorias: Categoria[], filtros: FiltrosDeContas) {
+  return [
     ...categorias.map((c) => ({ slug: c.slug, nome: c.nome })),
     ...filtros.categorias.filter((s) => !categorias.some((c) => c.slug === s)).map((s) => ({ slug: s, nome: `${s} (sem contas)` })),
   ];
+}
+
+async function Categorias(props: DaPagina) {
+  const { resumo } = await consultar(props);
+  return (
+    <MenuDeCategorias
+      caminho={`/contas/${props.natureza}`}
+      filtros={props.filtros}
+      hoje={props.hoje}
+      categorias={agrupar(resumo)}
+      efetivado={TEXTOS[props.natureza].efetivado}
+    />
+  );
+}
+
+/** Pílulas de situação, filtros, os totais do filtro e a tabela: a mesma regra de antes, no layout do finora. */
+async function TabelaDoFiltro(props: DaPagina) {
+  const { natureza, filtros, hoje } = props;
+  const caminho = `/contas/${natureza}`;
+  const t = TEXTOS[natureza];
+  const { linhas, totais, resumo } = await consultar(props);
+  const opcoes = opcoesDeCategoria(agrupar(resumo), filtros);
+  const ativa = pilulaAtiva(filtros.situacoes);
+  const rotuloDaPilula: Record<ChaveDaPilula, string> = {
+    todos: "Todos",
+    "a-vencer": "A vencer",
+    vencidos: "Vencidos",
+    efetivados: natureza === "pagar" ? "Pagos" : "Recebidos",
+  };
 
   const contas: ContaDaTabela[] = linhas.map((l) => ({
     id: String(l.id),
@@ -137,27 +169,27 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
     categoria: l.categoria,
     item: l.item || "—",
     valor: l.valor,
-    situacao: l.situacao === "PAGA" || l.situacao === "RECEBIDA" ? "efetivada" : l.vencida ? "vencida" : "aberta",
+    situacao: situacaoDaLinha(l),
   }));
 
-  const cartoes = [
-    // O cartão soma todo o aberto; no filtro de situação, "Em aberto" é só o que ainda não venceu.
-    ["Em aberto (inclui vencido)", totais.em_aberto],
-    ["Vencido", totais.vencido],
-    [t.efetivado, totais.efetivado],
-  ] as const;
-
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl p-8">
-      <ControleDePeriodo hoje={hoje} className="mb-6" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{t.titulo}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Do ProDoctor, só leitura. De {formatarData(filtros.de)} a {formatarData(filtros.ate)}, por{" "}
-            {filtros.tipoDeData === "vencimento" ? "vencimento" : filtros.tipoDeData === "entrada" ? "data de entrada" : t.efetivacao.toLowerCase()}.
-          </p>
-        </div>
+    <section aria-label="Contas do filtro" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Situação" className="flex flex-wrap gap-1.5">
+          {PILULAS.map((p) => (
+            <Link
+              key={p.chave}
+              href={linkDaPilula(caminho, filtros, p.chave, hoje)}
+              aria-current={ativa === p.chave ? "page" : undefined}
+              className={cn(
+                "rounded-full px-4 py-1.5 text-xs font-semibold",
+                ativa === p.chave ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
+              )}
+            >
+              {rotuloDaPilula[p.chave]}
+            </Link>
+          ))}
+        </nav>
         <PainelDeFiltros
           caminho={caminho}
           filtros={filtros}
@@ -169,30 +201,80 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
           categorias={opcoes}
         />
       </div>
+      {/* Os totais do filtro: "em aberto" soma todo o aberto; na pílula, "A vencer" é só o que ainda não venceu. */}
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {totais.contas} {totais.contas === 1 ? "conta" : "contas"} · em aberto (inclui vencido){" "}
+        <b className="text-foreground">{formatarReais(totais.em_aberto)}</b> · vencido{" "}
+        <b className="text-foreground">{formatarReais(totais.vencido)}</b> · {t.efetivado.toLowerCase()}{" "}
+        <b className="text-foreground">{formatarReais(totais.efetivado)}</b>
+      </p>
+      <TabelaDeContas
+        contas={contas}
+        caminho={caminho}
+        filtros={filtros}
+        hoje={hoje}
+        categorias={opcoes}
+        rotuloEfetivacao={t.efetivacao}
+        rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
+        rotuloPessoa={t.pessoa}
+      />
+    </section>
+  );
+}
 
-      <AbasDeUnidade hoje={hoje} className="mt-6" />
+async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: string }>; searchParams: Promise<Busca> }) {
+  const { natureza } = await params;
+  if (!ehNatureza(natureza)) notFound();
+  await exigirAcesso("ver_contas");
 
-      <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {cartoes.map(([rotulo, valor]) => (
-          <div key={rotulo} className="rounded-xl bg-card p-4">
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">{formatarReais(valor)}</dd>
-          </div>
-        ))}
-      </dl>
+  const hoje = hojeEmSaoPaulo();
+  const filtros = lerFiltros(await searchParams, hoje);
+  const t = TEXTOS[natureza];
+  const props: DaPagina = { natureza, filtros, hoje };
+  const busca = filtrosParaBusca(filtros, hoje);
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <MenuDeCategorias caminho={caminho} filtros={filtros} hoje={hoje} categorias={categorias} efetivado={t.efetivado} />
-        <TabelaDeContas
-          contas={contas}
-          caminho={caminho}
-          filtros={filtros}
-          hoje={hoje}
-          categorias={opcoes}
-          rotuloEfetivacao={t.efetivacao}
-          rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
-          rotuloPessoa={t.pessoa}
-        />
+  return (
+    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Do ProDoctor, só leitura. A tabela vai de {formatarData(filtros.de)} a {formatarData(filtros.ate)}, por{" "}
+            {filtros.tipoDeData === "vencimento" ? "vencimento" : filtros.tipoDeData === "entrada" ? "data de entrada" : t.efetivacao.toLowerCase()}.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ControleDePeriodo hoje={hoje} />
+          {/* Um download comum: a rota confere o acesso e lê os mesmos filtros do endereço. */}
+          <a href={`/contas/${natureza}/exportar${busca ? `?${busca}` : ""}`} className={buttonVariants({ variant: "outline" })} download>
+            <Download aria-hidden />
+            Exportar
+          </a>
+        </div>
+      </header>
+
+      <AbasDeUnidade hoje={hoje} />
+
+      <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Suspense fallback={<ColunaCarregando />}>
+            <ColunaDoMes {...props} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-48 rounded-[20px]" />}>
+            <Categorias {...props} />
+          </Suspense>
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Suspense fallback={<CartoesCarregando />}>
+            <Aguardando {...props} />
+          </Suspense>
+          <Suspense fallback={<CartoesCarregando />}>
+            <UltimasBaixas {...props} />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+            <TabelaDoFiltro {...props} />
+          </Suspense>
+        </div>
       </div>
     </div>
   );

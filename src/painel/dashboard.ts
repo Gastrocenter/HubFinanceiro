@@ -1,6 +1,6 @@
-import { comFiltros, lerFiltros } from "@/contas/filtros";
+import { linkDaConta } from "@/contas/visao-do-mes";
 import type { Resultado } from "@/contas/resultado";
-import { mesDe, somarMeses, type Aba } from "@/dominio/selecao";
+import type { Aba } from "@/dominio/selecao";
 import { compararValores, somarValores, type ValorExato } from "@/dominio/valor";
 import { COLUNAS, type Cartao, type ContaEmAberto, type Quadro, type TipoDeAcao } from "./acoes";
 
@@ -28,24 +28,11 @@ export type ProximoVencimento = ContaEmAberto & { venceHoje: boolean; href: stri
  * O link abre a tela de contas no mês do vencimento, naquele dia, só em aberto e do mesmo fornecedor.
  */
 export function proximosVencimentos(contas: readonly ContaEmAberto[], hoje: string, aba: Aba, quantos = 6): ProximoVencimento[] {
-  const base = { ...lerFiltros({}, hoje), aba };
   return contas
     .filter((c) => c.vencimento >= hoje)
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || compararValores(b.valor, a.valor) || a.id - b.id)
     .slice(0, quantos)
-    .map((c) => {
-      const mes = mesDe(c.vencimento);
-      return {
-        ...c,
-        venceHoje: c.vencimento === hoje,
-        href: comFiltros(
-          `/contas/${c.natureza}`,
-          base,
-          { mes, comparar: somarMeses(mes, -1), de: c.vencimento, ate: c.vencimento, situacoes: ["aberta"], fornecedor: c.fornecedor },
-          hoje,
-        ),
-      };
-    });
+    .map((c) => ({ ...c, venceHoje: c.vencimento === hoje, href: linkDaConta(c, "aberta", aba, hoje) }));
 }
 
 /** Cor do botão na caixa "Atenção", como no finora: a pagar em rosa, a receber em claro, o resto em escuro. */

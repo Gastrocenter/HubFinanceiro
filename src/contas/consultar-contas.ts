@@ -55,8 +55,7 @@ export async function consultarContas(db: SupabaseClient, natureza: Natureza, f:
   // O menu de categorias ignora o filtro de categoria: senão, marcar uma escondia as outras do próprio menu.
   const semCategoria = { ...p, p_categorias: [] };
   const [linhas, totais, resumo] = await Promise.all([
-    // Página a página: o PostgREST corta uma resposta em 1000 linhas. A ordem vem do SQL.
-    lerTudo((de, ate) => db.rpc("listar_contas", p).range(de, ate), `listar contas a ${natureza}`),
+    lerLinhas(db, natureza, f),
     db.rpc("totais_contas_filtradas", p).single(),
     db.rpc("resumo_por_categoria", semCategoria),
   ]);
@@ -68,3 +67,28 @@ export async function consultarContas(db: SupabaseClient, natureza: Natureza, f:
     resumo: (resumo.data ?? []) as LinhaDoResumo[],
   };
 }
+
+/** Só os totais de um filtro: os blocos do topo (issue 30) somam pela mesma função da tabela. */
+export async function lerTotais(db: SupabaseClient, natureza: Natureza, f: FiltrosDeContas): Promise<TotaisDeContas> {
+  const { data, error } = await db.rpc("totais_contas_filtradas", parametros(natureza, f)).single();
+  if (error) throw new Error(`totais de contas a ${natureza}: ${error.message}`);
+  return data as TotaisDeContas;
+}
+
+/** As primeiras linhas de um filtro numa ordem (os cartões "Aguardando" e "Últimas baixas"). */
+export async function lerPrimeiras(
+  db: SupabaseClient,
+  natureza: Natureza,
+  f: FiltrosDeContas,
+  ordem: { por: "vencimento" | "efetivacao"; decrescente: boolean; quantas: number },
+): Promise<LinhaDeConta[]> {
+  const { data, error } = await db
+    .rpc("listar_contas", { ...parametros(natureza, f), p_ordem: ordem.por, p_decrescente: ordem.decrescente })
+    .range(0, ordem.quantas - 1);
+  if (error) throw new Error(`contas a ${natureza}: ${error.message}`);
+  return (data ?? []) as LinhaDeConta[];
+}
+
+/** Todas as linhas de um filtro, na ordem da tabela. Página a página: o PostgREST corta uma resposta em 1000 linhas. */
+export const lerLinhas = (db: SupabaseClient, natureza: Natureza, f: FiltrosDeContas) =>
+  lerTudo<LinhaDeConta>((de, ate) => db.rpc("listar_contas", parametros(natureza, f)).range(de, ate), `listar contas a ${natureza}`);

@@ -1,6 +1,4 @@
-import type { LucideIcon } from "lucide-react";
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, Wallet } from "lucide-react";
-import { cn } from "cn";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { ROTULO_DA_ABA, type Selecao } from "@/dominio/selecao";
@@ -10,46 +8,10 @@ import type { Resultado } from "@/contas/resultado";
 import { totaisDoMes } from "@/painel/dashboard";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { lerResultado, mesCorrente } from "./dados";
 
 type Comparacao = { comparado: Resultado | null; contra: string; aviso: string | undefined };
-
-const FUNDO = {
-  escuro: "bg-sidebar text-sidebar-foreground",
-  rosa: "em-tile bg-tile-pink",
-  azul: "em-tile bg-tile-blue",
-  amarelo: "em-tile bg-tile-yellow",
-} as const;
-
-/** Um bloco do topo do painel, como os do finora: título com ícone, número grande, variação e o contexto. */
-function Bloco({
-  titulo,
-  Icone,
-  valor,
-  fundo,
-  variacao: linha,
-  children,
-}: {
-  titulo: string;
-  Icone: LucideIcon;
-  valor: ValorExato;
-  fundo: keyof typeof FUNDO;
-  variacao: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const escuro = fundo === "escuro";
-  return (
-    <section className={cn("flex flex-col gap-2 rounded-[20px] p-4 sm:p-5", FUNDO[fundo])}>
-      <h3 className="flex items-center gap-2 text-base font-medium">
-        <Icone className="size-4.5" aria-hidden />
-        {titulo}
-      </h3>
-      <p className="font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-[1.75rem]">{formatarReais(valor)}</p>
-      {linha}
-      <p className={cn("text-sm tabular-nums", escuro ? "text-sidebar-foreground/70" : "text-muted-foreground")}>{children}</p>
-    </section>
-  );
-}
 
 export function ResultadoCarregando() {
   return (
@@ -94,42 +56,42 @@ export async function ResultadoDoMes({ selecao }: { selecao: Selecao }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Bloco
+        <BlocoDoMes
           fundo="escuro"
           titulo="Resultado realizado"
           Icone={Wallet}
-          valor={r.realizado}
+          valor={formatarReais(r.realizado)}
           variacao={linha(r.realizado, c.comparado?.realizado ?? null, { superficie: "escuro" })}
         >
           Recebido menos pago em {rotuloDoMes(selecao.mes)}
-        </Bloco>
-        <Bloco
+        </BlocoDoMes>
+        <BlocoDoMes
           fundo="rosa"
           titulo="Receitas do mês"
           Icone={ArrowDownLeft}
-          valor={doMes.receitas}
+          valor={formatarReais(doMes.receitas)}
           variacao={linha(doMes.receitas, doComparado?.receitas ?? null)}
         >
           {formatarReais(r.recebido)} já recebidos
-        </Bloco>
-        <Bloco
+        </BlocoDoMes>
+        <BlocoDoMes
           fundo="azul"
           titulo="Despesas do mês"
           Icone={ArrowUpRight}
-          valor={doMes.despesas}
+          valor={formatarReais(doMes.despesas)}
           variacao={linha(doMes.despesas, doComparado?.despesas ?? null, { polaridade: "negativa" })}
         >
           {formatarReais(r.pago)} já pagos
-        </Bloco>
-        <Bloco
+        </BlocoDoMes>
+        <BlocoDoMes
           fundo="amarelo"
           titulo="Resultado previsto"
           Icone={CalendarClock}
-          valor={r.previsto}
+          valor={formatarReais(r.previsto)}
           variacao={linha(r.previsto, c.comparado?.previsto ?? null)}
         >
           Realizado + {formatarReais(r.aReceber)} a receber − {formatarReais(r.aPagar)} a pagar até o fim do mês
-        </Bloco>
+        </BlocoDoMes>
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
