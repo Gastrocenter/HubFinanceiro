@@ -6,6 +6,7 @@ import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerNatureza, validarNomeDeCategoria, validarTrocaDeCategoria, type CategoriaDaLista } from "@/contas/categorias";
 import { conferirItensSemCategoria } from "@/contas/conferir-itens-sem-categoria";
+import { validarTrocaDeGrupo } from "@/dre/dre";
 
 const AVISO_DE_PENDENCIAS = " As pendências de item sem categoria serão conferidas na próxima sincronização.";
 
@@ -70,4 +71,34 @@ export async function salvarCategoria(formulario: FormData): Promise<ResultadoDe
   if (error) return falha(`Não foi possível salvar a categoria: ${error.message}`);
   refresh();
   return sucesso(id === undefined ? `Categoria "${nome.nome}" criada.` : `Categoria renomeada para "${nome.nome}".`);
+}
+
+/**
+ * Troca o grupo do DRE de um item do plano (issue 33). Mesma permissão das categorias; o banco grava e audita na mesma
+ * transação. Depois confere as pendências de item sem grupo do DRE, que fecham sozinhas.
+ */
+export async function trocarGrupoDoDre(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const db = criarClienteAdmin();
+  const { data: grupos, error: e1 } = await db.from("grupos_do_dre").select("slug");
+  if (e1) return falha(`Não foi possível ler os grupos do DRE: ${e1.message}`);
+  const troca = validarTrocaDeGrupo(
+    { natureza: formulario.get("natureza"), item: formulario.get("item"), grupo: formulario.get("grupo") },
+    (grupos ?? []) as { slug: string }[],
+  );
+  if (!troca.ok) return falha(troca.erro);
+
+  const { data: mudou, error } = await db.rpc("definir_grupo_do_item", {
+    p_natureza: troca.natureza,
+    p_item: troca.item,
+    p_grupo: troca.grupo,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Não foi possível trocar o grupo do DRE: ${error.message}`);
+  if (mudou === false) return sucesso("O grupo já era esse.");
+
+  const { error: e2 } = await db.rpc("conferir_itens_sem_grupo_do_dre");
+  refresh();
+  const texto = troca.grupo === null ? `"${troca.item}" ficou sem grupo do DRE.` : `Grupo do DRE de "${troca.item}" trocado.`;
+  return sucesso(e2 ? `${texto} As pendências de item sem grupo serão conferidas na próxima sincronização.` : texto);
 }

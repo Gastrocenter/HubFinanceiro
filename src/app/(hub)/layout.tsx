@@ -34,13 +34,13 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
         </Suspense>
         {/* min-w-0 aqui e w-full min-w-0 no container de cada tela: tabela larga rola dentro dela, nunca a página. */}
         <SidebarInset className="min-w-0 bg-background">
-          <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-1 md:px-8">
+          <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-1 md:px-8 print:hidden">
             <SidebarTrigger className="size-10 bg-primary text-primary-foreground md:hidden" aria-label="Mostrar ou esconder o menu" />
             <Suspense>
               <BuscaComSessao />
             </Suspense>
           </header>
-          <div className="px-4 pt-2 md:px-8">
+          <div className="px-4 pt-2 md:px-8 print:hidden">
             <Suspense>
               <Trilha />
             </Suspense>

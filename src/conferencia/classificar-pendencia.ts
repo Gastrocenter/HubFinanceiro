@@ -68,6 +68,18 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         resolveAMao: false,
       };
     }
+    case "item_sem_grupo_do_dre": {
+      // Fecha sozinha quando o item ganha um grupo do DRE em Categorias (issue 33); o banco recusa resolver à mão.
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      return {
+        categoria: "de_para",
+        origem: {
+          texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem grupo do DRE`,
+          link: `/cadastros/categorias?natureza=${natureza}`,
+        },
+        resolveAMao: false,
+      };
+    }
     case "convenio_sem_unidade":
       // Fecha sozinha quando o convênio ganha unidade em Cadastros (issue 13); o banco recusa resolver à mão.
       return {

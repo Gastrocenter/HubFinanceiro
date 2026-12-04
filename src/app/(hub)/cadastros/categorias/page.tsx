@@ -24,7 +24,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   const q = lerBusca(filtros);
 
   const db = criarClienteAdmin();
-  const [itens, categorias] = await Promise.all([
+  const [itens, categorias, grupos, ligacoes] = await Promise.all([
     lerTudo<ItemDoBanco>(
       (de, ate) => db.rpc("itens_para_categorizar").eq("natureza", natureza).order("item").range(de, ate),
       "ler itens do plano",
@@ -34,8 +34,20 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         db.from("categorias").select("id, natureza, nome, ordem").eq("natureza", natureza).order("ordem").order("id").range(de, ate),
       "ler categorias",
     ),
+    db.from("grupos_do_dre").select("slug, nome, secao").order("ordem").then(({ data, error }) => {
+      if (error) throw new Error(`ler grupos do DRE: ${error.message}`);
+      return (data ?? []) as { slug: string; nome: string; secao: string }[];
+    }),
+    lerTudo<{ item: string; grupo: string }>(
+      (de, ate) => db.from("grupo_do_item").select("item, grupo").eq("natureza", natureza).order("item").range(de, ate),
+      "ler grupos dos itens",
+    ),
   ]);
-  const { linhas: todas, resumo } = montarItens(itens, categorias);
+  const grupoDoItem = new Map(ligacoes.map((l) => [l.item, l.grupo]));
+  const montados = montarItens(itens, categorias);
+  const resumo = montados.resumo;
+  const todas = montados.linhas.map((l) => ({ ...l, grupoDoDre: grupoDoItem.get(l.item) ?? null }));
+  const semGrupo = todas.filter((l) => l.grupoDoDre === null && l.contas > 0 && l.categoria !== "Transferência" && l.categoria !== "Transição de sistema");
   const linhas = todas.filter((l) => contemBusca(l.item, q) || contemBusca(l.categoria ?? "", q));
   const usoPorCategoria = new Map<number, number>();
   for (const l of todas) if (l.categoriaId !== null) usoPorCategoria.set(l.categoriaId, (usoPorCategoria.get(l.categoriaId) ?? 0) + 1);
@@ -79,6 +91,19 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         </Alert>
       )}
 
+      {semGrupo.length > 0 && (
+        <Alert variant="atencao">
+          <TriangleAlert />
+          <AlertTitle>
+            {semGrupo.length} {semGrupo.length === 1 ? "item com contas sem grupo do DRE" : "itens com contas sem grupo do DRE"}
+          </AlertTitle>
+          <AlertDescription>
+            {semGrupo.map((l) => l.item).join(", ")}. No DRE gerencial eles aparecem numa linha à parte. Use o botão
+            &quot;DRE&quot; do item para escolher o grupo.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <ListaDeCategorias
         natureza={natureza}
         categorias={categorias.map((c) => ({ id: c.id, nome: c.nome, itens: usoPorCategoria.get(c.id) ?? 0 }))}
@@ -97,6 +122,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
           linhas={linhas}
           natureza={natureza}
           opcoes={categorias.map((c) => ({ id: c.id, nome: c.nome }))}
+          grupos={grupos.map((g) => ({ slug: g.slug, nome: g.nome }))}
         />
       )}
     </div>

@@ -288,3 +288,15 @@
   --primary: #141312;
   color: #141312;
 }
+
+/* Impressão (DRE, issue 33): só o conteúdo da tela, sem menu nem barra lateral, em fundo branco. */
+@media print {
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"] {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

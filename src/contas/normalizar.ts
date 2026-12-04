@@ -68,6 +68,9 @@ export async function normalizarContasDoJob(db: SupabaseClient, job: { id: strin
   // Item novo no plano sem categoria vira pendência; item que ganhou categoria fecha a sua (issue 11, D-5).
   const conferencia = await db.rpc("conferir_itens_sem_categoria");
   if (conferencia.error) throw new Error(`conferir itens sem categoria: ${conferencia.error.message}`);
+  // O mesmo para o grupo do DRE (issue 33).
+  const doDre = await db.rpc("conferir_itens_sem_grupo_do_dre");
+  if (doDre.error) throw new Error(`conferir itens sem grupo do DRE: ${doDre.error.message}`);
 
   return {
     mes,

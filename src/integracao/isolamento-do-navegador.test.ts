@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item"] as const;
+const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item"] as const;
 const filtrosDeTeste = {
   p_natureza: "pagar", p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31", p_tipo_data: "vencimento",
   p_situacoes: [], p_categorias: [], p_fornecedor: null,
@@ -26,6 +26,8 @@ const CORPO_VALIDO: Record<(typeof TABELAS)[number], Record<string, unknown>> = 
   contas_pagar_receber: { empresa: "X", codigo_local: "1", numero: "1", mes: "2026-10", data_inclusao: "2026-10-01" },
   categorias: { natureza: "pagar", nome: "Invasão" },
   categoria_do_item: { natureza: "pagar", item: "x", categoria_id: 1 },
+  grupos_do_dre: { slug: "invasao", nome: "Invasão", secao: "despesa", ordem: 99 },
+  grupo_do_item: { natureza: "pagar", item: "x", grupo: "investimento" },
 };
 
 /** Funções com argumentos reais, pelo mesmo motivo. */
@@ -79,6 +81,22 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   planilha_omie_medicos: { p_de: "2026-01" },
   realizado_por_mes: { p_aba: "todas", p_de: "2026-01", p_ate: "2026-10" },
   realizado_por_categoria: { p_mes: "2026-10", p_aba: "todas" },
+  listar_procedimentos: { p_mes: "2026-10", p_aba: "todas", p_filtro: "todos" },
+  producao_por_profissional: { p_mes_de: "2026-10", p_mes_ate: "2026-10", p_aba: "todas" },
+  producao_do_profissional: { p_profissional_id: 1, p_mes_de: "2026-10", p_mes_ate: "2026-10", p_aba: "todas" },
+  producao_por_convenio: { p_mes: "2026-10", p_aba: "todas" },
+  resumo_do_convenio: { p_convenio_id: 1, p_mes_de: "2026-05", p_mes_ate: "2026-10" },
+  contas_do_convenio: { p_convenio_id: 1 },
+  contas_dos_lotes: { p_lotes: ["1"] },
+  demonstrativo_de_repasse: { p_mes: "2026-10", p_aba: "todas", p_profissional_id: 1 },
+  fluxo_de_caixa: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
+  maiores_por_valor: { p_natureza: "pagar", p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
+  movimento_por_conta_corrente: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
+  movimentos_da_conta_corrente: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31", p_conta: "x" },
+  dre_do_periodo: { p_aba: "todas", p_mes_de: "2026-10", p_mes_ate: "2026-10" },
+  contas_do_dre: { p_aba: "todas", p_mes: "2026-10", p_grupo: "investimento" },
+  definir_grupo_do_item: { p_natureza: "pagar", p_item: "x", p_grupo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  conferir_itens_sem_grupo_do_dre: {},
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {

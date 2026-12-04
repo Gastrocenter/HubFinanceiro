@@ -31,6 +31,8 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Fluxo de caixa", href: "/fluxo", acao: "ver_contas" },
       { rotulo: "Contas correntes", href: "/contas-correntes", acao: "ver_contas" },
       { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
+      // O DRE gerencial no formato da planilha da clínica (issue 33).
+      { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
     ],
   },
   {
@@ -72,6 +74,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/fluxo": ["caixa", "saldo", "projeção", "acumulado", "entradas", "saídas", "diário"],
   "/contas-correntes": ["banco", "conta bancária", "caixa", "movimento", "extrato", "pix", "forma de pagamento"],
   "/relatorios": ["atraso", "inadimplência", "aging", "maiores clientes", "maiores fornecedores", "exportar"],
+  "/dre": ["demonstrativo", "resultado", "margem de contribuição", "lucro", "despesas", "custos"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],

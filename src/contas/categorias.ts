@@ -85,6 +85,8 @@ export type LinhaDeItem = {
   categoriaId: number | null;
   /** `null` é "Sem categoria". */
   categoria: string | null;
+  /** Grupo do DRE (issue 33), pelo identificador; `null` é "sem grupo". A tela de Categorias preenche. */
+  grupoDoDre?: string | null;
 };
 
 const UNIDADE_DA_RAIZ: Record<string, string> = { "1": "Stella Central", "2": "Albert Sabin", "3": "TNI", "0": "Caixa" };
