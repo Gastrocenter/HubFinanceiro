@@ -2,6 +2,8 @@
 
 Status: ready-for-human
 
+**Fechada em 04/12/2026.** O usuário confirmou na conversa que a validação com dados reais foi feita e liberou o conector do Omie (issue 24). A lista de desvios não foi registrada nesta issue.
+
 **Tipo:** HITL (Sabrina e Raíssa) · **Depende de:** 08
 
 ## Escopo
@@ -9,8 +11,8 @@ Status: ready-for-human
 - Cada desvio vira uma issue nova.
 
 ## Critérios de aceite
-- [ ] Um mês fechado conferido, com lista de desvios documentada.
-- [ ] Decisão de seguir para F4 (lançador com rateio) e para o conector Omie.
+- [x] Um mês fechado conferido (confirmado pelo usuário; a lista de desvios não está registrada aqui).
+- [x] Decisão de seguir para o conector Omie (04/12/2026). A F4 não foi decidida.
 
 ## Comentários
 

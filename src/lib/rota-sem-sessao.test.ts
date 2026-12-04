@@ -17,6 +17,9 @@ describe("ehRotaSemSessao", () => {
   it("só ilustrações e agendamentos ficam fora da sessão; o login ainda renova o token", () => {
     expect(ficaForaDaSessao("/api/agendamentos/sincronizar")).toBe(true);
     expect(ficaForaDaSessao("/illustrations/logo.svg")).toBe(true);
+    expect(ficaForaDaSessao("/api/omie/webhook")).toBe(true);
+    expect(ficaForaDaSessao("/api/omie")).toBe(false);
+    expect(ficaForaDaSessao("/api/omie/webhookx")).toBe(false);
     expect(ficaForaDaSessao("/api/agendamentos-x")).toBe(false);
     expect(ficaForaDaSessao("/login")).toBe(false);
   });

@@ -6,6 +6,12 @@
     },
     "src/app/api/agendamentos/processar-fila/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/agendamentos/sincronizar-omie/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/agendamentos/processar-omie/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -19,6 +25,17 @@
       "timezone": "America/Sao_Paulo",
       "jitter": 15,
       "function": "api/agendamentos/processar-fila"
+    },
+    "sincronizar-omie": {
+      "schedule": "30 5 * * *",
+      "timezone": "America/Sao_Paulo",
+      "function": "api/agendamentos/sincronizar-omie"
+    },
+    "processar-omie": {
+      "schedule": "*/15 * * * *",
+      "timezone": "America/Sao_Paulo",
+      "jitter": 15,
+      "function": "api/agendamentos/processar-omie"
     }
   }
 }

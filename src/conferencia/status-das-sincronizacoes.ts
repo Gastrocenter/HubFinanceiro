@@ -2,6 +2,7 @@ import { ROTA_PROCEDIMENTOS } from "@/receita/normalizar";
 import { ROTA_REPASSES } from "@/repasse/normalizar";
 import { ROTA_CONTAS } from "@/contas/normalizar";
 import { ROTAS_DO_PLANO } from "@/contas/ler-plano-financeiro";
+import { TIPOS_DA_VARREDURA, type TipoOmie } from "@/conectores/omie/servicos";
 
 export type JobDaFila = {
   empresa: string;
@@ -37,6 +38,20 @@ const NOMES: Record<string, string> = {
 
 /** Rotas que o agendamento diário deve rodar: aparecem mesmo sem nenhum job no período (e aí estão paradas). */
 export const ROTAS_DO_AGENDAMENTO = Object.keys(NOMES);
+
+/** A varredura diária do Omie (issue 24), um tipo por linha: "omie:categoria" etc. */
+const NOMES_DO_OMIE: Record<TipoOmie, string> = {
+  categoria: "Omie: categorias",
+  departamento: "Omie: departamentos",
+  cliente: "Omie: clientes e fornecedores",
+  conta_corrente: "Omie: contas correntes",
+  conta_pagar: "Omie: contas a pagar",
+  conta_receber: "Omie: contas a receber",
+  movimento: "Omie: movimentos",
+};
+export const rotaDoOmie = (tipo: TipoOmie) => `omie:${tipo}`;
+export const ROTAS_DO_OMIE = TIPOS_DA_VARREDURA.map(rotaDoOmie);
+for (const tipo of TIPOS_DA_VARREDURA) NOMES[rotaDoOmie(tipo)] = NOMES_DO_OMIE[tipo];
 
 /**
  * 24 h mais 2 h de folga (D-F): o agendamento roda uma vez por dia e a fila anda a cada 15 min, então duas

@@ -36,18 +36,20 @@ export type OpcoesDeRetentativa = {
   tentativas?: number;
   esperaInicialMs?: number;
   relogio?: Relogio;
+  /** Qual erro vale refazer. Padrão: o do ProDoctor; o Omie passa o dele. */
+  ehPassageira?: (erro: unknown) => boolean;
 };
 
 /** Executa `fn`; em falha passageira, espera (1 s, 2 s, 4 s...) e tenta de novo. */
 export async function comRetentativas<T>(
   fn: () => Promise<T>,
-  { tentativas = 4, esperaInicialMs = 1000, relogio = relogioReal }: OpcoesDeRetentativa = {},
+  { tentativas = 4, esperaInicialMs = 1000, relogio = relogioReal, ehPassageira = ehFalhaPassageira }: OpcoesDeRetentativa = {},
 ): Promise<T> {
   for (let tentativa = 1; ; tentativa++) {
     try {
       return await fn();
     } catch (erro) {
-      if (tentativa >= tentativas || !ehFalhaPassageira(erro)) throw erro;
+      if (tentativa >= tentativas || !ehPassageira(erro)) throw erro;
       await relogio.esperar(esperaInicialMs * 2 ** (tentativa - 1));
     }
   }
