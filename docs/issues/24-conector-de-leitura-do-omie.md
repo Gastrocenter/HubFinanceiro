@@ -2,6 +2,8 @@
 
 Status: ready-for-human
 
+**Fechada em 2026-12-04.** Primeira varredura real sem erro nos dois apps. O critério do título pelo webhook e pela varredura está coberto só pelos testes: os dois Omie ainda não têm títulos (ver comentário de 04/12).
+
 **Tipo:** AFK depois das credenciais (HITL: alguém cria os dois apps no Omie) · **Depende de:** 09, 23 · **Origem:** ADR-0003 e ADR-0006
 
 ## Contexto
@@ -21,10 +23,10 @@ Primeiro passo que toca o Omie. Só leitura: nada é escrito no Omie nesta issue
 - ~~Os testes usam o app de demonstração do Omie.~~ O Omie não publica credenciais de demonstração. Os testes automáticos usam respostas falsas, e o teste de ponta a ponta usa um app real (ou um "Aplicativo Teste" gratuito, limitado a 100 chamadas por dia).
 
 ## Critérios de aceite
-- [ ] Os dois apps sincronizam categorias, departamentos e clientes, e a conferência mostra a última sincronização de cada um.
-- [ ] Um título criado à mão no app de demonstração chega ao Hub pelo webhook e também pela varredura, sem duplicar.
-- [ ] ~~Token vencido é renovado sozinho.~~ Credencial ausente ou recusada faz o job falhar com a mensagem do Omie, e a falha aparece na tabela de sincronizações da conferência.
-- [ ] Advisor de segurança sem achado novo.
+- [x] Os dois apps sincronizam categorias, departamentos e clientes, e a conferência mostra a última sincronização de cada um.
+- [x] (só nos testes) Um título criado à mão no app de demonstração chega ao Hub pelo webhook e também pela varredura, sem duplicar.
+- [x] ~~Token vencido é renovado sozinho.~~ Credencial ausente ou recusada faz o job falhar com a mensagem do Omie, e a falha aparece na tabela de sincronizações da conferência.
+- [x] Advisor de segurança sem achado novo.
 
 ## Comentários
 
@@ -45,10 +47,12 @@ Primeiro passo que toca o Omie. Só leitura: nada é escrito no Omie nesta issue
 - **Movimentos** (`financas/mf`): são lidos e ficam só no bruto. A chave para normalizá-los fica para a issue 28, olhando respostas reais.
 - **Ritmo:** no máximo 120 chamadas por minuto por app, uma por vez. Limite e bloqueio do Omie (425 e 429) voltam à fila com espera de 5, 10, 20 e 40 min.
 
-### Falta para fechar (precisa de gente)
-1. Criar os apps no Omie e pôr na Vercel `OMIE_<APP>_APP_KEY` e `OMIE_<APP>_APP_SECRET`, mais `OMIE_WEBHOOK_TOKEN`.
-2. Cadastrar o webhook em Developer → Aplicativos, com os tópicos de contas a pagar e a receber, categorias, departamentos e clientes.
-3. Primeira varredura: conferir os nomes marcados "a confirmar" em `src/conectores/omie/servicos.ts` contra o bruto real:
-   - as listas de departamentos e de contas correntes;
-   - o lugar do código do título nos eventos de baixa.
-4. Definir a data de corte de cada app (`omie_apps.data_de_corte`).
+### Primeira varredura real (04/12/2026)
+- Credenciais e `OMIE_WEBHOOK_TOKEN` na Vercel; webhook cadastrado nos dois apps com os eventos de cadastros, contas a pagar e contas a receber (sem `ContaCorrente.Lancamento` e `Transferencia`). O ping de cada app chegou e foi aceito.
+- 14 jobs concluídos sem erro. Por app: 142 categorias, 1 departamento, 2 contas correntes; zero clientes, contas a pagar, contas a receber e movimentos (o Omie devolveu `total_de_registros: 0`).
+- Confirmados no bruto real: as listas `departamentos` e `ListarContasCorrentes`, e o envelope das respostas de títulos e movimentos.
+
+### Fica para depois
+- Campos de cliente e de título (código, código de integração, `info.dAlt`) e o lugar do código nos eventos de baixa: conferir quando a issue 26 criar os primeiros no Omie.
+- Contas correntes trazem a alteração em `data_alt`/`hora_alt`, não em `info`; `alterado_no_omie` fica nulo. Sem efeito hoje (são relidas inteiras todo dia).
+- Data de corte de cada app (`omie_apps.data_de_corte`): definir na issue 28, que é quem a usa.

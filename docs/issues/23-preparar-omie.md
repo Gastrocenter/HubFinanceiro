@@ -1,6 +1,8 @@
 # 23 — Preparar Omie: exportar categorias e cadastros para a implantação
 
-Status: ready-for-agent
+Status: ready-for-human
+
+**Fechada em 2026-12-04.** Implementada nos commits `ee79236` e `408fea8`; o status tinha ficado para trás.
 
 **Tipo:** AFK · **Depende de:** 11, 13 · **Origem:** sessão de perguntas com o usuário em 01/12/2026 (ADR-0006)
 

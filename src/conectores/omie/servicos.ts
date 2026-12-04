@@ -41,7 +41,6 @@ const alteradosEntre = (de: string, ate: string) => ({
 
 export const SERVICOS: Record<TipoOmie, Servico> = {
   categoria: { servico: "geral/categorias", listar: "ListarCategorias", lista: "categoria_cadastro", paginacao: CLASSICA },
-  // a confirmar: nome da lista.
   departamento: { servico: "geral/departamentos", listar: "ListarDepartamentos", lista: "departamentos", paginacao: CLASSICA },
   cliente: {
     servico: "geral/clientes",
@@ -51,7 +50,7 @@ export const SERVICOS: Record<TipoOmie, Servico> = {
     filtroDeAlteracao: alteradosEntre,
     consultar: { call: "ConsultarCliente", campo: "codigo_cliente_omie" },
   },
-  // a confirmar: nome da lista (o Omie repete o nome da chamada).
+  // O Omie repete o nome da chamada como nome da lista (visto na resposta real).
   conta_corrente: { servico: "geral/contacorrente", listar: "ListarContasCorrentes", lista: "ListarContasCorrentes", paginacao: CLASSICA },
   conta_pagar: {
     servico: "financas/contapagar",
