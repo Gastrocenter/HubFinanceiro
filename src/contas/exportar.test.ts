@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { montarCsv } from "@/omie/planilhas";
 import type { LinhaDeConta } from "./consultar-contas";
-import { planilhaDeContas } from "./exportar";
+import { COLUNAS_DO_PRODOCTOR, planilhaDeContas, type DetalheDaConta } from "./exportar";
 
 const linha = (l: Partial<LinhaDeConta>): LinhaDeConta => ({
   id: 1,
@@ -16,32 +16,55 @@ const linha = (l: Partial<LinhaDeConta>): LinhaDeConta => ({
   categoria_id: 1,
   categoria: "Energia",
   categoria_slug: "energia",
-  item: "Energia elétrica",
+  item: "Energia Elétrica",
   valor: "1234.565",
   efetivado: "0",
   ...l,
 });
 
-describe("planilhaDeContas", () => {
-  it("uma linha por conta, na mesma ordem, com datas dd/mm/aaaa e valor com vírgula", () => {
+const detalhe: DetalheDaConta = {
+  codigoLocal: "1",
+  local: "GASTROCENTER - CENTRO MÉDICO STELLA CENTRAL",
+  grupo: "Energia Elétrica (STELLA)",
+  forma: "PIX",
+  conta: "Banco do Brasil",
+  documento: "",
+};
+
+describe("planilhaDeContas (layout do relatório do ProDoctor)", () => {
+  it("tem as colunas do relatório, na mesma ordem", () => {
+    expect(planilhaDeContas([], "pagar").colunas).toEqual([
+      "codigo_localprodoctor", "localprodoctor", "tipo_de_contas", "grupo_receitas_despesas", "data_vencimento", "historico",
+      "fornecedor_credor", "forma_de_efetivacao", "cheque", "banco", "valor", "numerodocumento",
+    ]);
+    expect(COLUNAS_DO_PRODOCTOR).toHaveLength(12);
+  });
+
+  it("a pagar sai negativo; paga pelo valor efetivado; o tipo segue a situação", () => {
     const p = planilhaDeContas(
-      [linha({}), linha({ id: 2, situacao: "PAGA", data_efetivacao: "2026-11-09", efetivado: "10" }), linha({ id: 3, vencida: true, fornecedor: null })],
+      [linha({}), linha({ id: 2, situacao: "PAGA", data_efetivacao: "2026-11-09", efetivado: "100.10" })],
       "pagar",
+      new Map([[1, detalhe], [2, detalhe]]),
     );
-    expect(p.colunas).toEqual(["Vencimento", "Entrada", "Pagamento", "Número", "Fornecedor", "Categoria", "Item", "Valor", "Valor pago", "Situação"]);
     expect(p.linhas).toEqual([
-      ["10/11/2026", "01/11/2026", "", "10", "Cemig", "Energia", "Energia elétrica", "1234,57", "0,00", "Em aberto"],
-      ["10/11/2026", "01/11/2026", "09/11/2026", "10", "Cemig", "Energia", "Energia elétrica", "1234,57", "10,00", "Paga"],
-      ["10/11/2026", "01/11/2026", "", "10", "", "Energia", "Energia elétrica", "1234,57", "0,00", "Vencida"],
+      ["1", detalhe.local, "CONTAS A PAGAR", "Energia Elétrica (STELLA)", "10/11/2026", "", "Cemig", "PIX", "", "Banco do Brasil", "-1234,57", ""],
+      ["1", detalhe.local, "CONTAS PAGAS", "Energia Elétrica (STELLA)", "10/11/2026", "", "Cemig", "PIX", "", "Banco do Brasil", "-100,10", ""],
     ]);
   });
 
-  it("a receber usa cliente e recebimento, e o CSV abre no Excel (BOM e ponto e vírgula)", () => {
-    const p = planilhaDeContas([linha({ situacao: "RECEBIDA", fornecedor: "Unimed; JF" })], "receber");
-    expect(p.colunas).toContain("Cliente");
-    expect(p.linhas[0].at(-1)).toBe("Recebida");
-    const csv = montarCsv(p);
-    expect(csv.startsWith("﻿Vencimento;")).toBe(true);
+  it("a receber sai positivo; o histórico nunca vai; paciente continua só 'Paciente'", () => {
+    const p = planilhaDeContas([linha({ situacao: "RECEBIDA", efetivado: "250", fornecedor: "Paciente" })], "receber");
+    expect(p.linhas[0][2]).toBe("CONTAS RECEBIDAS");
+    expect(p.linhas[0][5]).toBe("");
+    expect(p.linhas[0][6]).toBe("Paciente");
+    expect(p.linhas[0][10]).toBe("250,00");
+    // Sem o detalhe, cai no que a tabela tem.
+    expect(p.linhas[0][3]).toBe("Energia Elétrica");
+  });
+
+  it("o CSV abre no Excel (BOM e ponto e vírgula)", () => {
+    const csv = montarCsv(planilhaDeContas([linha({ fornecedor: "Unimed; JF" })], "receber"));
+    expect(csv.startsWith("﻿codigo_localprodoctor;localprodoctor;")).toBe(true);
     expect(csv).toContain('"Unimed; JF"');
   });
 });

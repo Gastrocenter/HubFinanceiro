@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import type { FiltrosDeContas } from "./filtros";
+import type { DetalheDaConta } from "./exportar";
 
 export type Natureza = "pagar" | "receber";
 
@@ -92,3 +93,42 @@ export async function lerPrimeiras(
 /** Todas as linhas de um filtro, na ordem da tabela. Página a página: o PostgREST corta uma resposta em 1000 linhas. */
 export const lerLinhas = (db: SupabaseClient, natureza: Natureza, f: FiltrosDeContas) =>
   lerTudo<LinhaDeConta>((de, ate) => db.rpc("listar_contas", parametros(natureza, f)).range(de, ate), `listar contas a ${natureza}`);
+
+/**
+ * O que o relatório do ProDoctor tem e a tabela não (issue 42): local, item com o sufixo da unidade, forma de
+ * pagamento, conta corrente e documento. Lido em lotes pelo id; nunca o histórico nem o fornecedor (paciente, ADR-0005).
+ */
+export async function lerDetalhesDasContas(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, DetalheDaConta>> {
+  const { data: unidades, error: e1 } = await db.from("unidades").select("id, nome");
+  if (e1) throw new Error(`unidades: ${e1.message}`);
+  const nomeDaUnidade = new Map(((unidades ?? []) as { id: number; nome: string }[]).map((u) => [u.id, u.nome]));
+  type Linha = {
+    id: number;
+    codigo_local: string;
+    unidade_id: number | null;
+    nome_grupo_receita_despesa: string | null;
+    forma_efetivacao: string | null;
+    conta: string | null;
+    numero_documento: string | null;
+  };
+  const detalhes = new Map<number, DetalheDaConta>();
+  const LOTE = 300;
+  for (let i = 0; i < ids.length; i += LOTE) {
+    const { data, error } = await db
+      .from("contas_pagar_receber")
+      .select("id, codigo_local, unidade_id, nome_grupo_receita_despesa, forma_efetivacao, conta, numero_documento")
+      .in("id", ids.slice(i, i + LOTE));
+    if (error) throw new Error(`detalhes das contas: ${error.message}`);
+    for (const l of (data ?? []) as Linha[]) {
+      detalhes.set(l.id, {
+        codigoLocal: l.codigo_local,
+        local: (l.unidade_id !== null ? nomeDaUnidade.get(l.unidade_id) : undefined) ?? "",
+        grupo: (l.nome_grupo_receita_despesa ?? "").trim(),
+        forma: (l.forma_efetivacao ?? "").trim(),
+        conta: (l.conta ?? "").trim(),
+        documento: (l.numero_documento ?? "").trim(),
+      });
+    }
+  }
+  return detalhes;
+}

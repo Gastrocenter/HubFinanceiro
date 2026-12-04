@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item"] as const;
+const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao"] as const;
 const filtrosDeTeste = {
   p_natureza: "pagar", p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31", p_tipo_data: "vencimento",
   p_situacoes: [], p_categorias: [], p_fornecedor: null,
@@ -28,6 +28,7 @@ const CORPO_VALIDO: Record<(typeof TABELAS)[number], Record<string, unknown>> = 
   categoria_do_item: { natureza: "pagar", item: "x", categoria_id: 1 },
   grupos_do_dre: { slug: "invasao", nome: "Invasão", secao: "despesa", ordem: 99 },
   grupo_do_item: { natureza: "pagar", item: "x", grupo: "investimento" },
+  codigos_de_integracao: { prefixo: "F", nome_comparavel: "invasao", nome: "Invasão", numero: 999 },
 };
 
 /** Funções com argumentos reais, pelo mesmo motivo. */
@@ -97,6 +98,10 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   contas_do_dre: { p_aba: "todas", p_mes: "2026-10", p_grupo: "investimento" },
   definir_grupo_do_item: { p_natureza: "pagar", p_item: "x", p_grupo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
   conferir_itens_sem_grupo_do_dre: {},
+  nome_comparavel: { p_nome: "x" },
+  codigos_de_integracao: { p_prefixo: "F", p_nomes: ["Invasão"] },
+  categoria_principal_dos_fornecedores: { p_de: "2026-10-01", p_ate: "2026-10-31" },
+  movimentos_do_periodo: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {

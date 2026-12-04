@@ -65,8 +65,9 @@ async function Conteudo() {
         ))}
       </div>
       <p className="mt-6 text-xs text-muted-foreground">
-        As planilhas abrem no Excel (separadas por ponto e vírgula). Cada download fica no log de auditoria com o seu
-        usuário.
+        Fornecedores e médicos saem no modelo oficial do Omie (xlsx), com os códigos de integração que a clínica já usa
+        (F### e M###); um cadastro novo recebe o próximo número, e o código não muda entre downloads. As outras abrem no
+        Excel, separadas por ponto e vírgula. Cada download fica no log de auditoria com o seu usuário.
       </p>
     </div>
   );

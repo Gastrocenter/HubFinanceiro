@@ -79,19 +79,46 @@ export type MovimentoDaConta = {
   data_vencimento: string | null;
 };
 
-export function planilhaDeMovimentos(conta: string, linhas: readonly MovimentoDaConta[]): Planilha {
+/** Linha de `movimentos_do_periodo` (issue 42). */
+export type MovimentoDoPeriodo = {
+  id: number;
+  data_vencimento: string | null;
+  data_efetivacao: string;
+  natureza: "pagar" | "receber";
+  valor: ValorExato;
+  conta: string;
+  item: string;
+  unidade: string;
+  /** O grupo do DRE (a coluna CUSTEIO da planilha), ou o motivo de ficar fora do resultado. */
+  grupo: string;
+  fora: boolean;
+};
+
+const UNIDADE: Record<string, string> = { stella: "Stella Central", sabin: "Albert Sabin", caixa: "Caixa" };
+
+/** "2026-10-05" → "10": o mês como a planilha guarda (Mês Caixa, Mês Vcto). */
+const mesDaData = (iso: string | null) => (iso ? String(Number(iso.slice(5, 7))) : "");
+
+/**
+ * Os movimentos no layout da aba "PGR e REC" da planilha de conciliação da clínica (issue 42): vencimento, quitação,
+ * valor pago ou recebido, conta, plano de contas, unidade, mês do caixa e do vencimento, grupo e ano. Sem OBS1 e sem
+ * fornecedor: o histórico pode ter nome de paciente (ADR-0005).
+ */
+export function planilhaPgrERec(linhas: readonly MovimentoDoPeriodo[]): Planilha {
   return {
-    colunas: ["Conta", "Data", "Tipo", "Número", "Categoria", "Fornecedor ou cliente", "Forma de pagamento", "Valor", "No resultado"],
+    colunas: ["Vencimento", "Quitacao", "Valor PAGO", "Valor RECEBIDO", "Conta", "Plano de Contas", "Unidade Executante", "Mês Caixa", "Mês Vcto", "CUSTEIO", "ANO"],
     linhas: linhas.map((m) => [
-      conta,
+      m.data_vencimento ? formatarData(m.data_vencimento) : "",
       formatarData(m.data_efetivacao),
-      m.natureza === "receber" ? "Entrada" : "Saída",
-      m.numero,
-      m.categoria,
-      m.fornecedor ?? "",
-      m.forma_efetivacao ?? "",
-      valorParaPlanilha(m.natureza === "receber" ? m.valor : negarValor(m.valor)),
-      m.fora ? "Não (transferência ou caixa)" : m.abaixo_da_linha ? "Abaixo da linha" : "Sim",
+      m.natureza === "pagar" ? valorParaPlanilha(m.valor) : "",
+      m.natureza === "receber" ? valorParaPlanilha(m.valor) : "",
+      m.conta.toUpperCase(),
+      m.item.toUpperCase(),
+      UNIDADE[m.unidade] ?? m.unidade,
+      mesDaData(m.data_efetivacao),
+      mesDaData(m.data_vencimento),
+      m.grupo.toUpperCase(),
+      m.data_efetivacao.slice(0, 4),
     ]),
   };
 }

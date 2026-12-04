@@ -76,10 +76,17 @@ async function Fluxo({ mes, aba, modo, hoje, query }: { mes: Mes; aba: Aba; modo
       <section aria-labelledby="titulo-tabela" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="titulo-tabela" className="font-heading text-lg font-semibold">{modo === "diario" ? "Dias com movimento" : "Mês a mês"}</h2>
-          <a href={comQuery("/fluxo/exportar", query)} className={buttonVariants({ variant: "outline", size: "sm" })} download>
-            <Download aria-hidden />
-            Exportar
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a href={comQuery("/fluxo/exportar", query)} className={buttonVariants({ variant: "outline", size: "sm" })} download>
+              <Download aria-hidden />
+              Exportar tabela
+            </a>
+            {/* Os pagamentos e recebimentos do período, no layout da aba PGR e REC da planilha da clínica (issue 42). */}
+            <a href={comQuery("/fluxo/movimentos", query)} className={buttonVariants({ variant: "outline", size: "sm" })} download>
+              <Download aria-hidden />
+              Movimentos (PGR e REC)
+            </a>
+          </div>
         </div>
         <div className="overflow-x-auto rounded-[20px] bg-card px-1">
           <Table>

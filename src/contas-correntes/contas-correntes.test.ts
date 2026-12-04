@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarCartoes, planilhaDeMovimentos, tipoDaConta, type LinhaDoMovimento } from "./contas-correntes";
+import { montarCartoes, planilhaPgrERec, tipoDaConta, type LinhaDoMovimento } from "./contas-correntes";
 
 const l = (x: Partial<LinhaDoMovimento>): LinhaDoMovimento => ({ conta: "Banco do Brasil", natureza: "receber", fora: false, abaixo_da_linha: false, contas: 1, total: "0", ...x });
 
@@ -29,10 +29,15 @@ describe("contas correntes", () => {
     expect(cartoes.reduce((s, c) => s + Number(c.noResultado), 0)).toBe(8);
   });
 
-  it("a planilha de movimentos traz a saída negativa e diz o que fica fora do resultado", () => {
-    const p = planilhaDeMovimentos("BB", [
-      { id: 1, data_efetivacao: "2026-11-05", natureza: "pagar", numero: "9", categoria: "Aluguel", fornecedor: "X", forma_efetivacao: "PIX", valor: "10", fora: true, abaixo_da_linha: false, data_vencimento: null },
+  it("os movimentos saem no layout da aba PGR e REC, sem fornecedor", () => {
+    const p = planilhaPgrERec([
+      { id: 1, data_vencimento: "2026-09-30", data_efetivacao: "2026-10-05", natureza: "pagar", valor: "10.005", conta: "Banco do Brasil", item: "Aluguel", unidade: "stella", grupo: "Despesas administrativas", fora: false },
+      { id: 2, data_vencimento: null, data_efetivacao: "2026-10-06", natureza: "receber", valor: "250", conta: "Sem conta", item: "Receitas Consultas", unidade: "sabin", grupo: "Receita operacional", fora: false },
     ]);
-    expect(p.linhas[0]).toEqual(["BB", "05/11/2026", "Saída", "9", "Aluguel", "X", "PIX", "-10,00", "Não (transferência ou caixa)"]);
+    expect(p.colunas).toEqual(["Vencimento", "Quitacao", "Valor PAGO", "Valor RECEBIDO", "Conta", "Plano de Contas", "Unidade Executante", "Mês Caixa", "Mês Vcto", "CUSTEIO", "ANO"]);
+    expect(p.linhas).toEqual([
+      ["30/09/2026", "05/10/2026", "10,01", "", "BANCO DO BRASIL", "ALUGUEL", "Stella Central", "10", "9", "DESPESAS ADMINISTRATIVAS", "2026"],
+      ["", "06/10/2026", "", "250,00", "SEM CONTA", "RECEITAS CONSULTAS", "Albert Sabin", "10", "", "RECEITA OPERACIONAL", "2026"],
+    ]);
   });
 });

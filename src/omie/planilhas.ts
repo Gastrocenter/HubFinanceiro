@@ -39,13 +39,15 @@ export const PLANILHAS_DO_OMIE: readonly { tipo: TipoDePlanilha; titulo: string;
   {
     tipo: "fornecedores",
     titulo: "Fornecedores",
-    ondeEntra: "Copiar para o mesmo modelo de Clientes e Fornecedores. Só o nome do ProDoctor: o CNPJ fica para completar no Omie.",
+    ondeEntra:
+      "Já no modelo oficial de importação do Omie (xlsx), com o código de integração F### da clínica, as tags de unidade e a categoria na observação. O CNPJ fica para completar.",
     cuidado: "No modelo do Omie, coluna vazia apaga o dado de um cadastro que já existe.",
   },
   {
     tipo: "medicos",
     titulo: "Médicos do repasse",
-    ondeEntra: "Fornecedores PJ do repasse. CNPJ e razão social em branco, para a contabilidade preencher.",
+    ondeEntra:
+      "Fornecedores PJ do repasse, já no modelo oficial do Omie (xlsx), com o código M### da clínica e a tag Médico. CNPJ e razão social do PJ ficam para a contabilidade.",
     cuidado: "Preencha CNPJ e razão social antes de copiar: no modelo do Omie, coluna vazia apaga o dado de um cadastro que já existe.",
   },
 ];
