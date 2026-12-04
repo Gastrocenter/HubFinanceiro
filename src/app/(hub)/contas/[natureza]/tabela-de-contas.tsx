@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { alternar, comFiltros, SITUACOES, type FiltrosDeContas, type SituacaoDoFiltro } from "@/contas/filtros";
+import { textoDaProntidao, type Prontidao } from "@/omie/prontidao";
 
 export type ContaDaTabela = {
   id: string;
@@ -34,6 +35,8 @@ export type ContaDaTabela = {
   /** Texto exato (ADR-0004). */
   valor: string;
   situacao: SituacaoDoFiltro;
+  /** Se a conta está pronta para o Omie ou o que falta (issue 25). */
+  omie: Prontidao;
 };
 
 type Opcao = { slug: string; nome: string };
@@ -155,6 +158,18 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
             <Status tom="neutro">Em aberto</Status>
           ),
         enableGlobalFilter: false,
+      }),
+      c.accessor((l) => textoDaProntidao(l.omie), {
+        id: "omie",
+        meta: { rotulo: "Omie" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Omie" />,
+        cell: ({ row }) => {
+          const p = row.original.omie;
+          const texto = textoDaProntidao(p);
+          if (p.estado === "pronta") return <Status tom="sucesso">{texto}</Status>;
+          if (p.estado === "falta") return <Status tom="atencao" className="whitespace-normal">{texto}</Status>;
+          return <span className="text-xs text-muted-foreground">{texto}</span>;
+        },
       }),
     ]);
   }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa]);

@@ -112,10 +112,29 @@ describe("classificarPendencia", () => {
     });
   });
 
+  it("de-para do Omie aponta para onde se liga e não se resolve à mão (issue 25)", () => {
+    expect(
+      classificarPendencia({
+        tipo: "item_sem_categoria_do_omie",
+        referencia: "pagar:Energia",
+        detalhes: { natureza: "pagar", item: "Energia", app: "sabin" },
+      }),
+    ).toEqual({
+      categoria: "de_para",
+      origem: { texto: "Item “Energia” (a pagar) sem categoria do Omie no app Albert Sabin", link: "/cadastros/categorias?natureza=pagar" },
+      resolveAMao: false,
+    });
+    expect(classificarPendencia({ tipo: "unidade_sem_departamento_do_omie", referencia: "stella", detalhes: { unidade: "stella" } })).toEqual({
+      categoria: "de_para",
+      origem: { texto: "Unidade Stella Central sem departamento do Omie", link: "/cadastros/omie" },
+      resolveAMao: false,
+    });
+  });
+
   it("todo tipo que o Hub cria tem tratamento próprio (nenhum cai em 'outra')", () => {
     const tipos = [
       "procedimento_sumiu", "repasse_sumiu", "repasse_sem_procedimento", "glosa_apos_repasse", "conta_sumiu", "item_sem_categoria",
-      "convenio_sem_unidade", "item_sem_grupo_do_dre",
+      "convenio_sem_unidade", "item_sem_grupo_do_dre", "item_sem_categoria_do_omie", "unidade_sem_departamento_do_omie",
       "unidade_sem_par", "profissional_sem_par", "profissional_ambiguo", "convenio_sem_par", "convenio_ambiguo",
     ];
     for (const tipo of tipos) {

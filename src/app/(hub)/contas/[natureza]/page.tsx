@@ -14,7 +14,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Aguardando, CartoesCarregando, ColunaCarregando, ColunaDoMes, UltimasBaixas } from "./visao-do-mes";
 import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
-import { consultarContas, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
+import { consultarContas, lerProntidaoParaOmie, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
+import { lerProntidao } from "@/omie/prontidao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
@@ -156,6 +157,7 @@ async function TabelaDoFiltro(props: DaPagina) {
     efetivados: natureza === "pagar" ? "Pagos" : "Recebidos",
   };
 
+  const prontidao = await lerProntidaoParaOmie(criarClienteAdmin(), linhas.map((l) => l.id));
   const contas: ContaDaTabela[] = linhas.map((l) => ({
     id: String(l.id),
     entrada: l.data_inclusao ?? "",
@@ -170,6 +172,7 @@ async function TabelaDoFiltro(props: DaPagina) {
     item: l.item || "—",
     valor: l.valor,
     situacao: situacaoDaLinha(l),
+    omie: lerProntidao(prontidao.get(l.id)),
   }));
 
   return (

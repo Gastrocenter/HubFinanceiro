@@ -24,6 +24,9 @@ const listaDeLotes = (lotes: string[]) =>
 
 const NOME_DO_CADASTRO: Record<string, string> = { profissional: "Profissional", convenio: "Convênio" };
 
+/** O app do Omie e a unidade têm o mesmo código (omie_apps.unidades). */
+const NOME_DO_APP: Record<string, string> = { stella: "Stella Central", sabin: "Albert Sabin" };
+
 /**
  * De-para é todo tipo terminado em `_sem_par` ou `_ambiguo` (src/sync/vinculador.ts). A mesma regra está em
  * `resolver_pendencia` no banco: pelo sufixo, um cadastro novo nunca vira "resolvível à mão" por engano (D-C).
@@ -77,6 +80,29 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
           texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem grupo do DRE`,
           link: `/cadastros/categorias?natureza=${natureza}`,
         },
+        resolveAMao: false,
+      };
+    }
+    case "item_sem_categoria_do_omie": {
+      // Fecha sozinha quando o item ganha categoria do Omie lançável no app (issue 25); o banco recusa resolver à mão.
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = comoTexto(detalhes.app);
+      return {
+        categoria: "de_para",
+        origem: {
+          texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem categoria do Omie${
+            app ? ` no app ${NOME_DO_APP[app] ?? app}` : ""
+          }`,
+          link: `/cadastros/categorias?natureza=${natureza}`,
+        },
+        resolveAMao: false,
+      };
+    }
+    case "unidade_sem_departamento_do_omie": {
+      const unidade = comoTexto(detalhes.unidade) || referencia;
+      return {
+        categoria: "de_para",
+        origem: { texto: `Unidade ${NOME_DO_APP[unidade] ?? unidade} sem departamento do Omie`, link: "/cadastros/omie" },
         resolveAMao: false,
       };
     }

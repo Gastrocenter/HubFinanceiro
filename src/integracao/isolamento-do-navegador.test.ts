@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros"] as const;
+const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros", "categoria_omie_do_item", "departamento_omie_da_unidade", "cadastro_omie_ligado"] as const;
+/** Visões: não aceitam escrita por natureza (o Postgres recusa antes da permissão), então só a leitura é testada. */
+const VISOES = ["categorias_omie_lancaveis"] as const;
 const filtrosDeTeste = {
   p_natureza: "pagar", p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31", p_tipo_data: "vencimento",
   p_situacoes: [], p_categorias: [], p_fornecedor: null,
@@ -34,6 +36,9 @@ const CORPO_VALIDO: Record<(typeof TABELAS)[number], Record<string, unknown>> = 
   omie_payload_bruto: { job_id: 1, app: "stella", tipo: "categoria", pedido: {}, pagina: 1, payload: {} },
   omie_webhook_eventos: { payload: {} },
   omie_registros: { app: "stella", tipo: "categoria", codigo_omie: "invasao", dados: {} },
+  categoria_omie_do_item: { natureza: "pagar", item: "x", codigo_omie: "1.01" },
+  departamento_omie_da_unidade: { unidade: "stella", codigo_omie: "x" },
+  cadastro_omie_ligado: { app: "stella", tipo: "Fornecedor", nome: "x", codigo_omie: "1" },
 };
 
 /** Funções com argumentos reais, pelo mesmo motivo. */
@@ -111,6 +116,16 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   codigos_de_integracao: { p_prefixo: "F", p_nomes: ["Invasão"] },
   categoria_principal_dos_fornecedores: { p_de: "2026-10-01", p_ate: "2026-10-31" },
   movimentos_do_periodo: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
+  cnpj_valido: { p_cnpj: "11222333000181" },
+  definir_pj_do_profissional: { p_profissional_id: 1, p_cnpj: null, p_razao_social: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  app_da_unidade: { p_unidade: "stella" },
+  definir_categoria_omie_do_item: { p_natureza: "pagar", p_item: "x", p_codigo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  departamento_omie_valido: { p_app: "stella", p_codigo: "x" },
+  definir_departamento_da_unidade: { p_unidade: "stella", p_codigo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  definir_cadastro_omie: { p_app: "stella", p_tipo: "Fornecedor", p_nome: "x", p_codigo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  prontidao_omie: {},
+  prontidao_omie_das_contas: { p_ids: [1] },
+  conferir_de_para_do_omie: {},
 };
 
 function chamar(tabela: string, init: RequestInit = {}) {
@@ -126,6 +141,15 @@ function chamar(tabela: string, init: RequestInit = {}) {
 }
 
 describe.skipIf(!url || !chavePublica)("isolamento do navegador (chave pública)", () => {
+  for (const visao of VISOES) {
+    it(`não lê nada de ${visao}`, async () => {
+      const resposta = await chamar(`${visao}?select=*`);
+      const corpo = await resposta.json();
+      expect(resposta.status).toBe(401);
+      expect(corpo.code).toBe("42501");
+    });
+  }
+
   for (const tabela of TABELAS) {
     it(`não lê nada de ${tabela}`, async () => {
       const resposta = await chamar(`${tabela}?select=*`);

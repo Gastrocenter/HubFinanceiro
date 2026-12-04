@@ -33,7 +33,7 @@ type Linha = {
   ativo: boolean;
   visto_na_ultima_sync: boolean;
   revisado_em: string | null;
-  profissionais: { eh_medico: boolean | null } | null;
+  profissionais: { id: number; eh_medico: boolean | null; cnpj: string | null; razao_social: string | null } | null;
   convenios: { unidade: UnidadeDoConvenio } | null;
 };
 
@@ -77,7 +77,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
     let consulta = db
       .from("de_para")
       .select(
-        `id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(eh_medico), ${
+        `id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(id, eh_medico, cnpj, razao_social), ${
           semUnidade ? "convenios!inner(unidade)" : "convenios(unidade)"
         }`,
       )
@@ -172,6 +172,8 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
             sinais: sugestoes.get(l.id) ?? null,
             revisado: l.revisado_em !== null,
             medico: l.profissionais?.eh_medico ?? null,
+            profissionalId: l.profissionais?.id ?? null,
+            pj: l.profissionais?.cnpj && l.profissionais.razao_social ? { cnpj: l.profissionais.cnpj, razaoSocial: l.profissionais.razao_social } : null,
             unidade: l.convenios?.unidade ?? null,
           }))}
         />

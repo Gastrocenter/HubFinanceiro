@@ -102,3 +102,31 @@ export async function trocarGrupoDoDre(formulario: FormData): Promise<ResultadoD
   const texto = troca.grupo === null ? `"${troca.item}" ficou sem grupo do DRE.` : `Grupo do DRE de "${troca.item}" trocado.`;
   return sucesso(e2 ? `${texto} As pendências de item sem grupo serão conferidas na próxima sincronização.` : texto);
 }
+
+/**
+ * Liga o item a uma categoria do Omie (issue 25), que vale nos dois apps; `codigo` vazio desliga. Mesma permissão das
+ * categorias; o banco confere que o código é lançável na natureza, grava e audita. Depois confere as pendências.
+ */
+export async function trocarCategoriaDoOmie(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const natureza = formulario.get("natureza");
+  const item = formulario.get("item");
+  const codigo = String(formulario.get("codigo") ?? "");
+  if (natureza !== "pagar" && natureza !== "receber") return falha("Natureza inválida.");
+  if (typeof item !== "string" || item.trim() === "") return falha("Item inválido.");
+
+  const db = criarClienteAdmin();
+  const { data: mudou, error } = await db.rpc("definir_categoria_omie_do_item", {
+    p_natureza: natureza,
+    p_item: item,
+    p_codigo: codigo === "" ? null : codigo,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Não foi possível ligar ao Omie: ${error.message}`);
+  if (mudou === false) return sucesso("A categoria do Omie já era essa.");
+
+  const { error: e2 } = await db.rpc("conferir_de_para_do_omie");
+  refresh();
+  const texto = codigo === "" ? `"${item}" ficou sem categoria do Omie.` : `"${item}" ligado à categoria ${codigo} do Omie.`;
+  return sucesso(e2 ? `${texto} As pendências do Omie serão conferidas na próxima sincronização.` : texto);
+}

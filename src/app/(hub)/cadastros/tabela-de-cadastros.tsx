@@ -1,12 +1,18 @@
 "use client";
 
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatarCnpj, LIMITE_DA_RAZAO_SOCIAL } from "@/cadastros/cnpj";
 import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
 import { Status, type Tom } from "@/components/status";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import type { SinaisComSugestao } from "@/cadastros/sinais";
 import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
 import { ROTULO_DA_ABA } from "@/dominio/selecao";
-import { definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
+import { definirPjDoMedico, definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
 
 /** Uma linha do de-para pronta para a tela; a situação já vem decidida do servidor. */
 export type LinhaDeCadastro = {
@@ -20,7 +26,70 @@ export type LinhaDeCadastro = {
   medico: boolean | null;
   /** Só para convênio (issue 13). */
   unidade: UnidadeDoConvenio;
+  /** Só para profissional: o PJ que recebe o repasse no Omie (issue 25). */
+  profissionalId?: number | null;
+  pj?: { cnpj: string; razaoSocial: string } | null;
 };
+
+/** CNPJ e razão social do médico PJ: sem eles, o repasse dele não pode ir ao Omie (issue 27). */
+function PjDoMedico({ linha }: { linha: LinhaDeCadastro }) {
+  const [aberto, setAberto] = useState(false);
+  if (linha.medico !== true || !linha.profissionalId) return <span className="text-muted-foreground/70">—</span>;
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <div className="flex min-w-40 flex-col items-start gap-1 text-xs whitespace-normal">
+        {linha.pj ? (
+          <>
+            <span className="font-mono">{formatarCnpj(linha.pj.cnpj)}</span>
+            <span className="text-muted-foreground">{linha.pj.razaoSocial}</span>
+          </>
+        ) : (
+          <Status tom="atencao">Sem PJ</Status>
+        )}
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" aria-label={`PJ de ${linha.nome}`}>
+            {linha.pj ? "Trocar PJ" : "Cadastrar PJ"}
+          </Button>
+        </DialogTrigger>
+      </div>
+      <DialogContent className="sm:max-w-md">
+        <FormularioDeAcao acao={definirPjDoMedico} aoConcluir={() => setAberto(false)} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>PJ do médico</DialogTitle>
+            <DialogDescription>
+              {linha.nome}. É o fornecedor do repasse no Omie. Deixe os dois campos vazios para apagar.
+            </DialogDescription>
+          </DialogHeader>
+          <input type="hidden" name="profissional" value={linha.profissionalId} />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`cnpj-${linha.id}`}>CNPJ</Label>
+            <Input
+              id={`cnpj-${linha.id}`}
+              name="cnpj"
+              defaultValue={linha.pj ? formatarCnpj(linha.pj.cnpj) : ""}
+              placeholder="00.000.000/0000-00"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`razao-${linha.id}`}>Razão social</Label>
+            <Input id={`razao-${linha.id}`} name="razao_social" defaultValue={linha.pj?.razaoSocial ?? ""} maxLength={LIMITE_DA_RAZAO_SOCIAL} />
+          </div>
+          <p className="text-xs text-muted-foreground">O CNPJ é conferido pelos dígitos verificadores. Fica no log de auditoria com o seu usuário.</p>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <BotaoDeEnvio>Salvar</BotaoDeEnvio>
+          </DialogFooter>
+        </FormularioDeAcao>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function Sinais({ sinais }: { sinais: SinaisComSugestao | null }) {
   if (!sinais) return <span className="text-muted-foreground/70">—</span>;
@@ -142,6 +211,13 @@ const colunasDeProfissional = c.columns([
     cell: ({ row }) => <Sinais sinais={row.original.sinais} />,
   }),
   c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoDeProfissional linha={row.original} /> }),
+  c.accessor((l) => (l.pj ? `${l.pj.cnpj} ${l.pj.razaoSocial}` : ""), {
+    id: "pj",
+    meta: { rotulo: "PJ (repasse no Omie)" },
+    header: "PJ (repasse no Omie)",
+    enableSorting: false,
+    cell: ({ row }) => <PjDoMedico linha={row.original} />,
+  }),
 ]);
 
 const colunasDeConvenio = c.columns([

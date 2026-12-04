@@ -234,6 +234,11 @@ export async function processarFilaOmie({
     if (resultado === "pausado") await repositorio.liberar(job.id);
     processados.push({ jobId: job.id, app: job.app, tipo: job.tipo, resultado });
   }
+  // Categoria ou departamento que mudou no Omie muda o que falta às contas (issue 25): confere as pendências do de-para.
+  if (processados.some((p) => p.resultado === "concluido" && (p.tipo === "categoria" || p.tipo === "departamento"))) {
+    const { error } = await db.rpc("conferir_de_para_do_omie");
+    falhar("conferir de-para do Omie", error);
+  }
   return { processados };
 }
 

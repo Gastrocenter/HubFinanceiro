@@ -71,6 +71,9 @@ export async function normalizarContasDoJob(db: SupabaseClient, job: { id: strin
   // O mesmo para o grupo do DRE (issue 33).
   const doDre = await db.rpc("conferir_itens_sem_grupo_do_dre");
   if (doDre.error) throw new Error(`conferir itens sem grupo do DRE: ${doDre.error.message}`);
+  // E para o de-para do Omie (issue 25): só abre pendência nos apps com data de corte.
+  const doOmie = await db.rpc("conferir_de_para_do_omie");
+  if (doOmie.error) throw new Error(`conferir de-para do Omie: ${doOmie.error.message}`);
 
   return {
     mes,

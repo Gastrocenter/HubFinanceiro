@@ -1,0 +1,52 @@
+/**
+ * Se uma conta está pronta para o Omie ou o que falta (issue 25). A regra é do banco (`prontidao_omie`, uma só para a
+ * tela de contas e para as pendências); aqui ela vira texto para a tela.
+ */
+
+export type Falta = "unidade" | "categoria" | "departamento" | "cliente";
+
+/** Uma linha de `prontidao_omie_das_contas`. */
+export type ProntidaoDoBanco = { id: number | string; app: string | null; fora: boolean; faltas: readonly string[] };
+
+export type Prontidao =
+  | { estado: "fora" }
+  | { estado: "pronta"; app: string }
+  | { estado: "falta"; faltas: Falta[] }
+  /** A conta não está na leitura do resultado (situação fora de a pagar, paga, a receber e recebida). */
+  | { estado: "desconhecida" };
+
+const ORDEM: readonly Falta[] = ["unidade", "categoria", "departamento", "cliente"];
+
+const NOME_DA_FALTA: Record<Falta, string> = {
+  unidade: "unidade",
+  categoria: "categoria do Omie",
+  departamento: "departamento",
+  cliente: "fornecedor ou cliente",
+};
+
+export function lerProntidao(linha: ProntidaoDoBanco | undefined): Prontidao {
+  if (!linha) return { estado: "desconhecida" };
+  if (linha.fora) return { estado: "fora" };
+  const faltas = ORDEM.filter((f) => linha.faltas.includes(f));
+  // Falta desconhecida (o banco ganhou uma nova antes da tela) também impede o envio.
+  const desconhecidas = linha.faltas.filter((f) => !(ORDEM as readonly string[]).includes(f));
+  if (faltas.length === 0 && desconhecidas.length === 0 && linha.app) return { estado: "pronta", app: linha.app };
+  return { estado: "falta", faltas: faltas.length > 0 ? faltas : ["unidade"] };
+}
+
+/** "Falta categoria do Omie e departamento". */
+export function textoDaProntidao(p: Prontidao): string {
+  switch (p.estado) {
+    case "fora":
+      return "Não vai ao Omie";
+    case "pronta":
+      return "Pronta";
+    case "desconhecida":
+      return "—";
+    case "falta": {
+      const nomes = p.faltas.map((f) => NOME_DA_FALTA[f]);
+      const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+      return `Falta ${lista}`;
+    }
+  }
+}

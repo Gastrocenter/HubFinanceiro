@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import type { FiltrosDeContas } from "./filtros";
 import type { DetalheDaConta } from "./exportar";
+import type { ProntidaoDoBanco } from "@/omie/prontidao";
 
 export type Natureza = "pagar" | "receber";
 
@@ -131,4 +132,20 @@ export async function lerDetalhesDasContas(db: SupabaseClient, ids: readonly num
     }
   }
   return detalhes;
+}
+
+/**
+ * Se cada conta da tabela está pronta para o Omie (issue 25), pela regra do banco (`prontidao_omie`). Em lotes de
+ * mil ids, em paralelo: o PostgREST corta a resposta em 1000 linhas.
+ */
+export async function lerProntidaoParaOmie(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, ProntidaoDoBanco>> {
+  const lotes: number[][] = [];
+  for (let i = 0; i < ids.length; i += 1000) lotes.push(ids.slice(i, i + 1000));
+  const respostas = await Promise.all(lotes.map((lote) => db.rpc("prontidao_omie_das_contas", { p_ids: lote })));
+  const porId = new Map<number, ProntidaoDoBanco>();
+  for (const { data, error } of respostas) {
+    if (error) throw new Error(`prontidão para o Omie: ${error.message}`);
+    for (const l of (data ?? []) as ProntidaoDoBanco[]) porId.set(Number(l.id), l);
+  }
+  return porId;
 }

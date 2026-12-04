@@ -13,6 +13,7 @@ import { temPermissao } from "@/dominio/permissoes";
 import { contemBusca, lerBusca } from "@/cadastros/busca";
 import { AbasDeCadastros } from "../abas-de-cadastros";
 import { TabelaDeItens } from "./tabela-de-itens";
+import { opcoesDeCategoriaOmie, type CategoriaOmieDoBanco } from "@/omie/de-para";
 
 type Filtros = { natureza?: string; q?: string };
 
@@ -24,7 +25,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   const q = lerBusca(filtros);
 
   const db = criarClienteAdmin();
-  const [itens, categorias, grupos, ligacoes] = await Promise.all([
+  const [itens, categorias, grupos, ligacoes, lancaveis, ligacoesOmie, apps] = await Promise.all([
     lerTudo<ItemDoBanco>(
       (de, ate) => db.rpc("itens_para_categorizar").eq("natureza", natureza).order("item").range(de, ate),
       "ler itens do plano",
@@ -42,11 +43,30 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
       (de, ate) => db.from("grupo_do_item").select("item, grupo").eq("natureza", natureza).order("item").range(de, ate),
       "ler grupos dos itens",
     ),
+    // O plano do Omie lido pela issue 24, só o que aceita lançamento nesta natureza (issue 25).
+    lerTudo<CategoriaOmieDoBanco>(
+      (de, ate) => db.from("categorias_omie_lancaveis").select("app, codigo, descricao").eq("natureza", natureza).order("codigo").range(de, ate),
+      "ler categorias do Omie",
+    ),
+    lerTudo<{ item: string; codigo_omie: string }>(
+      (de, ate) => db.from("categoria_omie_do_item").select("item, codigo_omie").eq("natureza", natureza).order("item").range(de, ate),
+      "ler categorias do Omie dos itens",
+    ),
+    db.from("omie_apps").select("codigo, nome").order("codigo").then(({ data, error }) => {
+      if (error) throw new Error(`ler apps do Omie: ${error.message}`);
+      return (data ?? []) as { codigo: string; nome: string }[];
+    }),
   ]);
   const grupoDoItem = new Map(ligacoes.map((l) => [l.item, l.grupo]));
+  const omieDoItem = new Map(ligacoesOmie.map((l) => [l.item, l.codigo_omie]));
+  const opcoesOmie = opcoesDeCategoriaOmie(lancaveis);
   const montados = montarItens(itens, categorias);
   const resumo = montados.resumo;
-  const todas = montados.linhas.map((l) => ({ ...l, grupoDoDre: grupoDoItem.get(l.item) ?? null }));
+  const todas = montados.linhas.map((l) => ({
+    ...l,
+    grupoDoDre: grupoDoItem.get(l.item) ?? null,
+    categoriaOmie: omieDoItem.get(l.item) ?? null,
+  }));
   const semGrupo = todas.filter((l) => l.grupoDoDre === null && l.contas > 0 && l.categoria !== "Transferência" && l.categoria !== "Transição de sistema");
   const linhas = todas.filter((l) => contemBusca(l.item, q) || contemBusca(l.categoria ?? "", q));
   const usoPorCategoria = new Map<number, number>();
@@ -114,6 +134,10 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         {q ? `${linhas.length} de ${resumo.itens} itens com "${q}".` : `${resumo.itens} itens.`} A natureza é a do código do plano: conta a receber lançada num item de despesa usa a
         categoria da despesa.
       </p>
+      <p className="text-sm text-muted-foreground">
+        A categoria do Omie é onde as contas do item entram no Omie, nos dois apps. A lista é o plano lido do Omie (
+        {opcoesOmie.length} categorias que aceitam lançamento a {natureza === "pagar" ? "pagar" : "receber"}).
+      </p>
       {linhas.length === 0 ? (
         <Vazio icone={Tags} titulo="Nenhum item" descricao="O plano financeiro chega do ProDoctor na próxima sincronização." />
       ) : (
@@ -123,6 +147,8 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
           natureza={natureza}
           opcoes={categorias.map((c) => ({ id: c.id, nome: c.nome }))}
           grupos={grupos.map((g) => ({ slug: g.slug, nome: g.nome }))}
+          opcoesOmie={opcoesOmie}
+          apps={apps}
         />
       )}
     </div>
