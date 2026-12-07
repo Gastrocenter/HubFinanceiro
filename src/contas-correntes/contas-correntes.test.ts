@@ -37,7 +37,7 @@ describe("contas correntes", () => {
     expect(p.colunas).toEqual(["Vencimento", "Quitacao", "Valor PAGO", "Valor RECEBIDO", "Conta", "Plano de Contas", "Unidade Executante", "Mês Caixa", "Mês Vcto", "CUSTEIO", "ANO"]);
     expect(p.linhas).toEqual([
       ["30/09/2026", "05/10/2026", "10,01", "", "BANCO DO BRASIL", "ALUGUEL", "Stella Central", "10", "9", "DESPESAS ADMINISTRATIVAS", "2026"],
-      ["", "06/10/2026", "", "250,00", "SEM CONTA", "RECEITAS CONSULTAS", "Albert Sabin", "10", "", "RECEITA OPERACIONAL", "2026"],
+      ["", "06/10/2026", "", "250,00", "SEM CONTA", "RECEITAS CONSULTAS", "Sabin", "10", "", "RECEITA OPERACIONAL", "2026"],
     ]);
   });
 });

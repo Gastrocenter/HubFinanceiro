@@ -18,10 +18,10 @@ describe("montarItens", () => {
       categorias,
     );
     expect(linhas.map((l) => [l.item, l.categoria, l.unidades])).toEqual([
-      ["IRPF", null, "Stella Central, Albert Sabin, TNI"],
+      ["IRPF", null, "Stella Central, Sabin, TNI"],
       ["Frete de Compra", null, "Stella Central"],
       ["Taxa de Cartão sobre a Venda", "Taxa de cartão", "Stella Central, TNI"],
-      ["IPTU", "Imposto", "Stella Central, Albert Sabin"],
+      ["IPTU", "Imposto", "Stella Central, Sabin"],
     ]);
     expect(resumo).toEqual({ itens: 4, semCategoria: 2, contasSemCategoria: 7 });
   });

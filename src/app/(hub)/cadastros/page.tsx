@@ -124,7 +124,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
       </p>
       {tipo === "convenio" && (
         <p className="mt-1 text-sm text-muted-foreground">
-          A unidade do convênio separa a receita e os repasses nas abas Stella Central e Albert Sabin. Convênio sem
+          A unidade do convênio separa a receita e os repasses nas abas Stella Central e Sabin. Convênio sem
           unidade aparece só na aba Todas.
         </p>
       )}

@@ -30,7 +30,7 @@ const config = {
   entradas: { label: "Entradas", color: "var(--chart-4)" },
   saidas: { label: "Saídas", color: "var(--chart-2)" },
   stella: { label: "Stella Central", color: "var(--chart-5)" },
-  sabin: { label: "Albert Sabin", color: "var(--chart-3)" },
+  sabin: { label: "Sabin", color: "var(--chart-3)" },
   // Raiz do plano fora de 1, 2 e 3 (não é Stella nem Sabin). Não confundir com o convênio sem unidade da receita.
   outras: { label: "Outras", color: "var(--chart-1)" },
 } satisfies ChartConfig;

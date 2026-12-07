@@ -121,7 +121,7 @@ describe("classificarPendencia", () => {
       }),
     ).toEqual({
       categoria: "de_para",
-      origem: { texto: "Item “Energia” (a pagar) sem categoria do Omie no app Albert Sabin", link: "/cadastros/categorias?natureza=pagar" },
+      origem: { texto: "Item “Energia” (a pagar) sem categoria do Omie no app Sabin", link: "/cadastros/categorias?natureza=pagar" },
       resolveAMao: false,
     });
     expect(classificarPendencia({ tipo: "unidade_sem_departamento_do_omie", referencia: "stella", detalhes: { unidade: "stella" } })).toEqual({

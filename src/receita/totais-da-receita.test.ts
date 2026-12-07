@@ -15,7 +15,7 @@ describe("totaisDaReceita", () => {
     const t = totaisDaReceita("2026-10", [
       linha("total", "Total", 30, "600.10", "33.235", "566.865"),
       linha("unidade", "Stella Central", 20, "400", "29.333", "370.667"),
-      linha("unidade", "Albert Sabin", 8, "160", "2.815", "157.185"),
+      linha("unidade", "Sabin", 8, "160", "2.815", "157.185"),
       linha("unidade", "Sem unidade", 2, "40.10", "1.087", "39.013"),
       linha("profissional", "Dra. A", 30, "600.10", "33.235", "566.865"),
     ]);
@@ -30,7 +30,7 @@ describe("totaisDaReceita", () => {
   });
 
   it("unidade sem procedimento no mês fica em zero, e mês vazio zera tudo", () => {
-    expect(totaisDaReceita("2026-10", [linha("total", "Total", 3, "90", "0", "90"), linha("unidade", "Albert Sabin", 3, "90", "0", "90")]).porUnidade).toEqual({
+    expect(totaisDaReceita("2026-10", [linha("total", "Total", 3, "90", "0", "90"), linha("unidade", "Sabin", 3, "90", "0", "90")]).porUnidade).toEqual({
       stella: "0",
       sabin: "90",
       semUnidade: "0",

@@ -182,7 +182,7 @@ export function planilhaDeUnidades(): Planilha {
     colunas: ["Unidade", "App do Omie", "Departamento", "Contas do Hub que vão para ele"],
     linhas: [
       ["Stella Central", "App da Stella Central", "Stella Central", "Raízes 1 e 3 do plano (a 3 é a TNI) e convênios da Stella"],
-      ["Albert Sabin", "App da Albert Sabin", "Albert Sabin", "Raiz 2 do plano e convênios da Sabin"],
+      ["Sabin", "App da Sabin", "Sabin", "Raiz 2 do plano e convênios da Sabin"],
     ],
   };
 }

@@ -16,7 +16,7 @@ export type Selecao = { mes: Mes; comparar: Mes; aba: Aba };
 export type Busca = Record<string, string | string[] | undefined> | URLSearchParams;
 
 export const ABA_PADRAO: Aba = "stella";
-export const ROTULO_DA_ABA: Record<Aba, string> = { stella: "Stella Central", sabin: "Albert Sabin", todas: "Todas" };
+export const ROTULO_DA_ABA: Record<Aba, string> = { stella: "Stella Central", sabin: "Sabin", todas: "Todas" };
 const CHAVES = ["mes", "comparar", "aba"] as const;
 
 export const valores = (busca: Busca, chave: string): string[] => {

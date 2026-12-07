@@ -37,6 +37,6 @@ describe("convênios", () => {
     const p = planilhaDeConvenios([conv({ nome: "Unimed", unidade: null, bruto: "1234.5", glosa: "12.345" })]);
     expect(p.colunas.some((c) => /paciente/i.test(c))).toBe(false);
     expect(p.linhas[0].slice(0, 6)).toEqual(["Unimed", "Sem unidade", "1", "1234,50", "12,35", "1,0%"]);
-    expect(rotuloDaUnidade("sabin")).toBe("Albert Sabin");
+    expect(rotuloDaUnidade("sabin")).toBe("Sabin");
   });
 });

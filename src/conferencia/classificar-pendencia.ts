@@ -25,7 +25,7 @@ const listaDeLotes = (lotes: string[]) =>
 const NOME_DO_CADASTRO: Record<string, string> = { profissional: "Profissional", convenio: "Convênio" };
 
 /** O app do Omie e a unidade têm o mesmo código (omie_apps.unidades). */
-const NOME_DO_APP: Record<string, string> = { stella: "Stella Central", sabin: "Albert Sabin" };
+const NOME_DO_APP: Record<string, string> = { stella: "Stella Central", sabin: "Sabin" };
 
 /**
  * De-para é todo tipo terminado em `_sem_par` ou `_ambiguo` (src/sync/vinculador.ts). A mesma regra está em

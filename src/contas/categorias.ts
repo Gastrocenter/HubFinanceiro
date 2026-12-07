@@ -91,7 +91,7 @@ export type LinhaDeItem = {
   categoriaOmie?: string | null;
 };
 
-const UNIDADE_DA_RAIZ: Record<string, string> = { "1": "Stella Central", "2": "Albert Sabin", "3": "TNI", "0": "Caixa" };
+const UNIDADE_DA_RAIZ: Record<string, string> = { "1": "Stella Central", "2": "Sabin", "3": "TNI", "0": "Caixa" };
 const ORDEM_DA_RAIZ = ["1", "2", "3", "0"];
 
 function unidadesDe(raizes: readonly string[]): string {

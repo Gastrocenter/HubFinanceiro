@@ -94,7 +94,7 @@ export type MovimentoDoPeriodo = {
   fora: boolean;
 };
 
-const UNIDADE: Record<string, string> = { stella: "Stella Central", sabin: "Albert Sabin", caixa: "Caixa" };
+const UNIDADE: Record<string, string> = { stella: "Stella Central", sabin: "Sabin", caixa: "Caixa" };
 
 /** "2026-10-05" → "10": o mês como a planilha guarda (Mês Caixa, Mês Vcto). */
 const mesDaData = (iso: string | null) => (iso ? String(Number(iso.slice(5, 7))) : "");

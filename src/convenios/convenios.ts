@@ -23,7 +23,7 @@ export type LinhaDoConvenio = {
   contas_a_receber: number;
 };
 
-export const ROTULO_DA_UNIDADE: Record<string, string> = { stella: "Stella Central", sabin: "Albert Sabin" };
+export const ROTULO_DA_UNIDADE: Record<string, string> = { stella: "Stella Central", sabin: "Sabin" };
 export const rotuloDaUnidade = (u: string | null) => (u ? (ROTULO_DA_UNIDADE[u] ?? u) : "Sem unidade");
 
 /** Glosa sobre o produzido; sem produção, `null`. */

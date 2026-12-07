@@ -62,7 +62,7 @@ describe("planilhas do Omie", () => {
     const clientes = planilhaDeCadastros(linhas, "clientes");
     expect(clientes.colunas[0]).toBe("Nome/Razão Social");
     // Realizado no período e em aberto em colunas separadas: não se somam.
-    expect(clientes.linhas).toEqual([["Plano X", "Convênio", "Albert Sabin, Stella Central", "2", "0,00", "90,50", "1", "12,35"]]);
+    expect(clientes.linhas).toEqual([["Plano X", "Convênio", "Sabin, Stella Central", "2", "0,00", "90,50", "1", "12,35"]]);
     const fornecedores = planilhaDeCadastros(linhas, "fornecedores");
     expect(fornecedores.linhas.map((l) => [l[0], l[1], l[2]])).toEqual([
       ["Papelaria Y", "Fornecedor", "Sem unidade (caixa), Stella Central"],
@@ -82,6 +82,6 @@ describe("planilhas do Omie", () => {
   });
 
   it("unidades: uma linha por app do Omie", () => {
-    expect(planilhaDeUnidades().linhas.map((l) => l[0])).toEqual(["Stella Central", "Albert Sabin"]);
+    expect(planilhaDeUnidades().linhas.map((l) => l[0])).toEqual(["Stella Central", "Sabin"]);
   });
 });
