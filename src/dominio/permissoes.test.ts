@@ -49,6 +49,12 @@ describe("temPermissao", () => {
     for (const perfil of ["financeiro", "aprovador", "restrito"] as const) expect(temPermissao([perfil], "preparar_omie"), perfil).toBe(false);
   });
 
+  it("admin e financeiro enviam ao Omie; aprovador e restrito não (issue 26)", () => {
+    expect(temPermissao(["admin"], "enviar_omie")).toBe(true);
+    expect(temPermissao(["financeiro"], "enviar_omie")).toBe(true);
+    for (const perfil of ["aprovador", "restrito"] as const) expect(temPermissao([perfil], "enviar_omie"), perfil).toBe(false);
+  });
+
   it("todo perfil acessa o painel inicial, e quem não tem perfil não acessa", () => {
     for (const perfil of ["admin", "financeiro", "aprovador", "restrito"] as const) {
       expect(temPermissao([perfil], "acessar_painel")).toBe(true);

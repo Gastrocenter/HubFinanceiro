@@ -26,6 +26,18 @@ describe("prontidão para o Omie (issue 25)", () => {
     expect(lerProntidao({ id: 1, app: null, fora: false, faltas: [] }).estado).toBe("falta");
   });
 
+  it("falta de conta corrente da unidade entra antes do cliente (issue 26)", () => {
+    expect(textoDaProntidao(lerProntidao({ id: 1, app: "stella", fora: false, faltas: ["cliente", "conta_corrente"] }))).toBe(
+      "Falta conta corrente e fornecedor ou cliente",
+    );
+  });
+
+  it("conta já num título enviado aparece como enviada; erro no envio não", () => {
+    expect(lerProntidao({ id: 1, app: "stella", fora: false, faltas: [], envio: "enviado" })).toEqual({ estado: "enviada", app: "stella" });
+    expect(lerProntidao({ id: 1, app: "stella", fora: false, faltas: [], envio: "pendente" }).estado).toBe("pronta");
+    expect(textoDaProntidao({ estado: "enviada", app: "stella" })).toBe("Enviada");
+  });
+
   it("conta fora da leitura não tem prontidão", () => {
     expect(textoDaProntidao(lerProntidao(undefined))).toBe("—");
   });

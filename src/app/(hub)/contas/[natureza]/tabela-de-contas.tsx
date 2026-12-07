@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Filter } from "lucide-react";
 import { cn } from "cn";
@@ -18,6 +18,7 @@ import {
 import { formatarReais } from "@/dominio/formatar-reais";
 import { alternar, comFiltros, SITUACOES, type FiltrosDeContas, type SituacaoDoFiltro } from "@/contas/filtros";
 import { textoDaProntidao, type Prontidao } from "@/omie/prontidao";
+import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 
 export type ContaDaTabela = {
   id: string;
@@ -77,7 +78,7 @@ function FiltroNoCabecalho({ titulo, opcoes, marcadas, hrefDe }: {
 
 const c = colunasDe<ContaDaTabela>();
 
-export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa }: {
+export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio }: {
   contas: ContaDaTabela[];
   caminho: string;
   filtros: FiltrosDeContas;
@@ -86,7 +87,10 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
   rotuloEfetivacao: string;
   rotuloEfetivada: string;
   rotuloPessoa: string;
+  /** Quem tem `enviar_omie` marca contas e envia (issue 26); sem isso, a tabela não tem seleção. */
+  envio?: { nomeDoApp: Record<string, string> };
 }) {
+  const [escolhidas, setEscolhidas] = useState<ContaDaTabela[]>([]);
   const colunas = useMemo(() => {
     const situacoes: Opcao[] = [
       { slug: "aberta", nome: "Em aberto" },
@@ -167,6 +171,7 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
           const p = row.original.omie;
           const texto = textoDaProntidao(p);
           if (p.estado === "pronta") return <Status tom="sucesso">{texto}</Status>;
+          if (p.estado === "enviada") return <Status tom="info">{texto}</Status>;
           if (p.estado === "falta") return <Status tom="atencao" className="whitespace-normal">{texto}</Status>;
           return <span className="text-xs text-muted-foreground">{texto}</span>;
         },
@@ -174,16 +179,36 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
     ]);
   }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa]);
 
+  // Só a conta pronta vai: a taxa de cartão leva o dia inteiro junto, e o resto a confirmação mostra com o motivo.
+  const prontas = escolhidas.filter((l) => l.omie.estado === "pronta");
   return (
+    <div className="flex flex-col gap-3">
+    {envio && (
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <ConfirmarEnvio
+          escolha={{ contas: prontas.map((l) => Number(l.id)) }}
+          nomeDoApp={envio.nomeDoApp}
+          rotulo={prontas.length > 0 ? `Enviar ${prontas.length} ao Omie` : "Enviar ao Omie"}
+        />
+        <span className="text-muted-foreground">
+          {escolhidas.length > prontas.length
+            ? `${escolhidas.length - prontas.length} marcada(s) não estão prontas e ficam de fora.`
+            : "Marque as contas prontas na tabela."}
+        </span>
+      </div>
+    )}
     <DataTable
       columns={colunas}
       data={contas}
       getRowId={(l) => l.id}
+      selecionavel={Boolean(envio)}
+      aoMudarSelecao={setEscolhidas}
       busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº, item…` }}
       escolherColunas
       tamanhoPagina={50}
       densidade="compacta"
       vazio="Nenhuma conta com esses filtros."
     />
+    </div>
   );
 }

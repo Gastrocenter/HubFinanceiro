@@ -74,6 +74,9 @@ export async function normalizarContasDoJob(db: SupabaseClient, job: { id: strin
   // E para o de-para do Omie (issue 25): só abre pendência nos apps com data de corte.
   const doOmie = await db.rpc("conferir_de_para_do_omie");
   if (doOmie.error) throw new Error(`conferir de-para do Omie: ${doOmie.error.message}`);
+  // Título enviado que mudou no ProDoctor e já tem baixa no Omie vira pendência (issue 26).
+  const envios = await db.rpc("conferir_envios_do_omie");
+  if (envios.error) throw new Error(`conferir envios ao Omie: ${envios.error.message}`);
 
   return {
     mes,

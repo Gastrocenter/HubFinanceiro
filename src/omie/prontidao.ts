@@ -3,30 +3,43 @@
  * tela de contas e para as pendências); aqui ela vira texto para a tela.
  */
 
-export type Falta = "unidade" | "categoria" | "departamento" | "cliente";
+export type Falta = "unidade" | "categoria" | "departamento" | "conta_corrente" | "cliente";
 
-/** Uma linha de `prontidao_omie_das_contas`. */
-export type ProntidaoDoBanco = { id: number | string; app: string | null; fora: boolean; faltas: readonly string[] };
+/**
+ * Uma linha de `prontidao_omie_das_contas`. `envio` é o estado do título do Omie em que a conta está (issue 26):
+ * enviado, pendente (o último envio deu erro) ou cancelado; null se nunca foi.
+ */
+export type ProntidaoDoBanco = {
+  id: number | string;
+  app: string | null;
+  fora: boolean;
+  faltas: readonly string[];
+  envio?: string | null;
+};
 
 export type Prontidao =
   | { estado: "fora" }
   | { estado: "pronta"; app: string }
   | { estado: "falta"; faltas: Falta[] }
+  /** Já está num título do Omie (issue 26). */
+  | { estado: "enviada"; app: string | null }
   /** A conta não está na leitura do resultado (situação fora de a pagar, paga, a receber e recebida). */
   | { estado: "desconhecida" };
 
-const ORDEM: readonly Falta[] = ["unidade", "categoria", "departamento", "cliente"];
+const ORDEM: readonly Falta[] = ["unidade", "categoria", "departamento", "conta_corrente", "cliente"];
 
 const NOME_DA_FALTA: Record<Falta, string> = {
   unidade: "unidade",
   categoria: "categoria do Omie",
   departamento: "departamento",
+  conta_corrente: "conta corrente",
   cliente: "fornecedor ou cliente",
 };
 
 export function lerProntidao(linha: ProntidaoDoBanco | undefined): Prontidao {
   if (!linha) return { estado: "desconhecida" };
   if (linha.fora) return { estado: "fora" };
+  if (linha.envio === "enviado") return { estado: "enviada", app: linha.app };
   const faltas = ORDEM.filter((f) => linha.faltas.includes(f));
   // Falta desconhecida (o banco ganhou uma nova antes da tela) também impede o envio.
   const desconhecidas = linha.faltas.filter((f) => !(ORDEM as readonly string[]).includes(f));
@@ -41,6 +54,8 @@ export function textoDaProntidao(p: Prontidao): string {
       return "Não vai ao Omie";
     case "pronta":
       return "Pronta";
+    case "enviada":
+      return "Enviada";
     case "desconhecida":
       return "—";
     case "falta": {

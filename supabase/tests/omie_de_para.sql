@@ -65,7 +65,8 @@ begin
      '{"totalizadora":"S","conta_inativa":"N","transferencia":"N","conta_despesa":"S","conta_receita":"N"}'),
     ('stella', 'departamento', 'D1', 'Teste', '{"inativo":"N"}'),
     ('sabin', 'departamento', 'D2', 'Teste', '{"inativo":"N"}'),
-    ('stella', 'departamento', 'D3', 'Teste inativo', '{"inativo":"S"}');
+    ('stella', 'departamento', 'D3', 'Teste inativo', '{"inativo":"S"}'),
+    ('stella', 'conta_corrente', 'CC1', 'Teste', '{"inativo":"N"}');
 
   -- Uma conta real da Stella, fora do que não vai ao Omie, que não seja de paciente.
   select c.id, c.natureza_do_plano, c.item into v_conta, v_natureza, v_item
@@ -75,9 +76,10 @@ begin
   if v_conta is null then raise exception 'sem conta de fornecedor da Stella para testar'; end if;
   delete from public.categoria_omie_do_item where natureza = v_natureza and item = v_item;
   delete from public.departamento_omie_da_unidade;
+  delete from public.conta_corrente_omie_da_unidade;
 
   select faltas into v_faltas from public.prontidao_omie_das_contas(array[v_conta]);
-  if v_faltas <> '{categoria,departamento}' then raise exception 'faltas iniciais erradas: %', v_faltas; end if;
+  if v_faltas <> '{categoria,departamento,conta_corrente}' then raise exception 'faltas iniciais erradas: %', v_faltas; end if;
 
   begin
     perform public.definir_categoria_omie_do_item(v_natureza, v_item, '9.90.02', null);
@@ -107,6 +109,8 @@ begin
     if sqlerrm not like '%não existe ativo%' then raise; end if;
   end;
   perform public.definir_departamento_da_unidade('stella', 'D1', null);
+  -- Issue 26: a conta corrente da unidade também falta até ser escolhida.
+  perform public.definir_conta_corrente_da_unidade('stella', 'CC1', null);
 
   select faltas into v_faltas from public.prontidao_omie_das_contas(array[v_conta]);
   if v_faltas <> '{}' then raise exception 'conta ligada ainda com faltas: %', v_faltas; end if;

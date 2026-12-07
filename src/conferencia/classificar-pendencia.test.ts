@@ -131,10 +131,21 @@ describe("classificarPendencia", () => {
     });
   });
 
+  it("título do Omie com baixa que mudou no ProDoctor se resolve à mão (issue 26)", () => {
+    expect(
+      classificarPendencia({ tipo: "titulo_do_omie_mudou_com_baixa", referencia: "PD-X-1-9", detalhes: { app: "sabin", natureza: "receber" } }),
+    ).toEqual({
+      categoria: "omie",
+      origem: { texto: "Título PD-X-1-9 (a receber) já tem baixa no Omie Sabin e mudou no ProDoctor", link: "/contas/receber?aba=todas" },
+      resolveAMao: true,
+    });
+  });
+
   it("todo tipo que o Hub cria tem tratamento próprio (nenhum cai em 'outra')", () => {
     const tipos = [
       "procedimento_sumiu", "repasse_sumiu", "repasse_sem_procedimento", "glosa_apos_repasse", "conta_sumiu", "item_sem_categoria",
       "convenio_sem_unidade", "item_sem_grupo_do_dre", "item_sem_categoria_do_omie", "unidade_sem_departamento_do_omie",
+      "titulo_do_omie_mudou_com_baixa",
       "unidade_sem_par", "profissional_sem_par", "profissional_ambiguo", "convenio_sem_par", "convenio_ambiguo",
     ];
     for (const tipo of tipos) {

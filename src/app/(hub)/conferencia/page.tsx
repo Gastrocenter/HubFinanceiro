@@ -51,6 +51,7 @@ const CATEGORIAS: Record<Categoria, string> = {
   glosa: "Glosa",
   de_para: "Sem de-para",
   repasse: "Repasse",
+  omie: "Omie",
   outra: "Outra",
 };
 

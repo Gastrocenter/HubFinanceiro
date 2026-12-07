@@ -125,6 +125,27 @@ export async function definirDepartamentoDaUnidade(formulario: FormData): Promis
 }
 
 /**
+ * A conta corrente padrão de uma unidade no Omie (issue 26): o Omie recusa a conta a pagar sem ela. O financeiro
+ * troca a conta na baixa, se precisar. Auditado no banco.
+ */
+export async function definirContaCorrenteDaUnidade(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const unidade = formulario.get("unidade");
+  const codigo = String(formulario.get("codigo") ?? "");
+  if (unidade !== "stella" && unidade !== "sabin") return falha("Unidade inválida.");
+
+  const { data: mudou, error } = await criarClienteAdmin().rpc("definir_conta_corrente_da_unidade", {
+    p_unidade: unidade,
+    p_codigo: codigo === "" ? null : codigo,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Não foi possível trocar a conta corrente: ${error.message}`);
+  if (mudou === false) return sucesso("A conta corrente já era essa.");
+  refresh();
+  return sucesso(`Conta corrente de ${ROTULO_DA_ABA[unidade]} salva.`);
+}
+
+/**
  * Liga um fornecedor, prestador ou convênio das contas a um cadastro que já existe no Omie (issue 25), num app.
  * `codigo` vazio desliga: o envio (issue 26) cria o cadastro. Auditado no banco.
  */

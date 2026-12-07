@@ -1,5 +1,5 @@
 /** Como a pendência aparece no painel de conferência (issue 08). */
-export type Categoria = "excluido" | "glosa" | "de_para" | "repasse" | "outra";
+export type Categoria = "excluido" | "glosa" | "de_para" | "repasse" | "omie" | "outra";
 
 export type PendenciaDoPainel = { tipo: string; referencia: string; detalhes: Record<string, unknown> };
 
@@ -104,6 +104,20 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         categoria: "de_para",
         origem: { texto: `Unidade ${NOME_DO_APP[unidade] ?? unidade} sem departamento do Omie`, link: "/cadastros/omie" },
         resolveAMao: false,
+      };
+    }
+    case "titulo_do_omie_mudou_com_baixa": {
+      // Issue 26: o título já tem baixa no Omie, então o Hub não reenvia nem cancela. Resolver à mão aceita o ProDoctor
+      // de agora como a origem do título (o banco faz isso em resolver_pendencia).
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = comoTexto(detalhes.app);
+      return {
+        categoria: "omie",
+        origem: {
+          texto: `Título ${referencia} (a ${natureza}) já tem baixa no Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""} e mudou no ProDoctor`,
+          link: `/contas/${natureza}?aba=todas`,
+        },
+        resolveAMao: true,
       };
     }
     case "convenio_sem_unidade":

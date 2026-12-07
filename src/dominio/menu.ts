@@ -25,6 +25,8 @@ const MENU: readonly SecaoDoMenu[] = [
       // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
       { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
+      // A fila do que vai ao Omie (issue 26). Ver é de quem vê contas; enviar exige `enviar_omie`.
+      { rotulo: "A enviar ao Omie", href: "/omie", acao: "ver_contas" },
       // Os vencimentos da semana ou do mês (issue 31), com as mesmas contas das duas telas acima.
       { rotulo: "Agenda", href: "/agenda", acao: "ver_contas" },
       // Issues 32, 40 e 34: o caixa dia a dia, o movimento por conta corrente e os relatórios, das mesmas contas.
@@ -70,6 +72,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/repasses": ["profissional", "médico", "pagamento", "lote", "demonstrativo"],
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
+  "/omie": ["enviar", "fila", "títulos", "integração", "exportar"],
   "/agenda": ["calendário", "vencimentos", "semana", "dia", "pagar", "receber"],
   "/fluxo": ["caixa", "saldo", "projeção", "acumulado", "entradas", "saídas", "diário"],
   "/contas-correntes": ["banco", "conta bancária", "caixa", "movimento", "extrato", "pix", "forma de pagamento"],

@@ -15,13 +15,15 @@ export type Acao =
   | "resolver_pendencia"
   | "ver_contas"
   // Baixar as planilhas para a contabilidade montar o Omie (issue 23): só admin.
-  | "preparar_omie";
+  | "preparar_omie"
+  // Mandar títulos ao Omie e cancelá-los (issue 26, ADR-0006): clicar é a aprovação. Admin e financeiro.
+  | "enviar_omie";
 
 const PERMISSOES: Record<Perfil, readonly Acao[]> = {
   admin: ["acessar_painel", "gerenciar_usuarios", "ver_auditoria", "revisar_cadastros", "ver_receita", "ver_repasse",
-    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie"],
+    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie", "enviar_omie"],
   financeiro: ["acessar_painel", "lancar_despesa", "pagar_despesa", "revisar_cadastros", "ver_receita", "ver_repasse",
-    "ver_conferencia", "resolver_pendencia", "ver_contas"],
+    "ver_conferencia", "resolver_pendencia", "ver_contas", "enviar_omie"],
   aprovador: ["acessar_painel", "aprovar_despesa", "ver_receita", "ver_repasse", "ver_conferencia", "ver_contas"],
   restrito: ["acessar_painel", "ver_folha_individual"],
 };

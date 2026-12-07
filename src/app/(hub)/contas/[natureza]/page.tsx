@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { formatarData } from "@/dominio/formatar-data";
 import { exigirAcesso } from "@/lib/sessao";
+import { temPermissao } from "@/dominio/permissoes";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { comFiltros, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "@/contas/filtros";
@@ -157,7 +158,20 @@ async function TabelaDoFiltro(props: DaPagina) {
     efetivados: natureza === "pagar" ? "Pagos" : "Recebidos",
   };
 
-  const prontidao = await lerProntidaoParaOmie(criarClienteAdmin(), linhas.map((l) => l.id));
+  const db = criarClienteAdmin();
+  // A mesma sessão da página (cache da requisição): quem envia ao Omie marca contas na tabela (issue 26).
+  const sessao = await exigirAcesso("ver_contas");
+  const [prontidao, apps] = await Promise.all([
+    lerProntidaoParaOmie(db, linhas.map((l) => l.id)),
+    db.from("omie_apps").select("codigo, nome, envio_ligado").then(({ data, error }) => {
+      if (error) throw new Error(`ler apps do Omie: ${error.message}`);
+      return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean }[];
+    }),
+  ]);
+  const envio =
+    temPermissao(sessao.perfis, "enviar_omie") && apps.some((a) => a.envio_ligado)
+      ? { nomeDoApp: Object.fromEntries(apps.map((a) => [a.codigo, a.nome])) }
+      : undefined;
   const contas: ContaDaTabela[] = linhas.map((l) => ({
     id: String(l.id),
     entrada: l.data_inclusao ?? "",
@@ -220,6 +234,7 @@ async function TabelaDoFiltro(props: DaPagina) {
         rotuloEfetivacao={t.efetivacao}
         rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
         rotuloPessoa={t.pessoa}
+        envio={envio}
       />
     </section>
   );

@@ -11,10 +11,12 @@ import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AbasDeCadastros } from "../abas-de-cadastros";
-import { definirDepartamentoDaUnidade } from "../acoes";
+import { definirContaCorrenteDaUnidade, definirDepartamentoDaUnidade } from "../acoes";
+import { definirEnvioLigado } from "../../omie/acoes";
 
-type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null };
+type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean };
 type Departamento = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null };
+type ContaCorrente = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null; bloqueado: string | null };
 
 /**
  * O de-para com o Omie num lugar só (issue 25): o departamento de cada unidade e o que ainda falta ligar. A categoria
@@ -24,8 +26,8 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   const sessao = await exigirAcesso("revisar_cadastros");
   await busca;
   const db = criarClienteAdmin();
-  const [apps, departamentos, ligados, itens, ligacoesDeItem, medicosSemPj, cadastrosLigados] = await Promise.all([
-    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte").order("codigo").then(({ data, error }) => {
+  const [apps, departamentos, ligados, itens, ligacoesDeItem, medicosSemPj, cadastrosLigados, contasCorrentes, ccLigadas] = await Promise.all([
+    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado").order("codigo").then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as App[];
     }),
@@ -60,7 +62,23 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
       if (error) throw new Error(`contar cadastros ligados: ${error.message}`);
       return count ?? 0;
     }),
+    lerTudo<ContaCorrente>(
+      (de, ate) =>
+        db
+          .from("omie_registros")
+          .select("app, codigo_omie, descricao, inativo:dados->>inativo, bloqueado:dados->>bloqueado")
+          .eq("tipo", "conta_corrente")
+          .eq("excluido", false)
+          .order("descricao")
+          .range(de, ate),
+      "contas correntes do Omie",
+    ),
+    db.from("conta_corrente_omie_da_unidade").select("unidade, codigo_omie").then(({ data, error }) => {
+      if (error) throw new Error(`ler contas correntes das unidades: ${error.message}`);
+      return new Map(((data ?? []) as { unidade: string; codigo_omie: string }[]).map((d) => [d.unidade, d.codigo_omie]));
+    }),
   ]);
+  const ehAdmin = temPermissao(sessao.perfis, "preparar_omie");
 
   // Os itens que têm conta e podem ir ao Omie (raiz 0 não vai). Transferência e transição também não vão, mas a
   // tela de Categorias mostra o item mesmo assim; aqui é só a ordem de grandeza.
@@ -118,14 +136,19 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
         </Card>
       </section>
 
-      <h2 className="mt-4 text-base font-semibold">Apps e departamentos</h2>
+      <h2 className="mt-4 text-base font-semibold">Apps, departamentos e contas correntes</h2>
       <p className="text-sm text-muted-foreground">
-        Cada unidade manda as contas ao app dela, no departamento escolhido aqui. As pendências do de-para só abrem num app
-        depois da data de corte, quando o envio começa (issue 28).
+        Cada unidade manda as contas ao app dela, no departamento e na conta corrente escolhidos aqui (o Omie recusa a conta a
+        pagar sem conta corrente; o financeiro troca na baixa, se precisar). Com o envio desligado, a fila{" "}
+        <Link href="/omie" className="underline underline-offset-4">
+          A enviar ao Omie
+        </Link>{" "}
+        aparece, mas o botão de enviar não.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {apps.map((app) => {
           const doApp = departamentos.filter((d) => d.app === app.codigo && d.inativo !== "S");
+          const contasDoApp = contasCorrentes.filter((d) => d.app === app.codigo && d.inativo !== "S" && d.bloqueado !== "S");
           return (
             <Card key={app.codigo}>
               <CardHeader>
@@ -133,11 +156,24 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
                 <CardDescription>
                   Data de corte: {app.data_de_corte ? formatarData(app.data_de_corte) : "ainda não definida"}
                 </CardDescription>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                  {app.envio_ligado ? <Status tom="sucesso">Envio ligado</Status> : <Status tom="neutro">Envio desligado</Status>}
+                  {ehAdmin && (
+                    <FormularioDeAcao acao={definirEnvioLigado}>
+                      <input type="hidden" name="app" value={app.codigo} />
+                      <BotaoDeEnvio name="ligado" value={app.envio_ligado ? "nao" : "sim"} size="sm" variant="outline">
+                        {app.envio_ligado ? "Desligar o envio" : "Ligar o envio"}
+                      </BotaoDeEnvio>
+                    </FormularioDeAcao>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {app.unidades.map((unidade) => {
                   const atual = ligados.get(unidade) ?? null;
                   const valido = atual !== null && doApp.some((d) => d.codigo_omie === atual);
+                  const ccAtual = ccLigadas.get(unidade) ?? null;
+                  const ccValida = ccAtual !== null && contasDoApp.some((d) => d.codigo_omie === ccAtual);
                   return (
                     <div key={unidade} className="flex flex-col gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -163,6 +199,33 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
                               size="sm"
                               variant={d.codigo_omie === atual ? "default" : "outline"}
                               aria-pressed={d.codigo_omie === atual}
+                            >
+                              {d.descricao ?? d.codigo_omie}
+                            </BotaoDeEnvio>
+                          ))}
+                        </FormularioDeAcao>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                        <span className="text-muted-foreground">Conta corrente</span>
+                        {ccAtual === null ? (
+                          <Status tom="atencao">Sem conta corrente</Status>
+                        ) : !ccValida ? (
+                          <Status tom="erro">Conta {ccAtual} não existe mais ativa no Omie</Status>
+                        ) : null}
+                      </div>
+                      {contasDoApp.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">O Omie deste app ainda não tem conta corrente ativa.</p>
+                      ) : (
+                        <FormularioDeAcao acao={definirContaCorrenteDaUnidade} className="flex flex-wrap gap-2">
+                          <input type="hidden" name="unidade" value={unidade} />
+                          {contasDoApp.map((d) => (
+                            <BotaoDeEnvio
+                              key={d.codigo_omie}
+                              name="codigo"
+                              value={d.codigo_omie}
+                              size="sm"
+                              variant={d.codigo_omie === ccAtual ? "default" : "outline"}
+                              aria-pressed={d.codigo_omie === ccAtual}
                             >
                               {d.descricao ?? d.codigo_omie}
                             </BotaoDeEnvio>

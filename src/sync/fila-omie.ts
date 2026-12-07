@@ -239,6 +239,11 @@ export async function processarFilaOmie({
     const { error } = await db.rpc("conferir_de_para_do_omie");
     falhar("conferir de-para do Omie", error);
   }
+  // A baixa de um título no Omie decide se a mudança no ProDoctor volta para a fila ou vira pendência (issue 26).
+  if (processados.some((p) => p.resultado === "concluido" && (p.tipo === "conta_pagar" || p.tipo === "conta_receber"))) {
+    const { error } = await db.rpc("conferir_envios_do_omie");
+    falhar("conferir envios ao Omie", error);
+  }
   return { processados };
 }
 

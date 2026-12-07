@@ -12,10 +12,11 @@ Lido na revisão (`/code-review`). Cada regra é um julgamento que nenhum linter
 
 **Coluna `numeric` volta do banco como texto (`coluna:coluna::text`) e soma no Postgres.** Como número JSON, o JavaScript perde casas além de ~15 dígitos: todo dia pareceria "alterado" e somas divergem (ADR-0004).
 - Certo: `SELECT_RECEBIVEIS` em `src/receita/normalizar.ts`; totais por `resumo_receita` (SQL); exibição por `formatarReais`.
-- Exceção: o total de um título é somado no TypeScript, por `somarValores` (`src/dominio/valor.ts`, BigInt exato), porque o arredondamento do título é regra pura e testada (`montarTitulos`, issue 07). Também em TS: funções puras e testadas do painel (`src/contas/`, `src/painel/`) que só combinam totais que o banco já somou, por `somarValores` e `negarValor`, quando a issue pede a regra testada (resultado, entradas × saídas, cascata, quadro de ações). Total que o banco já dá pronto (por exemplo o pago do resultado) vem do banco, não de uma soma no componente. Nenhuma outra soma de dinheiro em TS.
+- Exceção: o total de um título é somado no TypeScript, por `somarValores` (`src/dominio/valor.ts`, BigInt exato), porque o arredondamento do título é regra pura e testada (`montarTitulos`, issue 07). Também em TS: funções puras e testadas do painel (`src/contas/`, `src/painel/`) que só combinam totais que o banco já somou, por `somarValores` e `negarValor`, quando a issue pede a regra testada (resultado, entradas × saídas, cascata, quadro de ações). E o resumo da confirmação do envio ao Omie (`resumoDoEnvio`, `src/omie/envio.ts`, issue 26), que soma por `somarValores` os títulos que a pessoa marcou; o valor de cada título já vem somado do banco. Total que o banco já dá pronto (por exemplo o pago do resultado) vem do banco, não de uma soma no componente. Nenhuma outra soma de dinheiro em TS.
 - **Arredondar para centavos só em `arredondarParaCentavos`** (`src/dominio/formatar-reais.ts`), meio para cima, e só no total que vira título ou tela — nunca linha a linha.
 - Sinal na revisão: `Number(...)`, `parseFloat`, `+` ou `toFixed` sobre valor de dinheiro; `numeric` selecionado sem `::text`.
   Exceção: a altura de uma barra de gráfico pode virar `Number` (centavos inteiros), porque só desenha; o texto do tooltip e dos rótulos sai da soma exata.
+  Exceção: o `valor_documento` que vai à API do Omie é número JSON; sai só de `valorParaOmie` (`src/omie/envio.ts`), centavos exatos divididos por 100.
 
 ## Jobs da fila
 
