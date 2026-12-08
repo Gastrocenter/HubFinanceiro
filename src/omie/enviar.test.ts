@@ -22,6 +22,7 @@ const titulo = (t: Partial<TituloDaFila> = {}): TituloDaFila => ({
   cliente_nome: "Fornecedor A",
   cliente_codigo_omie: null,
   cliente_integracao: "HUB-ABC",
+  cliente_documento: null,
   cliente_a_criar: true,
   bloqueios: [],
   situacao: "nova",

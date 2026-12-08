@@ -12,11 +12,17 @@ import { cancelarTituloNoOmie } from "./acoes";
 import { ConfirmarEnvio } from "./confirmar-envio";
 
 /** Uma linha da fila já pronta para a tela: nada de paciente, só o genérico "Paciente particular". */
+const ORIGEM_DO_TITULO: Record<LinhaDaFila["tipo"], string> = {
+  conta: "Nº",
+  taxa_de_cartao: "Taxas de cartão do dia:",
+  repasse: "Repasse médico, lote",
+};
+
 export type LinhaDaFila = {
   chave: string;
   app: string;
   natureza: "pagar" | "receber";
-  taxa: boolean;
+  tipo: "conta" | "taxa_de_cartao" | "repasse";
   vencimento: string;
   vencimentoTexto: string;
   numeros: string;
@@ -61,7 +67,7 @@ export function TabelaDaFila({ linhas, nomeDoApp, podeEnviar }: { linhas: LinhaD
             <span>
               {row.original.cliente}
               <span className="block text-xs text-muted-foreground">
-                {row.original.taxa ? `Taxas de cartão do dia: ${row.original.numeros}` : `Nº ${row.original.numeros}`}
+                {ORIGEM_DO_TITULO[row.original.tipo]} {row.original.numeros}
               </span>
             </span>
           ),

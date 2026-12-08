@@ -141,11 +141,28 @@ describe("classificarPendencia", () => {
     });
   });
 
+  it("repasse lançado à mão no ProDoctor se resolve à mão: resolver devolve a conta à fila (issue 27)", () => {
+    expect(
+      classificarPendencia({
+        tipo: "repasse_lancado_a_mao",
+        referencia: "PD-X-1-9",
+        detalhes: { profissional: "Dra. Teste", mes: "2026-10" },
+      }),
+    ).toEqual({
+      categoria: "omie",
+      origem: {
+        texto: "Conta PD-X-1-9 é repasse lançado à mão (Dra. Teste, 2026-10): fora da fila do Omie para não ir em dobro",
+        link: "/contas/pagar?aba=todas",
+      },
+      resolveAMao: true,
+    });
+  });
+
   it("todo tipo que o Hub cria tem tratamento próprio (nenhum cai em 'outra')", () => {
     const tipos = [
       "procedimento_sumiu", "repasse_sumiu", "repasse_sem_procedimento", "glosa_apos_repasse", "conta_sumiu", "item_sem_categoria",
       "convenio_sem_unidade", "item_sem_grupo_do_dre", "item_sem_categoria_do_omie", "unidade_sem_departamento_do_omie",
-      "titulo_do_omie_mudou_com_baixa",
+      "titulo_do_omie_mudou_com_baixa", "repasse_lancado_a_mao",
       "unidade_sem_par", "profissional_sem_par", "profissional_ambiguo", "convenio_sem_par", "convenio_ambiguo",
     ];
     for (const tipo of tipos) {

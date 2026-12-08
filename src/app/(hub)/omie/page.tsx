@@ -27,7 +27,7 @@ function paraLinha(t: TituloDaFila): LinhaDaFila {
     chave: t.chave,
     app: t.app,
     natureza: t.natureza,
-    taxa: t.tipo === "taxa_de_cartao",
+    tipo: t.tipo,
     vencimento: t.vencimento,
     vencimentoTexto: formatarData(t.vencimento),
     numeros: (t.numeros ?? []).join(", ") || "—",

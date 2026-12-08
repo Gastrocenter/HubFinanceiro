@@ -120,6 +120,20 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         resolveAMao: true,
       };
     }
+    case "repasse_lancado_a_mao": {
+      // Issue 27: a conta casa com um repasse que o Hub gera, então sai da fila do Omie. Fecha sozinha quando deixa de
+      // casar; resolver à mão diz "não é o mesmo repasse" e a conta volta para a fila.
+      const profissional = comoTexto(detalhes.profissional);
+      const quando = [profissional, mes].filter(Boolean).join(", ");
+      return {
+        categoria: "omie",
+        origem: {
+          texto: `Conta ${referencia} é repasse lançado à mão${quando ? ` (${quando})` : ""}: fora da fila do Omie para não ir em dobro`,
+          link: "/contas/pagar?aba=todas",
+        },
+        resolveAMao: true,
+      };
+    }
     case "convenio_sem_unidade":
       // Fecha sozinha quando o convênio ganha unidade em Cadastros (issue 13); o banco recusa resolver à mão.
       return {

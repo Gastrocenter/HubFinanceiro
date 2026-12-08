@@ -89,6 +89,14 @@ begin
   select count(*) into v_n from public.omie_envio_contas ec join public.omie_envios e on e.id = ec.envio_id where e.chave = v_chave;
   if v_n <> 1 then raise exception 'reenvio duplicou as contas: %', v_n; end if;
 
+  -- Título sem conta: só o repasse vai sem conta do ProDoctor (issue 27).
+  begin
+    perform public.registrar_envio_omie('PD-X-1-1', 'stella', 'pagar', 'conta', '{}', '{}', null, '1', null, null, null);
+    raise exception 'aceitou conta sem conta';
+  exception when raise_exception then
+    if sqlerrm not like '%título sem conta%' then raise; end if;
+  end;
+
   -- Mudou no ProDoctor: volta para a fila como "mudou", com o antes e o depois.
   update public.contas_pagar_receber
      set debito_valor = coalesce(debito_valor, 0) + 1

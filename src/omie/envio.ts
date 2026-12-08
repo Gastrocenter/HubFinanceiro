@@ -17,6 +17,9 @@ export type Origem = {
   unidade?: string | null;
   item?: string;
   cliente?: string;
+  /** Repasse (issue 27): o título de repasse do Hub e o número do lote no ProDoctor. */
+  repasse?: number;
+  lote?: string;
 };
 
 /** Uma linha de `fila_do_omie` (as mesmas colunas de `titulos_do_omie`). */
@@ -25,7 +28,7 @@ export type TituloDaFila = {
   app: string;
   unidade: string | null;
   natureza: "pagar" | "receber";
-  tipo: "conta" | "taxa_de_cartao";
+  tipo: "conta" | "taxa_de_cartao" | "repasse";
   contas: (number | string)[];
   numeros: string[] | null;
   vencimento: string;
@@ -40,6 +43,8 @@ export type TituloDaFila = {
   cliente_nome: string | null;
   cliente_codigo_omie: string | null;
   cliente_integracao: string | null;
+  /** O CNPJ do médico PJ no repasse (issue 27); null nos outros títulos. */
+  cliente_documento: string | null;
   cliente_a_criar: boolean;
   bloqueios: string[];
   situacao: Situacao;
@@ -60,6 +65,7 @@ const NOME_DO_BLOQUEIO: Record<string, string> = {
   valor: "valor zero ou negativo",
   ja_enviada: "uma das contas já está noutro título enviado",
   saiu_do_prodoctor: "as contas sumiram do ProDoctor: só dá para cancelar",
+  medico_sem_pj: "médico sem CNPJ e razão social no Hub",
 };
 
 /** "Sem categoria do Omie ligada e sem conta corrente da unidade". Bloqueio que a tela não conhece aparece cru. */
@@ -82,7 +88,7 @@ export function motivoParaNaoEnviar(t: TituloDaFila): string | null {
 export const SELECT_DA_FILA =
   "chave, app, unidade, natureza, tipo, contas, numeros, vencimento, valor:valor::text, natureza_do_plano, item, categoria, " +
   "codigo_categoria, codigo_departamento, id_conta_corrente, cliente_nome, cliente_codigo_omie, cliente_integracao, " +
-  "cliente_a_criar, bloqueios, situacao, origem, enviado, codigo_omie, erro, envio_ligado";
+  "cliente_documento, cliente_a_criar, bloqueios, situacao, origem, enviado, codigo_omie, erro, envio_ligado";
 
 /**
  * O valor do título como número JSON, que é o que a API do Omie aceita. Sai dos centavos exatos (o arredondamento
@@ -93,15 +99,25 @@ export function valorParaOmie(valor: ValorExato): number {
   return Number(arredondarParaCentavos(valor)) / 100;
 }
 
-/** O cadastro genérico ou do fornecedor que o envio cria por `UpsertCliente` (geral/clientes). Sem CPF, sem endereço. */
+/**
+ * O cadastro que o envio cria por `UpsertCliente` (geral/clientes): o genérico, o fornecedor ou, no repasse, o médico
+ * PJ com o CNPJ do Hub. Sem CPF de pessoa, sem endereço.
+ */
 export function pedidoDoCliente(t: TituloDaFila): Record<string, unknown> {
   if (!t.cliente_integracao || !t.cliente_nome) throw new Error(`O título ${t.chave} não tem cliente para criar.`);
   return {
     codigo_cliente_integracao: t.cliente_integracao,
     razao_social: t.cliente_nome.slice(0, 60),
     nome_fantasia: t.cliente_nome.slice(0, 100),
+    ...(t.cliente_documento ? { cnpj_cpf: formatarCnpj(t.cliente_documento) } : {}),
     tags: [{ tag: t.natureza === "pagar" ? "Fornecedor" : "Cliente" }],
   };
+}
+
+/** "11222333000181" → "11.222.333/0001-81", a máscara que o Omie devolve; outro formato vai como está. */
+function formatarCnpj(cnpj: string): string {
+  const m = /^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\d{2})$/.exec(cnpj);
+  return m ? `${m[1]}.${m[2]}.${m[3]}/${m[4]}-${m[5]}` : cnpj;
 }
 
 /** A observação do título: de onde ele veio, sem dado de paciente (o número da conta não identifica ninguém). */
@@ -110,6 +126,7 @@ function observacao(t: TituloDaFila): string {
   if (t.tipo === "taxa_de_cartao") {
     return `Hub: taxas de cartão de ${dataDoOmie(t.vencimento)}, ${numeros.length} conta(s) do ProDoctor (${numeros.join(", ")}).`;
   }
+  if (t.tipo === "repasse") return `Hub: repasse médico, lote ${numeros.join(", ")} do ProDoctor.`;
   return `Hub: conta ${numeros.join(", ")} do ProDoctor.`;
 }
 
@@ -141,7 +158,9 @@ export function pedidoDoTitulo(t: TituloDaFila): Record<string, unknown> {
     codigo_categoria: t.codigo_categoria,
     id_conta_corrente: Number(t.id_conta_corrente),
     distribuicao: [{ cCodDep: t.codigo_departamento, nPerDep: 100 }],
-    ...(t.tipo === "conta" && numeros.length === 1 ? { numero_documento: numeros[0].slice(0, 20) } : {}),
+    ...(t.tipo !== "taxa_de_cartao" && numeros.length === 1
+      ? { numero_documento: (t.tipo === "repasse" ? `RP ${numeros[0]}` : numeros[0]).slice(0, 20) }
+      : {}),
     observacao: observacao(t),
   };
 }

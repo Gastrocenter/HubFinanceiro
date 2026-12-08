@@ -31,6 +31,7 @@ const titulo = (t: Partial<TituloDaFila> = {}): TituloDaFila => ({
   cliente_nome: "Fornecedor A",
   cliente_codigo_omie: null,
   cliente_integracao: "HUB-ABC",
+  cliente_documento: null,
   cliente_a_criar: true,
   bloqueios: [],
   situacao: "nova",
@@ -82,6 +83,56 @@ describe("pedido do título ao Omie (issue 26)", () => {
     expect(valorParaOmie("0.1")).toBe(0.1);
     expect(JSON.stringify(valorParaOmie("1234567.895"))).toBe("1234567.9");
     expect(JSON.stringify(valorParaOmie("19.99"))).toBe("19.99");
+  });
+});
+
+describe("repasse médico (issue 27)", () => {
+  const repasse = (t: Partial<TituloDaFila> = {}) =>
+    titulo({
+      chave: "HUB-RP-STELLA-42",
+      tipo: "repasse",
+      contas: [],
+      numeros: ["815"],
+      valor: "1234.56",
+      natureza_do_plano: "pagar",
+      item: "Repasse Honorários Médicos",
+      cliente_nome: "Clínica Teste Ltda",
+      cliente_integracao: "HUB-MEDICO-7",
+      cliente_documento: "11222333000181",
+      ...t,
+    });
+
+  it("vai com o lote no número do documento e na observação", () => {
+    const p = pedidoDoTitulo(repasse());
+    expect(p.numero_documento).toBe("RP 815");
+    expect(p.observacao).toBe("Hub: repasse médico, lote 815 do ProDoctor.");
+    expect(p.valor_documento).toBe(1234.56);
+    expect(p.codigo_cliente_fornecedor_integracao).toBe("HUB-MEDICO-7");
+  });
+
+  it("cria o cadastro do médico PJ com o CNPJ do Hub, na máscara do Omie", () => {
+    expect(pedidoDoCliente(repasse())).toEqual({
+      codigo_cliente_integracao: "HUB-MEDICO-7",
+      razao_social: "Clínica Teste Ltda",
+      nome_fantasia: "Clínica Teste Ltda",
+      cnpj_cpf: "11.222.333/0001-81",
+      tags: [{ tag: "Fornecedor" }],
+    });
+    expect(pedidoDoCliente(repasse({ cliente_documento: "12ABC34501DE35" })).cnpj_cpf).toBe("12.ABC.345/01DE-35");
+  });
+
+  it("médico sem CNPJ fica bloqueado com o motivo", () => {
+    expect(motivoParaNaoEnviar(repasse({ cliente_documento: null, bloqueios: ["medico_sem_pj"] }))).toBe(
+      "Médico sem CNPJ e razão social no Hub.",
+    );
+  });
+
+  it("não conta contas do ProDoctor no resumo", () => {
+    expect(resumoDoEnvio([repasse(), repasse({ chave: "HUB-RP-SABIN-42", app: "sabin", valor: "0.44" })])).toMatchObject({
+      titulos: 2,
+      contas: 0,
+      total: "1235",
+    });
   });
 });
 

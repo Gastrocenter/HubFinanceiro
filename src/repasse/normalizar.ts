@@ -106,6 +106,9 @@ export async function normalizarRepassesDoJob(db: SupabaseClient, job: { id: str
     },
   });
   if (error) throw new Error(`aplicar repasses de ${mes}: ${error.message}`);
+  // Repasse novo pode casar com um repasse lançado à mão nas contas: vira pendência e sai da fila do Omie (issue 27).
+  const envios = await db.rpc("conferir_envios_do_omie");
+  if (envios.error) throw new Error(`conferir envios ao Omie: ${envios.error.message}`);
 
   return {
     mes,
