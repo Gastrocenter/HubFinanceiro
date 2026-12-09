@@ -1,6 +1,6 @@
 # 29 — Tela de usuários (convidar, dar perfil e desativar)
 
-Status: ready-for-agent
+Status: ready-for-human
 
 **Tipo:** AFK + verificação manual no app · **Depende de:** 02 · **Origem:** conversa de 01/12/2026
 
@@ -48,3 +48,11 @@ Desvios do texto acima, decididos na revisão:
 - Perfis são **opcionais na criação** (o texto de "Convidar por e-mail" não os exige), para o estado "sem perfil" ser alcançável pela própria tela e não só pelo dashboard.
 
 Pendente de verificação manual/banco: aplicar a migration, rodar `supabase/tests/usuarios_do_hub.sql` (esperado `TESTE_OK`) e o advisor, conferir entrega do SMTP e o erro de e-mail já cadastrado, e criar Raíssa e Sabrina. Antes do primeiro convite, cadastrar `<origem>/convite` nas **Redirect URLs** do Supabase (Authentication → URL Configuration), senão o link cai na Site URL.
+
+**09/12/2026 — integrada ao main.** Os commits da branch `issue-29-usuarios` entraram no `main` atual. Conflitos só no menu, no teste do menu e no teste de isolamento: ficaram as duas versões. O painel foi redesenhado depois, e o atalho que ganharia a descrição de "Usuários" não existe mais.
+- Migration aplicada como `20261209045536_usuarios_do_hub.sql`. `supabase/tests/usuarios_do_hub.sql` deu `TESTE_OK`: o teste agora cria o primeiro admin direto na tabela, porque a função recusa quem ainda não é admin. Advisor sem alerta novo.
+
+Falta, e precisa de alguém no app:
+1. Cadastrar `https://<domínio do Hub>/convite` nas **Redirect URLs** do Supabase (Authentication → URL Configuration).
+2. Mandar um convite de teste e ver se o e-mail chega (SMTP padrão do Supabase). Se não chegar, usar "criar com senha".
+3. Criar Raíssa e Sabrina pela tela.

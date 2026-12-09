@@ -9,7 +9,10 @@ declare
   falhas text := '';
 begin
   insert into auth.users (id, email) values (admin_id, 'ator-teste-29@teste.local'), (alvo_id, 'alvo-teste-29@teste.local');
-  perform public.definir_perfis_do_usuario(admin_id, array['admin']::public.perfil[], admin_id);
+  -- O primeiro admin nasce direto na tabela: a função só aceita quem já é administrador ativo.
+  insert into public.perfis_usuarios (usuario_id, perfil, ativo) values (admin_id, 'admin', true);
+  -- O teste conta o Hub sem os admins de verdade, para o caso do último admin.
+  update public.perfis_usuarios set ativo = false where perfil = 'admin' and usuario_id <> admin_id;
 
   -- 1) concede aprovador ao alvo e audita
   r := public.definir_perfis_do_usuario(alvo_id, array['aprovador']::public.perfil[], admin_id);
