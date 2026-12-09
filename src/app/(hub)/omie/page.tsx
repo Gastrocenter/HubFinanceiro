@@ -83,7 +83,7 @@ async function Conteudo({ busca }: { busca: Promise<{ ver?: string }> }) {
               <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 {a.envio_ligado ? <Status tom="sucesso">Envio ligado</Status> : <Status tom="neutro">Envio desligado</Status>}
               </CardTitle>
-              <CardDescription>Data de corte: {a.data_de_corte ? formatarData(a.data_de_corte) : "não definida (só as em aberto)"}</CardDescription>
+              <CardDescription>Data de corte: {a.data_de_corte ? formatarData(a.data_de_corte) : "ainda não definida (entram só as contas em aberto)"}</CardDescription>
             </CardHeader>
           </Card>
         ))}
@@ -112,6 +112,17 @@ async function Conteudo({ busca }: { busca: Promise<{ ver?: string }> }) {
             Cadastros → Omie
           </Link>
           .
+        </p>
+      )}
+
+      {prontas.length === 0 && todas.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Nenhum dos {todas.length} títulos está pronto para enviar: todos têm algo faltando no Omie, como a categoria, o
+          cliente ou fornecedor, ou a conta corrente. Abra &quot;Bloqueadas&quot; para ver o motivo de cada um e resolva em{" "}
+          <Link href="/cadastros/omie" className="text-foreground underline underline-offset-4">
+            Cadastros → Omie
+          </Link>
+          . Os títulos aparecem aqui como prontos conforme isso for ligado.
         </p>
       )}
 

@@ -26,8 +26,8 @@ Cada tela do finora vira uma issue. A issue copia o layout e o funcionamento de 
 |---|---|---|
 | Dashboard | — | Feito (`4bdc863`) |
 | Contas a pagar e a receber | 30 | Feita |
-| Agenda financeira | 31 | Feita |
-| Fluxo de caixa | 32 | Feita |
+| Agenda financeira | 31 | Removida do Hub em 09/12/2026 (decisão da gestão) |
+| Fluxo de caixa | 32 | Removido do Hub em 09/12/2026 (decisão da gestão) |
 | DRE gerencial | 33 | Pronta (decidida pelas [planilhas da clínica](planilhas-da-clinica.md)) |
 | Relatórios | 34 | Feita |
 | Médicos e produtividade | 35 | Feita |
@@ -35,7 +35,7 @@ Cada tela do finora vira uma issue. A issue copia o layout e o funcionamento de 
 | Repasse médico | 37 | Feita |
 | Produção | 38 | Feita |
 | Cadastros | 39 | Feita |
-| Contas bancárias | 40 | Feita |
+| Contas bancárias | 40 | Removida do Hub em 09/12/2026 (decisão da gestão) |
 | Orçado × realizado (em Relatórios) | 41 | Espera decisão da gestão |
 | Conciliação bancária | 28 | Vem com o Omie |
 | Exportações no formato da clínica | 42 | Pronta |

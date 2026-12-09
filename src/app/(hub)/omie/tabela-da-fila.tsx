@@ -114,7 +114,7 @@ export function TabelaDaFila({ linhas, nomeDoApp, podeEnviar }: { linhas: LinhaD
         busca={{ placeholder: "Buscar fornecedor, item, nº…" }}
         tamanhoPagina={50}
         densidade="compacta"
-        vazio="Nada na fila."
+        vazio="Nenhum título nesta lista. Troque o filtro acima para ver os outros."
       />
     </div>
   );

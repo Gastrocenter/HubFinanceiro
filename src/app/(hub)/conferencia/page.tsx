@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import Link from "next/link";
 import { classificarPendencia, type Categoria } from "@/conferencia/classificar-pendencia";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
+import { nomeDaEmpresa } from "@/conferencia/nome-da-empresa";
 import { formatarDataHora } from "@/dominio/formatar-data";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { temPermissao } from "@/dominio/permissoes";
@@ -116,12 +117,12 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
           <AlertTitle>Os dados do Hub podem estar incompletos</AlertTitle>
           <AlertDescription>
           {paradas.length > 0 && (
-            <p><strong>Sincronização parada há mais de 24 h:</strong> {paradas.map((s) => (variasEmpresas ? `${s.nome} (${s.empresa})` : s.nome)).join(", ")}.</p>
+            <p><strong>Sincronização parada há mais de 24 h:</strong> {paradas.map((s) => (variasEmpresas ? `${s.nome} (${nomeDaEmpresa(s.empresa)})` : s.nome)).join(", ")}.</p>
           )}
           {naoBatem.length > 0 && (
             <p className={paradas.length > 0 ? "mt-1" : ""}>
               <strong>Exportação que não bate com o ProDoctor:</strong>{" "}
-              {naoBatem.map((i) => `${tipoDaExportacao(i.rota)} de ${rotuloDoMes(i.mes)}${variasEmpresas ? ` (${i.empresa})` : ""}`).join(", ")}.
+              {naoBatem.map((i) => `${tipoDaExportacao(i.rota)} de ${rotuloDoMes(i.mes)}${variasEmpresas ? ` (${nomeDaEmpresa(i.empresa)})` : ""}`).join(", ")}.
             </p>
           )}
           </AlertDescription>
@@ -130,6 +131,10 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Sincronizações</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Cada linha é um tipo de dado que o Hub busca todo dia no ProDoctor ou no Omie. &quot;Parada&quot; quer dizer que a
+          última busca concluída tem mais de um dia: os números das outras telas podem estar desatualizados.
+        </p>
         <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
           <Table>
             <TableHeader>
@@ -144,7 +149,7 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
             <TableBody>
               {status.map((s) => (
                 <TableRow key={`${s.empresa}:${s.rota}`} className={`${s.parado ? "bg-destructive/5" : ""}`}>
-                  {variasEmpresas && <TableCell>{s.empresa}</TableCell>}
+                  {variasEmpresas && <TableCell>{nomeDaEmpresa(s.empresa)}</TableCell>}
                   <TableCell>{s.nome}{s.parado && <Status tom="erro" className="ml-2">parada</Status>}</TableCell>
                   <TableCell className="tabular-nums">{formatarDataHora(s.ultimaConclusao)}</TableCell>
                   <TableCell className="text-right tabular-nums">{s.falhas}</TableCell>
@@ -159,8 +164,8 @@ async function Conteudo({ busca }: { busca: Promise<{ categoria?: string; estado
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Integridade das exportações</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Último job concluído de cada mês nos 119 dias (antes do expurgo do bruto), conferido contra o que veio do ProDoctor (linhas e total; nos
-          repasses, também os títulos). {integridade.length - naoBatem.length} de {integridade.length} batem.
+          Para cada mês dos últimos 119 dias, o Hub confere a última carga concluída contra o que veio do ProDoctor (número de
+          linhas e valor total; nos repasses, também os títulos). Depois desse prazo o dado original é apagado. {integridade.length - naoBatem.length} de {integridade.length} batem.
         </p>
         <div className="mt-3 overflow-hidden rounded-[20px] bg-card px-1">
           <Table>

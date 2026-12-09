@@ -180,9 +180,10 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
       </Suspense>
       <p className="text-xs text-muted-foreground">
-        Paciente não aparece entre os maiores (LGPD). O filtro por nome da tela de contas acha o nome em qualquer parte: um
-        nome contido em outro (por exemplo, &quot;Unimed&quot; e &quot;Unimed Seguros&quot;) traz os dois lá. Orçado × realizado
-        espera as metas (issue 41).
+        Paciente não aparece entre os maiores, para proteger os dados pessoais (LGPD). O filtro por nome da tela de contas
+        acha o nome em qualquer parte: um nome contido em outro (por exemplo, &quot;Unimed&quot; e &quot;Unimed Seguros&quot;)
+        traz os dois lá. O comparativo entre o orçado e o realizado ainda não existe, porque as metas da clínica não foram
+        cadastradas.
       </p>
     </div>
   );

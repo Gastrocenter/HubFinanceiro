@@ -70,7 +70,7 @@ export function CartaoDeIndicador({
         {detalhe}
         {semFonte && (
           <Badge variant="secondary" className="w-fit">
-            Sem fonte no Hub
+            Ainda não disponível
           </Badge>
         )}
       </CardContent>

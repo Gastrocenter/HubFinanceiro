@@ -25,6 +25,11 @@ async function lerLogins(): Promise<LoginDoAuth[]> {
   return logins;
 }
 
+/** O e-mail de cada usuário do Auth, pelo id: a Auditoria mostra quem fez em vez do id. */
+export async function lerEmailsDosUsuarios(): Promise<Map<string, string>> {
+  return new Map((await lerLogins()).map((l) => [l.id, l.email]));
+}
+
 /**
  * Tudo o que a tela de usuários mostra: o login (Auth) de um lado, os perfis (`perfis_usuarios`) do outro.
  * Desligar o perfil não apaga a linha, então "desativado" continua visível na lista.

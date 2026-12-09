@@ -29,16 +29,14 @@ const colunas = c.columns([
     meta: { rotulo: "Usuário" },
     header: "Usuário",
     enableSorting: false,
-    cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span>,
+    cell: ({ getValue }) => <span className="text-sm">{getValue()}</span>,
   }),
   c.accessor("detalhes", {
     meta: { rotulo: "Detalhes" },
     header: "Detalhes",
     enableSorting: false,
     cell: ({ getValue }) => (
-      <code className="block max-w-xl min-w-64 font-mono text-xs break-all whitespace-normal text-muted-foreground">
-        {getValue()}
-      </code>
+      <span className="block max-w-xl min-w-64 text-xs whitespace-normal text-muted-foreground">{getValue() || "—"}</span>
     ),
   }),
 ]);

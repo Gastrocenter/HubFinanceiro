@@ -12,6 +12,8 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Painel", href: "/painel", acao: "acessar_painel" },
       // Dashboard executivo: receita, repasse e contas juntos. Só quem vê as três telas.
       { rotulo: "Indicadores", href: "/indicadores", acao: "ver_contas" },
+      // O guia de uso por perfil: todo perfil que entra no Hub o vê.
+      { rotulo: "Primeiros passos", href: "/primeiros-passos", acao: "acessar_painel" },
     ],
   },
   {
@@ -27,11 +29,7 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
       // A fila do que vai ao Omie (issue 26). Ver é de quem vê contas; enviar exige `enviar_omie`.
       { rotulo: "A enviar ao Omie", href: "/omie", acao: "ver_contas" },
-      // Os vencimentos da semana ou do mês (issue 31), com as mesmas contas das duas telas acima.
-      { rotulo: "Agenda", href: "/agenda", acao: "ver_contas" },
-      // Issues 32, 40 e 34: o caixa dia a dia, o movimento por conta corrente e os relatórios, das mesmas contas.
-      { rotulo: "Fluxo de caixa", href: "/fluxo", acao: "ver_contas" },
-      { rotulo: "Contas correntes", href: "/contas-correntes", acao: "ver_contas" },
+      // Atraso por idade e maiores clientes e fornecedores (issue 34), das mesmas contas.
       { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
       // O DRE gerencial no formato da planilha da clínica (issue 33).
       { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
@@ -68,6 +66,7 @@ export type GrupoDaBusca = { titulo: string; destinos: DestinoDaBusca[] };
 const PALAVRAS: Record<string, string[]> = {
   "/painel": ["início", "resumo", "indicadores"],
   "/indicadores": ["dashboard", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
+  "/primeiros-passos": ["ajuda", "como usar", "guia", "tutorial", "começar", "glossário", "dúvida"],
   "/receita": ["faturamento", "procedimentos", "glosa", "competência", "bruto", "líquido"],
   "/medicos": ["produtividade", "ranking", "profissional", "especialidade", "ticket"],
   "/convenios": ["glosa", "operadora", "plano", "faturamento", "a receber"],
@@ -75,9 +74,6 @@ const PALAVRAS: Record<string, string[]> = {
   "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
   "/omie": ["enviar", "fila", "títulos", "integração", "exportar"],
-  "/agenda": ["calendário", "vencimentos", "semana", "dia", "pagar", "receber"],
-  "/fluxo": ["caixa", "saldo", "projeção", "acumulado", "entradas", "saídas", "diário"],
-  "/contas-correntes": ["banco", "conta bancária", "caixa", "movimento", "extrato", "pix", "forma de pagamento"],
   "/relatorios": ["atraso", "inadimplência", "aging", "maiores clientes", "maiores fornecedores", "exportar"],
   "/dre": ["demonstrativo", "resultado", "margem de contribuição", "lucro", "despesas", "custos"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],

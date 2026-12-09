@@ -1,6 +1,6 @@
 # 31 — Agenda financeira
 
-Status: ready-for-agent
+Status: removida em 09/12/2026 — a tela foi retirada do Hub por decisão da gestão. As funções do banco (`fluxo_de_caixa`, `movimentos_do_periodo`, `movimentos_da_conta_corrente`) continuam, sem uso.
 
 **Tipo:** AFK + verificação manual no app · **Depende de:** 08b, 12 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 

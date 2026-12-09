@@ -113,7 +113,7 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
         barra={i.margemBruta ? { fracao: i.margemBruta.fracao, rotulo: "Líquido menos repasse médico" } : undefined}
         detalhe={
           i.repasse === null
-            ? "Sem repasse de competência lançado no mês."
+            ? "Ainda sem cálculo: o ProDoctor não lançou repasse médico neste mês. Aparece quando o primeiro lote for lançado."
             : `Repasse de ${reais(i.repasse)} (competência)`
         }
       />
@@ -125,7 +125,11 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
         fundo="azul"
         dica={premissa("EBITDA gerencial")}
         variacao={linha(i.ebitda, anterior.ebitda)}
-        detalhe="Líquido menos as contas pagas no mês"
+        detalhe={
+          i.ebitda === null
+            ? "Ainda sem cálculo: nenhuma conta foi paga neste mês. Aparece quando houver o primeiro pagamento."
+            : "Líquido menos as contas pagas no mês"
+        }
       />
 
       <CartaoDeIndicador
@@ -136,9 +140,11 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
         dica={premissa("Margem líquida")}
         barra={i.margemLiquida ? { fracao: i.margemLiquida.fracao, rotulo: "EBITDA sobre o líquido" } : undefined}
         detalhe={
-          anterior.margemLiquida
-            ? `Em ${contra}: ${anterior.margemLiquida.texto}`
-            : "Sem base de comparação no mês anterior."
+          i.margemLiquida === null
+            ? "Ainda sem cálculo: depende do EBITDA, que precisa de contas pagas no mês."
+            : anterior.margemLiquida
+              ? `Em ${contra}: ${anterior.margemLiquida.texto}`
+              : "Sem base de comparação no mês anterior."
         }
       />
 
@@ -159,7 +165,11 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
                     : `${emPorcento(cobertura)} do líquido cobre o custo fixo`,
               }
         }
-        detalhe="Receita líquida necessária para cobrir o custo fixo do mês"
+        detalhe={
+          i.pontoDeEquilibrio === null
+            ? "Ainda sem cálculo: precisa de contas pagas e de repasse médico lançado neste mês."
+            : "Receita líquida necessária para cobrir o custo fixo do mês"
+        }
       />
 
       <CartaoDeIndicador
@@ -222,7 +232,7 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
         fundo="amarelo"
         dica="Depende da agenda de atendimentos, que o Hub ainda não recebe. A tela mostra o vazio em vez de estimar."
         semFonte
-        detalhe="O Hub não tem agenda: não há como medir tempo ocupado da cadeira ou do profissional."
+        detalhe="Ainda não disponível: o Hub não recebe a agenda de atendimentos, então não mede o tempo ocupado de cada profissional."
       />
     </div>
   );

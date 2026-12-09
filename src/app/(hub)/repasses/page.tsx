@@ -154,9 +154,8 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
       </div>
       {semLigacao && (
         <p className="-mt-2 text-sm text-muted-foreground">
-          Nenhuma conta a pagar do ProDoctor traz o número do lote (o campo <code>num_repasse</code> vem vazio), então todo
-          título aparece como sem conta. O pago e o a pagar entram sozinhos quando o ProDoctor preencher esse número, ou
-          com o envio do repasse ao Omie (issue 27).
+          Nenhuma conta a pagar do ProDoctor traz o número do lote, então todo título aparece como sem conta. O pago e o a
+          pagar passam a aparecer sozinhos quando o ProDoctor preencher esse número, ou quando o repasse for enviado ao Omie.
         </p>
       )}
 
@@ -287,8 +286,9 @@ async function ARepassarAgora({ aba }: { aba: Aba }) {
     <section aria-labelledby="titulo-a-repassar">
       <h2 id="titulo-a-repassar" className="font-heading text-lg font-semibold">A repassar</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Procedimentos no Hub ainda sem repasse no ProDoctor (fora os marcados &quot;não repassar&quot;). Mostra o bruto do
-        procedimento; o Hub não estima o valor do repasse.
+        Procedimentos que a clínica já realizou, mas que ainda não entraram em nenhum lote de repasse no ProDoctor (fora os
+        marcados &quot;não repassar&quot;). O valor mostrado é o bruto do procedimento: o Hub não calcula quanto cada médico
+        recebe. O lote é fechado no ProDoctor; depois da próxima sincronização, o procedimento sai desta lista.
       </p>
       {pendentes.length === 0 ? (
         <Vazio icone={CircleCheck} titulo="Nada a repassar" descricao="Todo procedimento do Hub já tem repasse no ProDoctor." />

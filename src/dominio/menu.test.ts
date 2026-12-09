@@ -5,21 +5,21 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/agenda", "/fluxo", "/contas-correntes", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/painel", "/indicadores", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/agenda", "/fluxo", "/contas-correntes", "/relatorios", "/dre", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia"]);
   });
 
-  it("restrito só vê o painel, e seção sem item some", () => {
+  it("restrito só vê o painel e os primeiros passos, e seção sem item some", () => {
     const menu = menuPara(["restrito"]);
     expect(menu.map((s) => s.titulo)).toEqual(["Geral"]);
-    expect(hrefs(["restrito"])).toEqual(["/painel"]);
+    expect(hrefs(["restrito"])).toEqual(["/painel", "/primeiros-passos"]);
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/painel", "/indicadores", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/agenda", "/fluxo", "/contas-correntes", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {
