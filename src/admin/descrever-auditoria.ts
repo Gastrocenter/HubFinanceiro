@@ -39,6 +39,8 @@ const ACOES: Record<string, string> = {
   usuario_renomeado: "Mudou o nome de um usuário",
   senha_alterada: "Trocou a própria senha",
   senha_alteracao_recusada: "Errou a senha atual ao tentar trocar a senha",
+  senha_redefinicao_pedida: "Pediu o link de \"Esqueceu a senha?\"",
+  senha_redefinida: "Criou uma senha nova pelo link do e-mail",
   repasse_sincronizado: "Sincronizou repasses",
 };
 

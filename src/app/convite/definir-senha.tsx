@@ -11,8 +11,30 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { SENHA_MINIMA } from "@/admin/usuarios";
 import { criarClienteNavegador } from "@/lib/supabase/navegador";
+import { registrarSenhaRedefinida } from "@/app/login/acoes";
 
 type Estado = "verificando" | "pronto" | "link-invalido";
+
+/** Convite (pessoa nova) ou redefinição ("Esqueceu a senha?"): o mesmo fluxo, com palavras diferentes. */
+export type MotivoDaSenha = "convite" | "redefinicao";
+
+const TEXTOS: Record<MotivoDaSenha, { titulo: string; descricao: string; conferindo: string; venceu: string; invalido: string }> = {
+  convite: {
+    titulo: "Definir senha de acesso",
+    descricao: "Escolha a senha que você vai usar para entrar no Hub Financeiro.",
+    conferindo: "Conferindo o convite…",
+    venceu: "O convite venceu antes de a senha ser definida. Peça um novo convite.",
+    invalido:
+      "Este convite venceu ou já foi usado. Peça um convite novo a quem administra o Hub — ou entre, se você já tem senha.",
+  },
+  redefinicao: {
+    titulo: "Criar uma senha nova",
+    descricao: "Escolha a senha nova para entrar no Hub Financeiro. A antiga deixa de valer.",
+    conferindo: "Conferindo o link…",
+    venceu: "O link venceu antes de a senha ser trocada. Peça outro em \"Esqueceu a senha?\", no login.",
+    invalido: "Este link venceu ou já foi usado. Peça outro em \"Esqueceu a senha?\", no login.",
+  },
+};
 
 /** Quanto tempo esperar o Supabase ler o token do endereço antes de dizer que o link não vale mais. */
 const ESPERA_DO_TOKEN = 4000;
@@ -21,7 +43,8 @@ const ESPERA_DO_TOKEN = 4000;
  * O convite chega por e-mail com o token no endereço. O cliente do Supabase o transforma em sessão sozinho; quando
  * isso acontece, a pessoa só precisa escolher a senha. Link usado, vencido ou aberto noutro navegador cai aqui.
  */
-export function DefinirSenha() {
+export function DefinirSenha({ motivo = "convite" }: { motivo?: MotivoDaSenha }) {
+  const textos = TEXTOS[motivo];
   const router = useRouter();
   const [estado, setEstado] = useState<Estado>("verificando");
   const [senha, setSenha] = useState("");
@@ -30,15 +53,21 @@ export function DefinirSenha() {
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
+    // Na redefinição, só vale a sessão que veio do link do e-mail (type=recovery): quem só tem o Hub aberto não troca a
+    // senha por aqui sem a atual — para isso há "Minha conta". O endereço é lido antes de o cliente consumir o token.
+    const veioDoLink = window.location.hash.includes("type=recovery");
     const supabase = criarClienteNavegador();
     let vivo = true;
     const aceitar = (temSessao: boolean) => {
-      if (vivo && temSessao) setEstado("pronto");
+      if (vivo && temSessao && (motivo === "convite" || veioDoLink)) setEstado("pronto");
     };
 
     // O token pode ter sido lido antes da inscrição: confere a sessão, e depois escuta.
     void supabase.auth.getSession().then(({ data }) => aceitar(Boolean(data.session)));
-    const { data } = supabase.auth.onAuthStateChange((_evento, sessao) => aceitar(Boolean(sessao)));
+    const { data } = supabase.auth.onAuthStateChange((evento, sessao) => {
+      if (evento === "PASSWORD_RECOVERY" && vivo && sessao) setEstado("pronto");
+      else aceitar(Boolean(sessao));
+    });
 
     const relogio = setTimeout(() => {
       if (vivo) setEstado((atual) => (atual === "verificando" ? "link-invalido" : atual));
@@ -49,7 +78,7 @@ export function DefinirSenha() {
       clearTimeout(relogio);
       data.subscription.unsubscribe();
     };
-  }, []);
+  }, [motivo]);
 
   async function salvar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -69,11 +98,12 @@ export function DefinirSenha() {
     if (error) {
       setErro(
         error.message.toLowerCase().includes("expired") || error.message.toLowerCase().includes("session")
-          ? "O convite venceu antes de a senha ser definida. Peça um novo convite."
+          ? textos.venceu
           : `Não foi possível definir a senha: ${error.message}`,
       );
       return;
     }
+    if (motivo === "redefinicao") await registrarSenhaRedefinida().catch(() => undefined);
     router.replace("/painel");
     router.refresh();
   }
@@ -83,13 +113,13 @@ export function DefinirSenha() {
       <Card className="w-full">
         <CardHeader>
           <KeyRound className="mb-2 size-6 text-muted-foreground" aria-hidden />
-          <CardTitle>Definir senha de acesso</CardTitle>
-          <CardDescription>Escolha a senha que você vai usar para entrar no Hub Financeiro.</CardDescription>
+          <CardTitle>{textos.titulo}</CardTitle>
+          <CardDescription>{textos.descricao}</CardDescription>
         </CardHeader>
         <CardContent>
           {estado === "verificando" && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-              <Spinner /> Conferindo o convite…
+              <Spinner /> {textos.conferindo}
             </p>
           )}
 
@@ -136,10 +166,7 @@ export function DefinirSenha() {
 
           {estado === "link-invalido" && (
             <div className="flex flex-col gap-3 text-sm">
-              <p>
-                Este convite venceu ou já foi usado. Peça um convite novo a quem administra o Hub — ou entre, se você já
-                tem senha.
-              </p>
+              <p>{textos.invalido}</p>
               <Button asChild variant="outline">
                 <Link href="/login">Ir para o login</Link>
               </Button>

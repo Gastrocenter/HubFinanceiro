@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { entrar, type EstadoLogin } from "./acoes";
+import { entrar, pedirRedefinicao, type EstadoLogin, type EstadoRecuperacao } from "./acoes";
 
 function IconeOlho({ aberto }: { aberto: boolean }) {
   return (
@@ -24,10 +24,60 @@ function IconeOlho({ aberto }: { aberto: boolean }) {
   );
 }
 
+/** "Esqueceu a senha?": só o e-mail. A resposta é a mesma exista ou não a conta. */
+function RecuperarSenha({ aoVoltar }: { aoVoltar: () => void }) {
+  const [estado, acao, enviando] = useActionState<EstadoRecuperacao, FormData>(pedirRedefinicao, {});
+
+  if (estado.enviado) {
+    return (
+      <div className="login-formulario">
+        <p role="status" className="login-aviso">
+          Se esse e-mail tiver acesso ao Hub, chega nele um link para criar uma senha nova. Confira também a caixa de
+          spam. O link vale por pouco tempo.
+        </p>
+        <button type="button" className="login-enviar" onClick={aoVoltar}>
+          Voltar ao login
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form action={acao} className="login-formulario">
+      <div className="login-campos">
+        <input
+          className="login-entrada"
+          name="email"
+          type="email"
+          placeholder="Digite seu e-mail"
+          aria-label="Digite seu e-mail"
+          autoComplete="username"
+          required
+          autoFocus
+        />
+      </div>
+      <div className="login-opcoes">
+        <span className="login-lembrar">Enviamos um link para criar uma senha nova.</span>
+        <button type="button" className="login-esqueceu" onClick={aoVoltar}>
+          Voltar
+        </button>
+      </div>
+      {estado.erro && <p role="alert" className="login-erro">{estado.erro}</p>}
+      <button type="submit" disabled={enviando} className="login-enviar">
+        {enviando ? "Enviando…" : "Enviar link"}
+      </button>
+    </form>
+  );
+}
+
 export function FormularioDeLogin() {
+  const [recuperando, setRecuperando] = useState(false);
+  return recuperando ? <RecuperarSenha aoVoltar={() => setRecuperando(false)} /> : <Entrar aoEsquecer={() => setRecuperando(true)} />;
+}
+
+function Entrar({ aoEsquecer }: { aoEsquecer: () => void }) {
   const [estado, acao, enviando] = useActionState<EstadoLogin, FormData>(entrar, {});
   const [senhaVisivel, setSenhaVisivel] = useState(false);
-  const [aviso, setAviso] = useState("");
 
   return (
     <>
@@ -72,14 +122,13 @@ export function FormularioDeLogin() {
           <button
             type="button"
             className="login-esqueceu"
-            onClick={() => setAviso("Para redefinir sua senha, fale com o administrador do Gastrocenter.")}
+            onClick={aoEsquecer}
           >
             Esqueceu a senha?
           </button>
         </div>
 
         {estado.erro && <p role="alert" className="login-erro">{estado.erro}</p>}
-        {aviso && <p role="status" className="login-aviso">{aviso}</p>}
 
         <button type="submit" disabled={enviando} className="login-enviar">
           {enviando ? "Entrando…" : "Entrar"}

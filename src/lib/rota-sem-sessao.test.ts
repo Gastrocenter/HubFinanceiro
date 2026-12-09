@@ -3,7 +3,7 @@ import { ehRotaSemSessao, ficaForaDaSessao } from "./rota-sem-sessao";
 
 describe("ehRotaSemSessao", () => {
   it("libera o login, as ilustrações e os agendamentos, inclusive o que está abaixo deles", () => {
-    for (const caminho of ["/login", "/login/", "/login/esqueci", "/convite", "/convite/", "/illustrations/logo.svg", "/api/agendamentos", "/api/agendamentos/sincronizar"]) {
+    for (const caminho of ["/login", "/login/", "/login/esqueci", "/login/redefinir", "/convite", "/convite/", "/illustrations/logo.svg", "/api/agendamentos", "/api/agendamentos/sincronizar"]) {
       expect(ehRotaSemSessao(caminho), caminho).toBe(true);
     }
   });
