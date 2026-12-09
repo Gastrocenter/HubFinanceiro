@@ -1,6 +1,6 @@
 # 30 — Contas a pagar e a receber no layout do finora
 
-Status: ready-for-agent
+Status: ready-for-human
 
 **Tipo:** AFK + verificação manual no app · **Depende de:** 11, 12 · **Origem:** conversa de 02/12/2026 ([telas do finora](../specs/telas-do-finora.md))
 
@@ -24,7 +24,18 @@ Nas duas telas (`/contas/pagar` e `/contas/receber`), no mês e na aba escolhido
 - **"Copiar cobrança"**, que no finora monta a mensagem para o convênio: fica para depois, se a gestão pedir.
 
 ## Critérios de aceite
-- [ ] A rosca e os três blocos somam o mesmo que a tabela com o filtro correspondente, ao centavo.
-- [ ] Cada pílula e cada cartão abre a tabela já filtrada, com o filtro visível no endereço.
+- [x] A rosca e os três blocos somam o mesmo que a tabela com o filtro correspondente, ao centavo.
+- [x] Cada pílula e cada cartão abre a tabela já filtrada, com o filtro visível no endereço.
 - [ ] O CSV abre no Excel e tem as mesmas linhas que a tabela.
 - [ ] O layout segue as quebras do finora (1200px e 820px) e foi conferido no celular e no computador.
+
+## Resultado
+- **Implementada em `255efb0` (03/12/2026).** Este arquivo não tinha sido atualizado.
+  - Rosca e blocos: `visao-do-mes.tsx`, com a regra em `src/contas/visao-do-mes.ts` (testada).
+  - Exportar: `exportar/route.ts`, com `montarCsv` e auditoria do download.
+- **Conferido em 09/12/2026, depois da issue 28.** Os blocos somam pela mesma função da tabela (`totais_contas_filtradas` lê `contas_filtradas`). Comparei os totais com a soma das linhas de `listar_contas` em 48 casos: pagar e receber, as três abas, as quatro situações e os meses 11 e 12/2026, num total de 9.938 linhas. Nenhuma divergência ao centavo.
+- **Pílulas e cartões:** abrem a tabela pelo `comFiltros`, com o filtro no endereço (testes em `visao-do-mes.test.ts`).
+
+## Falta (manual)
+- Abrir o CSV no Excel e conferir o número de linhas com a tabela.
+- Conferir o layout no celular e no computador (quebras de 1200px e 820px).
