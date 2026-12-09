@@ -158,11 +158,43 @@ describe("classificarPendencia", () => {
     });
   });
 
+  it("divergências de baixa entre o ProDoctor e o Omie (issue 28)", () => {
+    const naConta = (tipo: string, detalhes: Record<string, unknown>) =>
+      classificarPendencia({ tipo, referencia: "PD-STELLA_CENTRAL-1-52001", detalhes });
+    expect(naConta("paga_no_prodoctor_aberta_no_omie", { natureza: "pagar", app: "stella" })).toEqual({
+      categoria: "omie",
+      origem: {
+        texto: "Conta PD-STELLA_CENTRAL-1-52001 (a pagar) está paga no ProDoctor e em aberto no Omie Stella Central",
+        link: "/contas/pagar?aba=todas",
+      },
+      resolveAMao: true,
+    });
+    expect(naConta("baixada_no_omie_aberta_no_prodoctor", { natureza: "receber", app: "sabin" }).origem).toEqual({
+      texto: "Conta PD-STELLA_CENTRAL-1-52001 (a receber) tem baixa no Omie Sabin e está em aberto no ProDoctor",
+      link: "/contas/receber?aba=todas",
+    });
+    expect(
+      classificarPendencia({
+        tipo: "valor_baixado_diferente",
+        referencia: "PD-STELLA_CENTRAL-1-52001",
+        detalhes: { natureza: "pagar", app: "stella", valor_pago: 90.5, valor: 100 },
+      }).origem.texto,
+    ).toBe("Título PD-STELLA_CENTRAL-1-52001 (a pagar): baixado R$ 90,50 no Omie Stella Central, a conta é de R$ 100,00");
+    expect(
+      classificarPendencia({ tipo: "titulo_excluido_no_omie", referencia: "HUB-RP-STELLA-3", detalhes: { natureza: "pagar", app: "stella" } }),
+    ).toEqual({
+      categoria: "omie",
+      origem: { texto: "Título HUB-RP-STELLA-3 (a pagar) foi excluído no Omie Stella Central", link: "/omie" },
+      resolveAMao: true,
+    });
+  });
+
   it("todo tipo que o Hub cria tem tratamento próprio (nenhum cai em 'outra')", () => {
     const tipos = [
       "procedimento_sumiu", "repasse_sumiu", "repasse_sem_procedimento", "glosa_apos_repasse", "conta_sumiu", "item_sem_categoria",
       "convenio_sem_unidade", "item_sem_grupo_do_dre", "item_sem_categoria_do_omie", "unidade_sem_departamento_do_omie",
-      "titulo_do_omie_mudou_com_baixa", "repasse_lancado_a_mao",
+      "titulo_do_omie_mudou_com_baixa", "repasse_lancado_a_mao", "paga_no_prodoctor_aberta_no_omie",
+      "baixada_no_omie_aberta_no_prodoctor", "valor_baixado_diferente", "titulo_excluido_no_omie",
       "unidade_sem_par", "profissional_sem_par", "profissional_ambiguo", "convenio_sem_par", "convenio_ambiguo",
     ];
     for (const tipo of tipos) {

@@ -72,6 +72,24 @@ export function criarRepositorioOmie(db: SupabaseClient) {
       falhar(`marcar ${tipo} ${codigoOmie} como excluído`, error);
     },
 
+    async gravarBaixas(job, baixas) {
+      const { error } = await db.rpc("gravar_baixas_do_omie", {
+        p_app: job.app,
+        p_job_id: Number(job.id),
+        p_baixas: baixas.map((b) => ({
+          natureza: b.natureza,
+          codigo_titulo: b.codigoTitulo,
+          codigo_integracao: b.codigoIntegracao,
+          status: b.status,
+          liquidado: b.liquidado,
+          valor_pago: b.valorPago,
+          valor_aberto: b.valorAberto,
+          data_baixa: b.dataBaixa,
+        })),
+      });
+      falhar(`gravar baixas do Omie (job ${job.id})`, error);
+    },
+
     async marcarAusentes(jobId) {
       const { data, error } = await db.rpc("marcar_ausentes_omie", { p_job_id: Number(jobId) });
       falhar(`marcar ausentes do job ${jobId} do Omie`, error);
@@ -187,6 +205,21 @@ export async function registrarAviso(db: SupabaseClient, payload: unknown, agora
     .select("id")
     .maybeSingle();
   falhar("enfileirar aviso do Omie", erroJob);
+  // A baixa do título vem dos movimentos (issue 28): relê os dele, pelo código.
+  if (aviso.movimentosDoTitulo) {
+    const { error: erroMovimentos } = await db.from("omie_jobs").upsert(
+      {
+        app: aviso.app,
+        tipo: "movimento",
+        modo: "listar",
+        filtro: { nCodTitulo: Number(aviso.movimentosDoTitulo) },
+        completa: false,
+        chave_idempotencia: `webhook:${aviso.mensagemId ?? `evento-${evento.id}`}:movimentos`,
+      },
+      { onConflict: "chave_idempotencia", ignoreDuplicates: true },
+    );
+    falhar("enfileirar movimentos do título", erroMovimentos);
+  }
   if (criado) {
     const { error: erroLigar } = await db.from("omie_webhook_eventos").update({ job_id: criado.id }).eq("id", evento.id);
     falhar("ligar aviso ao job", erroLigar);
@@ -239,8 +272,10 @@ export async function processarFilaOmie({
     const { error } = await db.rpc("conferir_de_para_do_omie");
     falhar("conferir de-para do Omie", error);
   }
-  // A baixa de um título no Omie decide se a mudança no ProDoctor volta para a fila ou vira pendência (issue 26).
-  if (processados.some((p) => p.resultado === "concluido" && (p.tipo === "conta_pagar" || p.tipo === "conta_receber"))) {
+  // A baixa de um título no Omie decide se a mudança no ProDoctor volta para a fila ou vira pendência (issue 26), e é
+  // conferida com a do ProDoctor (issue 28).
+  const TIPOS_DE_TITULO: TipoOmie[] = ["conta_pagar", "conta_receber", "movimento"];
+  if (processados.some((p) => p.resultado === "concluido" && TIPOS_DE_TITULO.includes(p.tipo))) {
     const { error } = await db.rpc("conferir_envios_do_omie");
     falhar("conferir envios ao Omie", error);
   }

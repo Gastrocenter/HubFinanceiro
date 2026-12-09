@@ -8,7 +8,7 @@
  */
 export type TipoOmie = "categoria" | "departamento" | "cliente" | "conta_corrente" | "conta_pagar" | "conta_receber" | "movimento";
 
-/** Tipos que viram linha em `omie_registros`. O movimento fica só no bruto até a issue 28 decidir a chave dele. */
+/** Tipos que viram linha em `omie_registros`. O movimento vira a baixa de cada título em `omie_baixas` (issue 28). */
 export type TipoNormalizado = Exclude<TipoOmie, "movimento">;
 
 type Paginacao = {

@@ -23,7 +23,7 @@ const somarDias = (iso: string, dias: number) => {
  * - Categorias, departamentos e contas correntes: sempre a lista inteira (são poucos).
  * - Clientes e títulos: só o que mudou desde a véspera da última leitura que terminou, até hoje. Na primeira vez, e
  *   todo dia 1º, a lista inteira, para achar o que foi excluído sem aviso.
- * - Movimentos: pela data de alteração, a partir do corte do app na primeira vez. Ficam só no bruto (issue 28).
+ * - Movimentos: pela data de alteração, a partir do corte do app na primeira vez. Viram a baixa de cada título (issue 28).
  * A chave leva o dia: o mesmo agendamento entregue duas vezes não duplica.
  */
 export function planejarVarredura({

@@ -36,6 +36,8 @@ export type ContaDaTabela = {
   /** Texto exato (ADR-0004). */
   valor: string;
   situacao: SituacaoDoFiltro;
+  /** De onde vem a baixa: do Omie (conta enviada, depois do corte) ou do ProDoctor (issue 28). */
+  baixaPeloOmie: boolean;
   /** Se a conta está pronta para o Omie ou o que falta (issue 25). */
   omie: Prontidao;
 };
@@ -153,14 +155,23 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
             }
           />
         ),
-        cell: ({ row }) =>
-          row.original.situacao === "efetivada" ? (
-            <Status tom="sucesso">{rotuloEfetivada} em {row.original.efetivacaoTexto}</Status>
-          ) : row.original.situacao === "vencida" ? (
-            <Status tom="erro">Vencida</Status>
-          ) : (
-            <Status tom="neutro">Em aberto</Status>
-          ),
+        cell: ({ row }) => {
+          const origem = row.original.baixaPeloOmie ? "Omie" : "ProDoctor";
+          const status =
+            row.original.situacao === "efetivada" ? (
+              <Status tom="sucesso">{rotuloEfetivada} em {row.original.efetivacaoTexto}</Status>
+            ) : row.original.situacao === "vencida" ? (
+              <Status tom="erro">Vencida</Status>
+            ) : (
+              <Status tom="neutro">Em aberto</Status>
+            );
+          return (
+            <span className="inline-flex flex-col items-start gap-0.5" title={`Baixa pelo ${origem}`}>
+              {status}
+              <span className="text-xs text-muted-foreground">pelo {origem}</span>
+            </span>
+          );
+        },
         enableGlobalFilter: false,
       }),
       c.accessor((l) => textoDaProntidao(l.omie), {

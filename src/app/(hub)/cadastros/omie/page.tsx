@@ -12,7 +12,7 @@ import { Status } from "@/components/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AbasDeCadastros } from "../abas-de-cadastros";
 import { definirContaCorrenteDaUnidade, definirDepartamentoDaUnidade } from "../acoes";
-import { definirEnvioLigado } from "../../omie/acoes";
+import { definirDataDeCorte, definirEnvioLigado } from "../../omie/acoes";
 
 type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean };
 type Departamento = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null };
@@ -154,8 +154,32 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
               <CardHeader>
                 <CardTitle className="text-base">{app.nome}</CardTitle>
                 <CardDescription>
-                  Data de corte: {app.data_de_corte ? formatarData(app.data_de_corte) : "ainda não definida"}
+                  Data de corte: {app.data_de_corte ? formatarData(app.data_de_corte) : "ainda não definida"}. A partir dela, o
+                  realizado das contas enviadas é a baixa do Omie; antes, a do ProDoctor.
                 </CardDescription>
+                {ehAdmin && (
+                  <FormularioDeAcao acao={definirDataDeCorte} className="flex flex-wrap items-center gap-2 pt-1">
+                    <input type="hidden" name="app" value={app.codigo} />
+                    <label className="sr-only" htmlFor={`corte-${app.codigo}`}>
+                      Mês do corte de {app.nome}
+                    </label>
+                    <input
+                      id={`corte-${app.codigo}`}
+                      type="month"
+                      name="mes"
+                      defaultValue={app.data_de_corte?.slice(0, 7) ?? ""}
+                      className="h-8 rounded-md border bg-background px-2 text-sm"
+                    />
+                    <BotaoDeEnvio size="sm" variant="outline">
+                      Salvar o corte
+                    </BotaoDeEnvio>
+                    {app.data_de_corte && (
+                      <BotaoDeEnvio name="tirar" value="sim" size="sm" variant="ghost">
+                        Tirar o corte
+                      </BotaoDeEnvio>
+                    )}
+                  </FormularioDeAcao>
+                )}
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
                   {app.envio_ligado ? <Status tom="sucesso">Envio ligado</Status> : <Status tom="neutro">Envio desligado</Status>}
                   {ehAdmin && (

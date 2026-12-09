@@ -186,6 +186,7 @@ async function TabelaDoFiltro(props: DaPagina) {
     item: l.item || "—",
     valor: l.valor,
     situacao: situacaoDaLinha(l),
+    baixaPeloOmie: l.baixa_pelo_omie,
     omie: lerProntidao(prontidao.get(l.id)),
   }));
 

@@ -19,6 +19,7 @@ const linha = (l: Partial<LinhaDeConta>): LinhaDeConta => ({
   item: "Energia Elétrica",
   valor: "1234.565",
   efetivado: "0",
+  baixa_pelo_omie: false,
   ...l,
 });
 

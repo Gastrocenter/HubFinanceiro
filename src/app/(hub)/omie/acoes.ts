@@ -111,3 +111,30 @@ export async function definirEnvioLigado(formulario: FormData): Promise<Resultad
   refresh();
   return sucesso(ligado === "sim" ? "Envio ligado." : "Envio desligado: a fila continua visível, sem o botão de enviar.");
 }
+
+/**
+ * Data de corte de um app (issue 28): sempre o dia 1 de um mês, para um mês não ficar dividido entre duas fontes. A
+ * partir dela, o realizado das contas enviadas é a baixa do Omie. Só o admin muda, e vai para a auditoria.
+ */
+export async function definirDataDeCorte(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("preparar_omie");
+  const app = String(formulario.get("app") ?? "");
+  const tirar = formulario.get("tirar") === "sim";
+  const mes = String(formulario.get("mes") ?? "");
+  if (app === "") return falha("Pedido inválido.");
+  if (!tirar && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return falha("Escolha o mês do corte.");
+
+  const { data: mudou, error } = await criarClienteAdmin().rpc("definir_data_de_corte", {
+    p_app: app,
+    p_data: tirar ? null : `${mes}-01`,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Não foi possível mudar a data de corte: ${error.message}`);
+  if (mudou === false) return sucesso("Já estava assim.");
+  refresh();
+  return sucesso(
+    tirar
+      ? "Data de corte removida: o realizado volta a vir do ProDoctor."
+      : `Data de corte em 01/${mes.slice(5)}/${mes.slice(0, 4)}: a partir dela, o realizado das contas enviadas é a baixa do Omie.`,
+  );
+}

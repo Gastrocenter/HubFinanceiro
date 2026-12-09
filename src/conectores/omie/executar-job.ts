@@ -1,5 +1,6 @@
 import type { Relogio } from "@/conectores/prodoctor/limitador";
 import { ehFalhaPassageiraOmie, ehNaoEncontrado, ehSemRegistros, type ClienteOmie } from "./cliente";
+import { lerBaixasDosMovimentos, type BaixaDoOmie } from "./baixas";
 import { lerPaginaDaResposta, normalizarRegistro, type RegistroOmie } from "./normalizar";
 import { SERVICOS, pedidoDaPagina, type TipoNormalizado, type TipoOmie } from "./servicos";
 
@@ -22,6 +23,8 @@ export type RepositorioOmie = {
   salvarPagina: (job: JobOmie, pagina: number, pedido: Record<string, unknown>, bruto: unknown) => Promise<void>;
   gravarRegistros: (job: JobOmie, tipo: TipoNormalizado, registros: RegistroLido[]) => Promise<void>;
   marcarExcluido: (job: JobOmie, tipo: TipoNormalizado, codigoOmie: string) => Promise<void>;
+  /** A baixa de cada título lida dos movimentos (issue 28). */
+  gravarBaixas: (job: JobOmie, baixas: BaixaDoOmie[]) => Promise<void>;
   /** Fim de uma listagem completa: quem não apareceu saiu do Omie. */
   marcarAusentes: (jobId: string) => Promise<number>;
   avancar: (jobId: string, proximaPagina: number) => Promise<void>;
@@ -64,6 +67,10 @@ export async function executarJobOmie(
       if (normalizado(job.tipo) && registros.length > 0) {
         const tipo = job.tipo;
         await repositorio.gravarRegistros(job, tipo, registros.map((r) => ({ ...normalizarRegistro(tipo, r), dados: r })));
+      }
+      if (job.tipo === "movimento") {
+        const baixas = lerBaixasDosMovimentos(registros);
+        if (baixas.length > 0) await repositorio.gravarBaixas(job, baixas);
       }
       await repositorio.avancar(job.id, pagina + 1);
       if (registros.length === 0 || pagina >= totalDePaginas) return await terminar(job, repositorio);

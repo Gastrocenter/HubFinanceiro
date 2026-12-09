@@ -24,6 +24,8 @@ export type LinhaDeConta = {
   item: string;
   valor: string;
   efetivado: string;
+  /** Depois do corte, a conta enviada tem a baixa do Omie, não a do ProDoctor (issue 28). */
+  baixa_pelo_omie: boolean;
 };
 
 export type TotaisDeContas = { contas: number; em_aberto: string; vencido: string; efetivado: string };

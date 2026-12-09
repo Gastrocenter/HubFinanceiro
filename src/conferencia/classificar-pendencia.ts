@@ -1,3 +1,5 @@
+import { formatarReais } from "@/dominio/formatar-reais";
+
 /** Como a pendência aparece no painel de conferência (issue 08). */
 export type Categoria = "excluido" | "glosa" | "de_para" | "repasse" | "omie" | "outra";
 
@@ -131,6 +133,44 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
           texto: `Conta ${referencia} é repasse lançado à mão${quando ? ` (${quando})` : ""}: fora da fila do Omie para não ir em dobro`,
           link: "/contas/pagar?aba=todas",
         },
+        resolveAMao: true,
+      };
+    }
+    case "paga_no_prodoctor_aberta_no_omie":
+    case "baixada_no_omie_aberta_no_prodoctor": {
+      // Issue 28: depois do corte vale a baixa do Omie; a do ProDoctor só confere. Fecha sozinha quando as duas batem;
+      // resolvida à mão, não reabre enquanto a divergência for a mesma.
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = NOME_DO_APP[comoTexto(detalhes.app)] ?? comoTexto(detalhes.app);
+      const estado =
+        tipo === "paga_no_prodoctor_aberta_no_omie"
+          ? `está ${natureza === "pagar" ? "paga" : "recebida"} no ProDoctor e em aberto no Omie ${app}`
+          : `tem baixa no Omie ${app} e está em aberto no ProDoctor`;
+      return {
+        categoria: "omie",
+        origem: { texto: `Conta ${referencia} (a ${natureza}) ${estado}`, link: `/contas/${natureza}?aba=todas` },
+        resolveAMao: true,
+      };
+    }
+    case "valor_baixado_diferente": {
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = NOME_DO_APP[comoTexto(detalhes.app)] ?? comoTexto(detalhes.app);
+      const reais = (v: unknown) => (typeof v === "number" || typeof v === "string" ? formatarReais(String(v)) : "—");
+      return {
+        categoria: "omie",
+        origem: {
+          texto: `Título ${referencia} (a ${natureza}): baixado ${reais(detalhes.valor_pago)} no Omie ${app}, a conta é de ${reais(detalhes.valor)}`,
+          link: `/contas/${natureza}?aba=todas`,
+        },
+        resolveAMao: true,
+      };
+    }
+    case "titulo_excluido_no_omie": {
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = NOME_DO_APP[comoTexto(detalhes.app)] ?? comoTexto(detalhes.app);
+      return {
+        categoria: "omie",
+        origem: { texto: `Título ${referencia} (a ${natureza}) foi excluído no Omie ${app}`, link: "/omie" },
         resolveAMao: true,
       };
     }

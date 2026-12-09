@@ -12,6 +12,7 @@ describe("interpretarAviso", () => {
       topico: "Financas.ContaPagar.Alterado",
       mensagemId: "m1",
       acao: { tipo: "conta_pagar", modo: "consultar", codigo: "987" },
+      movimentosDoTitulo: "987",
     });
   });
 
@@ -19,6 +20,13 @@ describe("interpretarAviso", () => {
     const r = interpretarAviso(aviso("Financas.ContaReceber.BaixaRealizada", [{ conta_a_receber: [{ codigo_lancamento_omie: 5 }] }], "222"), chaves);
     expect(r.app).toBe("sabin");
     expect(r.acao).toEqual({ tipo: "conta_receber", modo: "consultar", codigo: "5" });
+    // A data e o valor da baixa só vêm dos movimentos (issue 28).
+    expect(r.movimentosDoTitulo).toBe("5");
+  });
+
+  it("só aviso de título com código relê movimentos", () => {
+    expect(interpretarAviso(aviso("Financas.ContaPagar.Alterado", {}), chaves).movimentosDoTitulo).toBeNull();
+    expect(interpretarAviso(aviso("ClienteFornecedor.Alterado", { codigo_cliente_omie: 3 }), chaves).movimentosDoTitulo).toBeNull();
   });
 
   it("categoria e departamento relistam; conta corrente não vira conta a pagar", () => {

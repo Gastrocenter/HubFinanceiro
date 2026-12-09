@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Relogio } from "@/conectores/prodoctor/limitador";
 import { ErroDoOmie, type ClienteOmie } from "./cliente";
+import type { BaixaDoOmie } from "./baixas";
 import { executarJobOmie, type JobOmie, type RegistroLido, type RepositorioOmie } from "./executar-job";
 
 const relogio: Relogio = { agora: () => 0, esperar: async () => {} };
@@ -10,6 +11,7 @@ function repositorioEmMemoria() {
     paginas: [] as { pagina: number; pedido: Record<string, unknown> }[],
     registros: new Map<string, RegistroLido>(),
     excluidos: [] as string[],
+    baixas: [] as BaixaDoOmie[],
     ausentesMarcados: 0,
     proxima: 1,
     concluido: false,
@@ -19,6 +21,7 @@ function repositorioEmMemoria() {
     salvarPagina: async (_job, pagina, pedido) => void estado.paginas.push({ pagina, pedido }),
     gravarRegistros: async (_job, _tipo, rs) => rs.forEach((r) => estado.registros.set(r.codigoOmie, r)),
     marcarExcluido: async (_job, _tipo, codigo) => void estado.excluidos.push(codigo),
+    gravarBaixas: async (_job, bs) => void estado.baixas.push(...bs),
     marcarAusentes: async () => ++estado.ausentesMarcados,
     avancar: async (_id, p) => void (estado.proxima = p),
     concluir: async () => void (estado.concluido = true),
@@ -70,12 +73,14 @@ describe("executarJobOmie: listar", () => {
     expect(estado.ausentesMarcados).toBe(1);
   });
 
-  it("movimentos ficam só no bruto", async () => {
+  it("movimentos não viram registro: viram a baixa de cada título (issue 28)", async () => {
     const { repo, estado } = repositorioEmMemoria();
-    const { cliente } = clienteFalso([{ nPagina: 1, nTotPaginas: 1, movimentos: [{ detalhes: {} }] }]);
+    const titulo = { detalhes: { cNatureza: "P", nCodTitulo: 7, dDtPagamento: "15/01/2027" }, resumo: { cLiquidado: "S", nValPago: 10 } };
+    const { cliente } = clienteFalso([{ nPagina: 1, nTotPaginas: 1, movimentos: [{ detalhes: {} }, titulo] }]);
     await executarJobOmie(job({ tipo: "movimento" }), { cliente, repositorio: repo, relogio, prazoFinal: 1 });
     expect(estado.paginas).toHaveLength(1);
     expect(estado.registros.size).toBe(0);
+    expect(estado.baixas).toMatchObject([{ codigoTitulo: "7", valorPago: "10", dataBaixa: "2027-01-15" }]);
   });
 
   it("depois do prazo pausa sem começar página nova, e continua de onde parou", async () => {

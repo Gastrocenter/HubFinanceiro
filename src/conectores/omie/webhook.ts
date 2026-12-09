@@ -13,6 +13,11 @@ export type AvisoInterpretado = {
   topico: string | null;
   mensagemId: string | null;
   acao: AcaoDoWebhook | null;
+  /**
+   * Código do título cujos movimentos o Hub relê (issue 28): a baixa (data e valor pago) só vem de `financas/mf`.
+   * Vale para todo aviso de título com código, porque incluir, alterar, excluir e cancelar a baixa mudam o que foi pago.
+   */
+  movimentosDoTitulo: string | null;
 };
 
 /** Do nome do tópico ("Financas.ContaPagar.BaixaRealizada") ao tipo do Hub. A ordem importa: "ContaCorrente" antes de "Conta". */
@@ -59,9 +64,16 @@ export function interpretarAviso(payload: unknown, chavesDosApps: Readonly<Recor
   const topico = texto(p.topic);
   const mensagemId = texto(p.messageId);
   const tipo = topico ? TOPICOS.find(([padrao]) => padrao.test(topico.replaceAll(/[^a-z]/gi, "")))?.[1] : undefined;
-  if (!app || !tipo) return { app, topico, mensagemId, acao: null };
+  if (!app || !tipo) return { app, topico, mensagemId, acao: null, movimentosDoTitulo: null };
 
   const consulta = SERVICOS[tipo].consultar;
   const codigo = consulta ? encontrarCampo(p.event, consulta.campo) : null;
-  return { app, topico, mensagemId, acao: codigo ? { tipo, modo: "consultar", codigo } : { tipo, modo: "listar" } };
+  const ehTitulo = tipo === "conta_pagar" || tipo === "conta_receber";
+  return {
+    app,
+    topico,
+    mensagemId,
+    acao: codigo ? { tipo, modo: "consultar", codigo } : { tipo, modo: "listar" },
+    movimentosDoTitulo: ehTitulo ? codigo : null,
+  };
 }
