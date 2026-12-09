@@ -14,7 +14,7 @@ async function BarraComSessao() {
   return (
     <BarraLateral
       menu={sessao ? menuPara(sessao.perfis) : []}
-      usuario={sessao ? { email: sessao.email, perfis: sessao.perfis } : null}
+      usuario={sessao ? { nome: sessao.nome, email: sessao.email, perfis: sessao.perfis } : null}
     />
   );
 }

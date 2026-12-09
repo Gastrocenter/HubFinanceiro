@@ -40,11 +40,11 @@ describe("resumoDoEvento", () => {
 });
 
 describe("quemFez", () => {
-  const emails = new Map([["abc", "ana@clinica.com"]]);
+  const nomes = new Map([["abc", "Ana Lima"]]);
 
-  it("usa o e-mail, e distingue sistema de usuário removido", () => {
-    expect(quemFez("abc", emails)).toBe("ana@clinica.com");
-    expect(quemFez(null, emails)).toBe("Sistema");
-    expect(quemFez("zzz", emails)).toBe("Usuário removido");
+  it("usa o nome, e distingue sistema de usuário removido", () => {
+    expect(quemFez("abc", nomes)).toBe("Ana Lima");
+    expect(quemFez(null, nomes)).toBe("Sistema");
+    expect(quemFez("zzz", nomes)).toBe("Usuário removido");
   });
 });

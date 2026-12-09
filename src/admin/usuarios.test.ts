@@ -4,12 +4,15 @@ import {
   bloqueioDeUltimoAdmin,
   estadoDoUsuario,
   mensagemDaTrocaDePerfis,
+  limparNome,
   montarUsuarios,
+  nomeDoLogin,
+  nomeDoUsuario,
   validarNovoUsuario,
   type UsuarioComPerfis,
 } from "./usuarios";
 
-const usuario = (usuarioId: string, perfis: Perfil[]): UsuarioComPerfis => ({ usuarioId, email: `${usuarioId}@x.com`, perfis });
+const usuario = (usuarioId: string, perfis: Perfil[]): UsuarioComPerfis => ({ usuarioId, nome: null, email: `${usuarioId}@x.com`, perfis });
 
 describe("estadoDoUsuario", () => {
   it("sem nenhuma linha, o usuário existe e não tem acesso", () => {
@@ -27,8 +30,9 @@ describe("estadoDoUsuario", () => {
 
 describe("validarNovoUsuario", () => {
   it("aceita convite com um perfil e limpa espaços do e-mail", () => {
-    expect(validarNovoUsuario({ email: "  Raissa@Clinica.com ", modo: "convite", perfis: ["aprovador"] })).toEqual({
+    expect(validarNovoUsuario({ nome: "Raíssa Souza", email: "  Raissa@Clinica.com ", modo: "convite", perfis: ["aprovador"] })).toEqual({
       ok: true,
+      nome: "Raíssa Souza",
       email: "raissa@clinica.com",
       modo: "convite",
       perfis: ["aprovador"],
@@ -36,27 +40,28 @@ describe("validarNovoUsuario", () => {
   });
 
   it("convite não leva senha, mesmo que ela venha no formulário", () => {
-    const r = validarNovoUsuario({ email: "a@b.com", modo: "convite", senha: "segredo123", perfis: ["admin"] });
+    const r = validarNovoUsuario({ nome: "Raíssa Souza", email: "a@b.com", modo: "convite", senha: "segredo123", perfis: ["admin"] });
     expect(r.ok && r.senha).toBeUndefined();
   });
 
   it("senha com menos de 8 caracteres não passa", () => {
-    expect(validarNovoUsuario({ email: "a@b.com", modo: "senha", senha: "curta", perfis: ["admin"] })).toEqual({
+    expect(validarNovoUsuario({ nome: "Raíssa Souza", email: "a@b.com", modo: "senha", senha: "curta", perfis: ["admin"] })).toEqual({
       ok: false,
       erro: "A senha precisa de pelo menos 8 caracteres.",
     });
   });
 
   it("e-mail sem arroba não passa", () => {
-    expect(validarNovoUsuario({ email: "raissa.clinica.com", modo: "convite", perfis: ["admin"] })).toEqual({
+    expect(validarNovoUsuario({ nome: "Raíssa Souza", email: "raissa.clinica.com", modo: "convite", perfis: ["admin"] })).toEqual({
       ok: false,
       erro: "Escreva um e-mail válido.",
     });
   });
 
   it("aceita convite sem perfil: a pessoa entra e cai em /sem-acesso até receber um", () => {
-    expect(validarNovoUsuario({ email: "a@b.com", modo: "convite", perfis: [] })).toEqual({
+    expect(validarNovoUsuario({ nome: "Raíssa Souza", email: "a@b.com", modo: "convite", perfis: [] })).toEqual({
       ok: true,
+      nome: "Raíssa Souza",
       email: "a@b.com",
       modo: "convite",
       perfis: [],
@@ -64,12 +69,21 @@ describe("validarNovoUsuario", () => {
   });
 
   it("descarta perfil repetido e perfil que não existe", () => {
-    const r = validarNovoUsuario({ email: "a@b.com", modo: "convite", perfis: ["admin", "admin", "gerente"] });
+    const r = validarNovoUsuario({ nome: "Raíssa Souza", email: "a@b.com", modo: "convite", perfis: ["admin", "admin", "gerente"] });
     expect(r.ok && r.perfis).toEqual(["admin"]);
   });
 
+  it("sem nome não passa, e o nome perde os espaços sobrando", () => {
+    expect(validarNovoUsuario({ nome: "  ", email: "a@b.com", modo: "convite", perfis: [] })).toEqual({
+      ok: false,
+      erro: "Escreva o nome da pessoa (de 2 a 80 letras).",
+    });
+    const r = validarNovoUsuario({ nome: "  Raíssa   Souza ", email: "a@b.com", modo: "convite", perfis: [] });
+    expect(r.ok && r.nome).toBe("Raíssa Souza");
+  });
+
   it("modo desconhecido não passa", () => {
-    expect(validarNovoUsuario({ email: "a@b.com", modo: "telepatia", perfis: ["admin"] })).toEqual({
+    expect(validarNovoUsuario({ nome: "Raíssa Souza", email: "a@b.com", modo: "telepatia", perfis: ["admin"] })).toEqual({
       ok: false,
       erro: "Escolha entre convite e senha.",
     });
@@ -105,11 +119,11 @@ describe("bloqueioDeUltimoAdmin", () => {
 describe("montarUsuarios", () => {
   const acesso = new Date("2026-11-30T12:00:00Z");
 
-  it("junta o login (Auth) com os perfis, em ordem de e-mail", () => {
+  it("junta o login (Auth) com os perfis, em ordem do nome (o e-mail vale para quem não tem nome)", () => {
     const lista = montarUsuarios(
       [
-        { id: "b", email: "raissa@clinica.com", ultimoAcesso: acesso },
-        { id: "a", email: "Ana@Clinica.com", ultimoAcesso: null },
+        { id: "b", nome: "Raíssa", email: "raissa@clinica.com", ultimoAcesso: acesso },
+        { id: "a", nome: null, email: "Ana@Clinica.com", ultimoAcesso: null },
       ],
       [
         { usuario_id: "a", perfil: "admin", ativo: true },
@@ -119,20 +133,20 @@ describe("montarUsuarios", () => {
     );
 
     expect(lista).toEqual([
-      { usuarioId: "a", email: "ana@clinica.com", perfis: ["admin"], estado: "ativo", ultimoAcesso: null },
-      { usuarioId: "b", email: "raissa@clinica.com", perfis: ["aprovador"], estado: "ativo", ultimoAcesso: acesso },
+      { usuarioId: "a", nome: null, email: "ana@clinica.com", perfis: ["admin"], estado: "ativo", ultimoAcesso: null },
+      { usuarioId: "b", nome: "Raíssa", email: "raissa@clinica.com", perfis: ["aprovador"], estado: "ativo", ultimoAcesso: acesso },
     ]);
   });
 
   it("quem tem login e nenhuma linha de perfil aparece como sem-perfil", () => {
-    const [u] = montarUsuarios([{ id: "x", email: "novo@clinica.com", ultimoAcesso: null }], []);
+    const [u] = montarUsuarios([{ id: "x", nome: null, email: "novo@clinica.com", ultimoAcesso: null }], []);
     expect(u.estado).toBe("sem-perfil");
     expect(u.perfis).toEqual([]);
   });
 
   it("perfil desligado vira desativado, e não some da lista", () => {
     const [u] = montarUsuarios(
-      [{ id: "x", email: "saiu@clinica.com", ultimoAcesso: null }],
+      [{ id: "x", nome: null, email: "saiu@clinica.com", ultimoAcesso: null }],
       [{ usuario_id: "x", perfil: "financeiro", ativo: false }],
     );
     expect(u.estado).toBe("desativado");
@@ -165,5 +179,20 @@ describe("mensagemDaTrocaDePerfis", () => {
 
   it("nada mudou", () => {
     expect(mensagemDaTrocaDePerfis(["admin"], ["admin"], "raissa@clinica.com")).toBe("Os perfis já eram esses.");
+  });
+});
+
+describe("nome do usuário", () => {
+  it("o Hub chama pelo nome; sem nome, pelo e-mail", () => {
+    expect(nomeDoUsuario({ nome: "Sabrina", email: "s@x.com" })).toBe("Sabrina");
+    expect(nomeDoUsuario({ nome: null, email: "s@x.com" })).toBe("s@x.com");
+  });
+
+  it("nome curto, longo ou que não é texto não serve", () => {
+    expect(limparNome("A")).toBeNull();
+    expect(limparNome("x".repeat(81))).toBeNull();
+    expect(nomeDoLogin({ nome: 42 })).toBeNull();
+    expect(nomeDoLogin(undefined)).toBeNull();
+    expect(nomeDoLogin({ nome: " Sabrina  Lima " })).toBe("Sabrina Lima");
   });
 });

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { quemFez, resumoDoEvento, rotuloDaAcao } from "@/admin/descrever-auditoria";
-import { lerEmailsDosUsuarios } from "@/admin/ler-usuarios";
+import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -9,13 +9,13 @@ import { TabelaDeAuditoria } from "./tabela-de-auditoria";
 
 async function Conteudo() {
   await exigirAcesso("ver_auditoria");
-  const [{ data, error }, emails] = await Promise.all([
+  const [{ data, error }, nomes] = await Promise.all([
     criarClienteAdmin()
       .from("auditoria")
       .select("id, ocorrido_em, usuario_id, acao, entidade, detalhes")
       .order("ocorrido_em", { ascending: false })
       .limit(100),
-    lerEmailsDosUsuarios(),
+    lerNomesDosUsuarios(),
   ]);
   if (error) throw new Error(error.message);
 
@@ -32,7 +32,7 @@ async function Conteudo() {
           quando: e.ocorrido_em,
           quandoTexto: new Date(e.ocorrido_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
           acao: rotuloDaAcao(e.acao),
-          usuario: quemFez(e.usuario_id, emails),
+          usuario: quemFez(e.usuario_id, nomes),
           detalhes: resumoDoEvento(e.detalhes),
         }))}
       />

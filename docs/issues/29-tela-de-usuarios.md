@@ -56,3 +56,8 @@ Falta, e precisa de alguém no app:
 1. Cadastrar `https://<domínio do Hub>/convite` nas **Redirect URLs** do Supabase (Authentication → URL Configuration).
 2. Mandar um convite de teste e ver se o e-mail chega (SMTP padrão do Supabase). Se não chegar, usar "criar com senha".
 3. Criar Raíssa e Sabrina pela tela.
+
+**09/12/2026 — nome, seletor e "Minha conta" (pedido do usuário).**
+- **Nome:** é obrigatório ao criar usuário e fica no próprio login (`user_metadata.nome`), sem tabela nova. A lista, o menu da conta e a auditoria mostram o nome; o e-mail fica embaixo. Quem foi criado antes aparece com o e-mail e "sem nome", e o admin dá o nome pelo botão "Dar nome". Ação auditada: `usuario_renomeado`.
+- **Seletor (radio) de todo o Hub:** marcado agora é contorno escuro com bolinha escura no centro (antes era círculo cheio com bolinha clara).
+- **Minha conta (`/conta`, no menu da conta):** qualquer pessoa com acesso troca o próprio nome e a própria senha. A senha atual é conferida no servidor antes da troca. Auditado: `senha_alterada` e `senha_alteracao_recusada` (a senha nunca entra na auditoria).

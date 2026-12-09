@@ -24,15 +24,17 @@ import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao"
 import { Vazio } from "@/components/vazio";
 import type { Perfil } from "@/dominio/permissoes";
 import {
+  NOME_MAXIMO,
   PERFIS,
   SENHA_MINIMA,
   bloqueioDeUltimoAdmin,
+  nomeDoUsuario,
   rotuloDoPerfil,
   type EstadoDoUsuario,
   type ModoDeCriacao,
   type UsuarioComPerfis,
 } from "@/admin/usuarios";
-import { criarUsuario, desativarUsuario, salvarPerfis } from "./acoes";
+import { criarUsuario, desativarUsuario, renomearUsuario, salvarPerfis } from "./acoes";
 
 /** A lista já formatada no servidor: data não atravessa a fronteira como `Date` sem motivo. */
 export type UsuarioNaTela = UsuarioComPerfis & {
@@ -102,7 +104,7 @@ function EditarPerfis({
       <DialogContent className="sm:max-w-md">
         <FormularioDeAcao acao={salvarPerfis} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Perfis de {usuario.email}</DialogTitle>
+            <DialogTitle>Perfis de {nomeDoUsuario(usuario)}</DialogTitle>
             <DialogDescription>
               Desmarcar todos tira o acesso na hora — o login continua, mas cai em /sem-acesso. Toda mudança fica na
               auditoria.
@@ -139,7 +141,7 @@ function DesativarAcesso({ usuario }: { usuario: UsuarioNaTela }) {
       <DialogContent className="sm:max-w-md">
         <FormularioDeAcao acao={desativarUsuario} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Desativar o acesso de {usuario.email}?</DialogTitle>
+            <DialogTitle>Desativar o acesso de {nomeDoUsuario(usuario)}?</DialogTitle>
             <DialogDescription>
               O login continua existindo, mas a pessoa perde o acesso na hora e os perfis ficam desligados. Você pode
               reativar depois escolhendo os perfis de novo.
@@ -160,9 +162,62 @@ function DesativarAcesso({ usuario }: { usuario: UsuarioNaTela }) {
   );
 }
 
+/** Dá ou troca o nome: é como o Hub chama a pessoa na lista, no menu e na auditoria. */
+function EditarNome({ usuario }: { usuario: UsuarioNaTela }) {
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState(usuario.nome ?? "");
+
+  return (
+    <Dialog
+      open={aberto}
+      onOpenChange={(v) => {
+        setAberto(v);
+        if (v) setNome(usuario.nome ?? "");
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant={usuario.nome ? "ghost" : "outline"} size="sm">
+          {usuario.nome ? "Nome" : "Dar nome"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <FormularioDeAcao acao={renomearUsuario} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Nome de {usuario.email}</DialogTitle>
+            <DialogDescription>É como o Hub mostra a pessoa na lista, no menu e na auditoria. O e-mail de login não muda.</DialogDescription>
+          </DialogHeader>
+          <input type="hidden" name="usuarioId" value={usuario.usuarioId} />
+          <Field>
+            <FieldLabel htmlFor={`nome-${usuario.usuarioId}`}>Nome</FieldLabel>
+            <Input
+              id={`nome-${usuario.usuarioId}`}
+              name="nome"
+              required
+              minLength={2}
+              maxLength={NOME_MAXIMO}
+              autoComplete="off"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <BotaoDeEnvio disabled={nome.trim().length < 2 || nome.trim() === (usuario.nome ?? "")}>Salvar nome</BotaoDeEnvio>
+          </DialogFooter>
+        </FormularioDeAcao>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Diálogo de novo usuário: convite por e-mail (padrão) ou senha provisória entregue por fora. */
 function NovoUsuario() {
   const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [modo, setModo] = useState<ModoDeCriacao>("convite");
   const [senha, setSenha] = useState("");
@@ -171,6 +226,7 @@ function NovoUsuario() {
   const trocarAbertura = (v: boolean) => {
     setAberto(v);
     if (v) {
+      setNome("");
       setEmail("");
       setModo("convite");
       setSenha("");
@@ -191,10 +247,26 @@ function NovoUsuario() {
           <DialogHeader>
             <DialogTitle>Novo usuário do Hub</DialogTitle>
             <DialogDescription>
-              E-mail e senha de acesso ao Hub. Os perfis podem ficar para depois: sem nenhum, a pessoa entra e cai
+              Nome, e-mail e senha de acesso ao Hub. Os perfis podem ficar para depois: sem nenhum, a pessoa entra e cai
               em /sem-acesso.
             </DialogDescription>
           </DialogHeader>
+
+          <Field>
+            <FieldLabel htmlFor="nome-do-novo-usuario">Nome</FieldLabel>
+            <Input
+              id="nome-do-novo-usuario"
+              name="nome"
+              required
+              minLength={2}
+              maxLength={NOME_MAXIMO}
+              autoComplete="off"
+              placeholder="Ex.: Raíssa Souza"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+            />
+            <FieldDescription>É como o Hub mostra a pessoa. Para entrar, ela usa o e-mail.</FieldDescription>
+          </Field>
 
           <Field>
             <FieldLabel htmlFor="email-do-novo-usuario">E-mail</FieldLabel>
@@ -259,7 +331,7 @@ function NovoUsuario() {
                 Cancelar
               </Button>
             </DialogClose>
-            <BotaoDeEnvio disabled={email.trim() === ""}>{modo === "convite" ? "Convidar" : "Criar"}</BotaoDeEnvio>
+            <BotaoDeEnvio disabled={email.trim() === "" || nome.trim().length < 2}>{modo === "convite" ? "Convidar" : "Criar"}</BotaoDeEnvio>
           </DialogFooter>
         </FormularioDeAcao>
       </DialogContent>
@@ -287,7 +359,7 @@ export function TabelaDeUsuarios({ usuarios, meuId }: { usuarios: UsuarioNaTela[
         <Table className="mt-3">
           <TableHeader>
             <TableRow>
-              <TableHead>E-mail</TableHead>
+              <TableHead>Nome</TableHead>
               <TableHead>Perfis</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>Último acesso</TableHead>
@@ -301,12 +373,17 @@ export function TabelaDeUsuarios({ usuarios, meuId }: { usuarios: UsuarioNaTela[
               const estado = ESTADO[u.estado];
               return (
                 <TableRow key={u.usuarioId}>
-                  <TableCell className="font-medium">
-                    {u.email}
+                  <TableCell>
+                    <span className="font-medium">{nomeDoUsuario(u)}</span>
                     {u.usuarioId === meuId && (
                       <Badge variant="outline" className="ml-2">
                         você
                       </Badge>
+                    )}
+                    {u.nome ? (
+                      <span className="block text-xs text-muted-foreground">{u.email}</span>
+                    ) : (
+                      <span className="block text-xs text-muted-foreground">sem nome</span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -330,6 +407,7 @@ export function TabelaDeUsuarios({ usuarios, meuId }: { usuarios: UsuarioNaTela[
                   <TableCell className="text-muted-foreground">{u.ultimoAcesso ?? "nunca"}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
+                      <EditarNome usuario={u} />
                       <EditarPerfis
                         usuario={u}
                         usuarios={usuarios}

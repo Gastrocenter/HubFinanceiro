@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronsUpDown, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronsUpDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
 import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
@@ -33,7 +33,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const iniciais = (email: string) => email.split("@")[0].slice(0, 2).toUpperCase() || "?";
+/** Iniciais do nome ("Raíssa Souza" → "RS"); sem nome, as duas primeiras letras do e-mail. */
+function iniciais(usuario: { nome: string | null; email: string }): string {
+  if (usuario.nome) {
+    const partes = usuario.nome.split(" ").filter(Boolean);
+    const letras = partes.length > 1 ? partes[0][0] + partes[partes.length - 1][0] : partes[0].slice(0, 2);
+    return letras.toUpperCase();
+  }
+  return usuario.email.split("@")[0].slice(0, 2).toUpperCase() || "?";
+}
 
 /** Botão rosa que recolhe o menu. No celular o menu é uma gaveta, aberta e fechada pelo topo. */
 function Recolher() {
@@ -77,7 +85,7 @@ export function BarraLateral({
   usuario,
 }: {
   menu: SecaoDoMenu[];
-  usuario: { email: string; perfis: readonly Perfil[] } | null;
+  usuario: { nome: string | null; email: string; perfis: readonly Perfil[] } | null;
 }) {
   const pathname = usePathname();
   const [saindo, iniciar] = useTransition();
@@ -124,14 +132,14 @@ export function BarraLateral({
             <SidebarMenuItem>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton size="lg" aria-label={`Conta de ${usuario.email}`}>
+                  <SidebarMenuButton size="lg" aria-label={`Conta de ${usuario.nome ?? usuario.email}`}>
                     <Avatar className="size-8 rounded-lg">
                       <AvatarFallback className="rounded-lg bg-sidebar-accent text-xs text-sidebar-accent-foreground">
-                        {iniciais(usuario.email)}
+                        {iniciais(usuario)}
                       </AvatarFallback>
                     </Avatar>
                     <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                      <span className="truncate text-sm">{usuario.email}</span>
+                      <span className="truncate text-sm">{usuario.nome ?? usuario.email}</span>
                       <span className="truncate text-xs text-sidebar-foreground/60">
                         {usuario.perfis.map((p) => ROTULO_DO_PERFIL[p]).join(", ")}
                       </span>
@@ -141,12 +149,19 @@ export function BarraLateral({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="right" align="end" className="w-56">
                   <DropdownMenuLabel className="flex flex-col gap-0.5">
-                    <span className="truncate text-sm text-foreground">{usuario.email}</span>
+                    <span className="truncate text-sm text-foreground">{usuario.nome ?? usuario.email}</span>
+                    {usuario.nome && <span className="truncate text-xs font-normal text-muted-foreground">{usuario.email}</span>}
                     <span className="text-xs font-normal text-muted-foreground">
                       {usuario.perfis.map((p) => ROTULO_DO_PERFIL[p]).join(", ") || "Sem perfil ativo"}
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/conta">
+                      <KeyRound />
+                      Minha conta e senha
+                    </Link>
+                  </DropdownMenuItem>
                   {/* Chama a ação direto: um <form> dentro do menu é desmontado quando o menu fecha, antes do envio. */}
                   <DropdownMenuItem disabled={saindo} onSelect={() => iniciar(() => sair())}>
                     <LogOut />

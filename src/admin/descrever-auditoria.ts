@@ -36,6 +36,9 @@ const ACOES: Record<string, string> = {
   perfil_revogado: "Tirou um perfil de um usuário",
   usuario_desativado: "Desativou um usuário",
   usuario_reativado: "Reativou um usuário",
+  usuario_renomeado: "Mudou o nome de um usuário",
+  senha_alterada: "Trocou a própria senha",
+  senha_alteracao_recusada: "Errou a senha atual ao tentar trocar a senha",
   repasse_sincronizado: "Sincronizou repasses",
 };
 
@@ -96,7 +99,7 @@ export function resumoDoEvento(detalhes: unknown): string {
 }
 
 /** Quem fez: o e-mail quando o Auth ainda conhece a pessoa; sem usuário, foi o próprio sistema. */
-export function quemFez(usuarioId: string | null, emails: ReadonlyMap<string, string>): string {
+export function quemFez(usuarioId: string | null, nomes: ReadonlyMap<string, string>): string {
   if (!usuarioId) return "Sistema";
-  return emails.get(usuarioId) || "Usuário removido";
+  return nomes.get(usuarioId) || "Usuário removido";
 }

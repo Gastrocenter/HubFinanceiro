@@ -9,6 +9,7 @@ async function Conteudo() {
   const sessao = await exigirAcesso("gerenciar_usuarios");
   const usuarios: UsuarioNaTela[] = (await lerUsuarios()).map((u) => ({
     usuarioId: u.usuarioId,
+    nome: u.nome,
     email: u.email,
     perfis: u.perfis,
     estado: u.estado,

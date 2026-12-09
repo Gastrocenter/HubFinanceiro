@@ -9,7 +9,10 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import type { Perfil } from "@/dominio/permissoes";
 import {
   bloqueioDeUltimoAdmin,
+  limparNome,
   mensagemDaTrocaDePerfis,
+  nomeDoUsuario,
+  NOME_MAXIMO,
   normalizarPerfis,
   validarNovoUsuario,
 } from "@/admin/usuarios";
@@ -52,6 +55,7 @@ function mensagemDoAuth(erro: { code?: string; message?: string } | null, email:
 export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("gerenciar_usuarios");
   const entrada = validarNovoUsuario({
+    nome: formulario.get("nome"),
     email: formulario.get("email"),
     modo: formulario.get("modo"),
     senha: formulario.get("senha"),
@@ -62,8 +66,13 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
   const db = criarClienteAdmin();
   const { data, error } =
     entrada.modo === "convite"
-      ? await db.auth.admin.inviteUserByEmail(entrada.email, { redirectTo: await enderecoDoConvite() })
-      : await db.auth.admin.createUser({ email: entrada.email, password: entrada.senha!, email_confirm: true });
+      ? await db.auth.admin.inviteUserByEmail(entrada.email, { redirectTo: await enderecoDoConvite(), data: { nome: entrada.nome } })
+      : await db.auth.admin.createUser({
+          email: entrada.email,
+          password: entrada.senha!,
+          email_confirm: true,
+          user_metadata: { nome: entrada.nome },
+        });
   if (error || !data.user) return falha(mensagemDoAuth(error, entrada.email));
 
   // Audita a criação antes dos perfis: se a segunda etapa falhar, o login criado não fica sem rastro.
@@ -72,7 +81,7 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
     acao: entrada.modo === "convite" ? "usuario_convidado" : "usuario_criado",
     entidade: "perfis_usuarios",
     entidadeId: data.user.id,
-    detalhes: { email: entrada.email, perfis: entrada.perfis },
+    detalhes: { nome: entrada.nome, email: entrada.email, perfis: entrada.perfis },
   });
 
   const { error: erroDosPerfis } = await db.rpc("definir_perfis_do_usuario", {
@@ -87,7 +96,10 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
   }
 
   refresh();
-  const feito = entrada.modo === "convite" ? `Convite enviado para ${entrada.email}.` : `${entrada.email} criado, com senha provisória.`;
+  const feito =
+    entrada.modo === "convite"
+      ? `Convite enviado para ${entrada.nome} (${entrada.email}).`
+      : `${entrada.nome} criado, com senha provisória.`;
   return sucesso(
     entrada.perfis.length === 0
       ? `${feito} Sem perfil, a pessoa entra e cai em /sem-acesso: dê um perfil na lista.`
@@ -124,7 +136,7 @@ async function definirPerfis(usuarioId: string, pedidos: Perfil[]): Promise<Resu
   const antes = (data?.antes ?? []) as Perfil[];
   const depois = (data?.depois ?? []) as Perfil[];
   refresh();
-  return sucesso(mensagemDaTrocaDePerfis(antes, depois, alvo.email));
+  return sucesso(mensagemDaTrocaDePerfis(antes, depois, nomeDoUsuario(alvo)));
 }
 
 /**
@@ -139,4 +151,33 @@ export async function salvarPerfis(formulario: FormData): Promise<ResultadoDeAca
 /** Desliga todos os perfis: o login continua, mas a pessoa cai em /sem-acesso no próximo clique. */
 export async function desativarUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
   return definirPerfis(String(formulario.get("usuarioId") ?? ""), []);
+}
+
+/**
+ * Dá ou troca o nome de um usuário. Fica no próprio login (`user_metadata.nome`), sem tabela nova: é por ele que o Hub
+ * chama a pessoa na lista, no menu e na auditoria.
+ */
+export async function renomearUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("gerenciar_usuarios");
+  const usuarioId = String(formulario.get("usuarioId") ?? "");
+  if (!ehUuid(usuarioId)) return falha("Usuário inválido.");
+  const nome = limparNome(formulario.get("nome"));
+  if (!nome) return falha(`Escreva o nome da pessoa (de 2 a ${NOME_MAXIMO} letras).`);
+
+  const alvo = (await lerUsuarios()).find((u) => u.usuarioId === usuarioId);
+  if (!alvo) return falha("Esse usuário não existe mais no login do Hub.");
+  if (alvo.nome === nome) return sucesso("O nome já era esse.");
+
+  const { error } = await criarClienteAdmin().auth.admin.updateUserById(usuarioId, { user_metadata: { nome } });
+  if (error) return falha(`Não foi possível salvar o nome: ${error.message}`);
+
+  await registrarAuditoria({
+    usuarioId: sessao.usuarioId,
+    acao: "usuario_renomeado",
+    entidade: "perfis_usuarios",
+    entidadeId: usuarioId,
+    detalhes: { email: alvo.email, antes: alvo.nome, depois: nome },
+  });
+  refresh();
+  return sucesso(`Nome salvo: ${nome}.`);
 }

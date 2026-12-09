@@ -20,7 +20,22 @@ export function normalizarPerfis(valores: readonly unknown[]): Perfil[] {
 }
 
 /** Um usuário do Hub na lista: quem já tem login e quais perfis (só os ativos). */
-export type UsuarioComPerfis = { usuarioId: string; email: string; perfis: readonly Perfil[] };
+export type UsuarioComPerfis = { usuarioId: string; nome: string | null; email: string; perfis: readonly Perfil[] };
+
+/** Como o Hub chama a pessoa: o nome, e o e-mail só para quem foi criado antes de o nome existir. */
+export const nomeDoUsuario = (u: { nome: string | null; email: string }): string => u.nome ?? u.email;
+
+export const NOME_MAXIMO = 80;
+
+/** O nome como fica gravado: sem espaço sobrando. `null` quando não serve (vazio, curto ou longo demais). */
+export function limparNome(valor: unknown): string | null {
+  const nome = String(valor ?? "").trim().replace(/\s+/g, " ");
+  return nome.length >= 2 && nome.length <= NOME_MAXIMO ? nome : null;
+}
+
+/** O nome guardado no login (`user_metadata.nome`), se houver um que sirva. */
+export const nomeDoLogin = (metadados: Record<string, unknown> | null | undefined): string | null =>
+  typeof metadados?.nome === "string" ? limparNome(metadados.nome) : null;
 
 export type LinhaDePerfil = { perfil: Perfil; ativo: boolean };
 
@@ -34,6 +49,7 @@ export function estadoDoUsuario(linhas: readonly LinhaDePerfil[]): EstadoDoUsuar
 
 export type UsuarioDaLista = {
   usuarioId: string;
+  nome: string | null;
   email: string;
   perfis: Perfil[];
   estado: EstadoDoUsuario;
@@ -41,7 +57,7 @@ export type UsuarioDaLista = {
 };
 
 /** Um login do Auth (`auth.admin.listUsers`), que não conhece os perfis. */
-export type LoginDoAuth = { id: string; email: string; ultimoAcesso: Date | null };
+export type LoginDoAuth = { id: string; nome: string | null; email: string; ultimoAcesso: Date | null };
 
 /** O login vem do Auth e o acesso, de `perfis_usuarios`: um não conhece o outro. */
 export function montarUsuarios(
@@ -60,17 +76,18 @@ export function montarUsuarios(
       const doUsuario = porUsuario.get(login.id) ?? [];
       return {
         usuarioId: login.id,
+        nome: login.nome,
         email: login.email.trim().toLowerCase(),
         perfis: doUsuario.filter((l) => l.ativo).map((l) => l.perfil),
         estado: estadoDoUsuario(doUsuario),
         ultimoAcesso: login.ultimoAcesso,
       };
     })
-    .sort((a, b) => a.email.localeCompare(b.email, "pt-BR"));
+    .sort((a, b) => nomeDoUsuario(a).localeCompare(nomeDoUsuario(b), "pt-BR"));
 }
 
 export type ModoDeCriacao = "convite" | "senha";
-export type NovoUsuarioValido = { ok: true; email: string; modo: ModoDeCriacao; senha?: string; perfis: Perfil[] };
+export type NovoUsuarioValido = { ok: true; nome: string; email: string; modo: ModoDeCriacao; senha?: string; perfis: Perfil[] };
 export type NovoUsuarioInvalido = { ok: false; erro: string };
 
 export const SENHA_MINIMA = 8;
@@ -79,6 +96,7 @@ const ehEmail = (texto: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto);
 
 /** O que o diálogo de novo usuário entrega à action, já limpo e conferido. */
 export function validarNovoUsuario(entrada: {
+  nome: unknown;
   email: unknown;
   modo: unknown;
   senha?: unknown;
@@ -87,17 +105,20 @@ export function validarNovoUsuario(entrada: {
   if (entrada.modo !== "convite" && entrada.modo !== "senha") return { ok: false, erro: "Escolha entre convite e senha." };
   const modo: ModoDeCriacao = entrada.modo;
 
+  const nome = limparNome(entrada.nome);
+  if (!nome) return { ok: false, erro: `Escreva o nome da pessoa (de 2 a ${NOME_MAXIMO} letras).` };
+
   const email = String(entrada.email ?? "").trim().toLowerCase();
   if (!ehEmail(email)) return { ok: false, erro: "Escreva um e-mail válido." };
 
   // Sem perfil é permitido: a pessoa entra e cai em /sem-acesso, e a lista mostra "sem perfil" até o admin dar um.
   const perfis = normalizarPerfis(entrada.perfis);
 
-  if (modo === "convite") return { ok: true, email, modo, perfis };
+  if (modo === "convite") return { ok: true, nome, email, modo, perfis };
 
   const senha = String(entrada.senha ?? "");
   if (senha.length < SENHA_MINIMA) return { ok: false, erro: `A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.` };
-  return { ok: true, email, modo, senha, perfis };
+  return { ok: true, nome, email, modo, senha, perfis };
 }
 
 /**
@@ -124,17 +145,17 @@ const listarPerfis = (perfis: readonly Perfil[]) =>
   [...perfis].sort((a, b) => ORDEM_DOS_PERFIS.indexOf(a) - ORDEM_DOS_PERFIS.indexOf(b)).map(rotuloDoPerfil).join(", ");
 
 /** O que o toast diz depois de salvar: o que entrou, o que saiu, ou que a pessoa ficou sem acesso. */
-export function mensagemDaTrocaDePerfis(antes: readonly Perfil[], depois: readonly Perfil[], email: string): string {
+export function mensagemDaTrocaDePerfis(antes: readonly Perfil[], depois: readonly Perfil[], quem: string): string {
   const entraram = depois.filter((p) => !antes.includes(p));
   const sairam = antes.filter((p) => !depois.includes(p));
 
-  if (depois.length === 0) return `${email} ficou sem acesso ao Hub.`;
-  if (antes.length === 0) return `${email} voltou a ter acesso: ${listarPerfis(depois)}.`;
+  if (depois.length === 0) return `${quem} ficou sem acesso ao Hub.`;
+  if (antes.length === 0) return `${quem} voltou a ter acesso: ${listarPerfis(depois)}.`;
   if (entraram.length === 0 && sairam.length === 0) return "Os perfis já eram esses.";
 
   const partes = [
     entraram.length > 0 ? `+ ${listarPerfis(entraram)}` : "",
     sairam.length > 0 ? `− ${listarPerfis(sairam)}` : "",
   ].filter(Boolean);
-  return `Perfis de ${email}: ${partes.join("; ")}.`;
+  return `Perfis de ${quem}: ${partes.join("; ")}.`;
 }
