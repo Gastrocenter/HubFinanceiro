@@ -159,3 +159,12 @@ export function mensagemDaTrocaDePerfis(antes: readonly Perfil[], depois: readon
   ].filter(Boolean);
   return `Perfis de ${quem}: ${partes.join("; ")}.`;
 }
+
+/**
+ * Excluir um usuário: só o admin (a tela confere `gerenciar_usuarios`), nunca a si mesmo e nunca o último
+ * administrador ativo. Devolve o motivo do bloqueio, ou `null` quando pode.
+ */
+export function bloqueioDeExclusao(usuarios: readonly UsuarioComPerfis[], alvoId: string, meuId: string): string | null {
+  if (alvoId === meuId) return "Você não pode excluir o seu próprio usuário. Peça a outro administrador.";
+  return bloqueioDeUltimoAdmin(usuarios, alvoId, []);
+}

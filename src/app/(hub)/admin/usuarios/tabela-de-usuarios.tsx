@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus, Users } from "lucide-react";
+import { Trash2, UserPlus, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +27,7 @@ import {
   NOME_MAXIMO,
   PERFIS,
   SENHA_MINIMA,
+  bloqueioDeExclusao,
   bloqueioDeUltimoAdmin,
   nomeDoUsuario,
   rotuloDoPerfil,
@@ -34,7 +35,7 @@ import {
   type ModoDeCriacao,
   type UsuarioComPerfis,
 } from "@/admin/usuarios";
-import { criarUsuario, desativarUsuario, renomearUsuario, salvarPerfis } from "./acoes";
+import { criarUsuario, desativarUsuario, excluirUsuario, renomearUsuario, salvarPerfis } from "./acoes";
 
 /** A lista já formatada no servidor: data não atravessa a fronteira como `Date` sem motivo. */
 export type UsuarioNaTela = UsuarioComPerfis & {
@@ -155,6 +156,72 @@ function DesativarAcesso({ usuario }: { usuario: UsuarioNaTela }) {
               </Button>
             </DialogClose>
             <BotaoDeEnvio variant="destructive">Desativar acesso</BotaoDeEnvio>
+          </DialogFooter>
+        </FormularioDeAcao>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Excluir de vez. Para confirmar, a pessoa digita o e-mail de quem sai: é a ação que não tem volta pela tela. Quando
+ * não pode (a si mesmo, último admin), o botão continua lá e o diálogo explica o motivo.
+ */
+function ExcluirUsuario({ usuario, usuarios, meuId }: { usuario: UsuarioNaTela; usuarios: readonly UsuarioNaTela[]; meuId: string }) {
+  const [aberto, setAberto] = useState(false);
+  const [confirmacao, setConfirmacao] = useState("");
+  const bloqueio = bloqueioDeExclusao(usuarios, usuario.usuarioId, meuId);
+
+  return (
+    <Dialog
+      open={aberto}
+      onOpenChange={(v) => {
+        setAberto(v);
+        if (v) setConfirmacao("");
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={`Excluir ${nomeDoUsuario(usuario)}`} title="Excluir usuário">
+          <Trash2 />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <FormularioDeAcao acao={excluirUsuario} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
+          <DialogHeader>
+            <DialogTitle>Excluir {nomeDoUsuario(usuario)}?</DialogTitle>
+            <DialogDescription>
+              A pessoa perde o acesso na hora e o login deixa de existir. O que ela fez continua na auditoria. Para voltar,
+              só criando um usuário novo com o mesmo e-mail.
+            </DialogDescription>
+          </DialogHeader>
+          <input type="hidden" name="usuarioId" value={usuario.usuarioId} />
+          {bloqueio ? (
+            <p className="text-sm text-destructive">{bloqueio}</p>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor={`confirmar-${usuario.usuarioId}`}>
+                Para confirmar, digite o e-mail <span className="font-semibold">{usuario.email}</span>
+              </FieldLabel>
+              <Input
+                id={`confirmar-${usuario.usuarioId}`}
+                autoComplete="off"
+                value={confirmacao}
+                onChange={(e) => setConfirmacao(e.target.value)}
+              />
+            </Field>
+          )}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <BotaoDeEnvio
+              variant="destructive"
+              disabled={bloqueio !== null || confirmacao.trim().toLowerCase() !== usuario.email}
+            >
+              Excluir usuário
+            </BotaoDeEnvio>
           </DialogFooter>
         </FormularioDeAcao>
       </DialogContent>
@@ -414,6 +481,7 @@ export function TabelaDeUsuarios({ usuarios, meuId }: { usuarios: UsuarioNaTela[
                         rotulo={u.estado === "ativo" ? "Perfis" : u.estado === "desativado" ? "Reativar" : "Dar perfis"}
                       />
                       {u.estado === "ativo" && <DesativarAcesso usuario={u} />}
+                      <ExcluirUsuario usuario={u} usuarios={usuarios} meuId={meuId} />
                     </div>
                   </TableCell>
                 </TableRow>

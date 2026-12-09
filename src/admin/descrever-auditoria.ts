@@ -37,6 +37,7 @@ const ACOES: Record<string, string> = {
   usuario_desativado: "Desativou um usuário",
   usuario_reativado: "Reativou um usuário",
   usuario_renomeado: "Mudou o nome de um usuário",
+  usuario_excluido: "Excluiu um usuário",
   senha_alterada: "Trocou a própria senha",
   senha_alteracao_recusada: "Errou a senha atual ao tentar trocar a senha",
   senha_redefinicao_pedida: "Pediu o link de \"Esqueceu a senha?\"",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Perfil } from "@/dominio/permissoes";
 import {
+  bloqueioDeExclusao,
   bloqueioDeUltimoAdmin,
   estadoDoUsuario,
   mensagemDaTrocaDePerfis,
@@ -194,5 +195,22 @@ describe("nome do usuário", () => {
     expect(nomeDoLogin({ nome: 42 })).toBeNull();
     expect(nomeDoLogin(undefined)).toBeNull();
     expect(nomeDoLogin({ nome: " Sabrina  Lima " })).toBe("Sabrina Lima");
+  });
+});
+
+describe("bloqueioDeExclusao", () => {
+  it("ninguém exclui a si mesmo", () => {
+    expect(bloqueioDeExclusao([usuario("a", ["admin"]), usuario("b", ["admin"])], "a", "a")).toBe(
+      "Você não pode excluir o seu próprio usuário. Peça a outro administrador.",
+    );
+  });
+
+  it("o último administrador ativo não pode ser excluído", () => {
+    expect(bloqueioDeExclusao([usuario("a", ["admin"]), usuario("b", ["financeiro"])], "a", "b")).not.toBeNull();
+  });
+
+  it("outro usuário qualquer pode", () => {
+    expect(bloqueioDeExclusao([usuario("a", ["admin"]), usuario("b", ["financeiro"])], "b", "a")).toBeNull();
+    expect(bloqueioDeExclusao([usuario("a", ["admin"]), usuario("b", ["admin"])], "b", "a")).toBeNull();
   });
 });

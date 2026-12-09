@@ -8,6 +8,7 @@ import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import type { Perfil } from "@/dominio/permissoes";
 import {
+  bloqueioDeExclusao,
   bloqueioDeUltimoAdmin,
   limparNome,
   mensagemDaTrocaDePerfis,
@@ -180,4 +181,44 @@ export async function renomearUsuario(formulario: FormData): Promise<ResultadoDe
   });
   refresh();
   return sucesso(`Nome salvo: ${nome}.`);
+}
+
+/**
+ * Exclui o usuário: tira os perfis (pela função do banco, que confere o último admin e audita) e apaga o login com a
+ * exclusão suave do Supabase. O login deixa de existir para entrar e o e-mail fica livre para um cadastro novo, mas o
+ * registro continua: a auditoria (só aceita inserção) e as pendências resolvidas seguem apontando para quem fez.
+ */
+export async function excluirUsuario(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("gerenciar_usuarios");
+  const usuarioId = String(formulario.get("usuarioId") ?? "");
+  if (!ehUuid(usuarioId)) return falha("Usuário inválido.");
+
+  const usuarios = await lerUsuarios();
+  const alvo = usuarios.find((u) => u.usuarioId === usuarioId);
+  if (!alvo) return falha("Esse usuário não existe mais no login do Hub.");
+  const bloqueio = bloqueioDeExclusao(usuarios, usuarioId, sessao.usuarioId);
+  if (bloqueio) return falha(bloqueio);
+
+  const db = criarClienteAdmin();
+  if (alvo.perfis.length > 0) {
+    const { error } = await db.rpc("definir_perfis_do_usuario", { p_usuario: usuarioId, p_perfis: [], p_ator: sessao.usuarioId });
+    if (error) {
+      if (error.code === CODIGO_ULTIMO_ADMIN) return falha("O Hub precisa de pelo menos um administrador ativo.");
+      return falha(`Não foi possível tirar os perfis antes de excluir: ${error.message}`);
+    }
+  }
+
+  // Audita antes de apagar: se o Supabase falhar, fica o rastro de que a pessoa já perdeu o acesso.
+  await registrarAuditoria({
+    usuarioId: sessao.usuarioId,
+    acao: "usuario_excluido",
+    entidade: "perfis_usuarios",
+    entidadeId: usuarioId,
+    detalhes: { nome: alvo.nome, email: alvo.email, perfis: alvo.perfis },
+  });
+
+  const { error } = await db.auth.admin.deleteUser(usuarioId, true);
+  refresh();
+  if (error) return falha(`Os perfis foram tirados, mas o login não foi excluído: ${error.message}`);
+  return sucesso(`${nomeDoUsuario(alvo)} foi excluído do Hub.`);
 }

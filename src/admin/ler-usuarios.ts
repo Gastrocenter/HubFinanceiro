@@ -18,6 +18,8 @@ async function lerLogins(): Promise<LoginDoAuth[]> {
     if (error) throw new Error(`ler usuários do Auth: ${error.message}`);
     const usuarios = data?.users ?? [];
     for (const u of usuarios) {
+      // Excluído pela tela (exclusão suave): o registro fica para a auditoria, mas a pessoa sai da lista.
+      if (u.deleted_at) continue;
       logins.push({
         id: u.id,
         nome: nomeDoLogin(u.user_metadata),
