@@ -1,5 +1,5 @@
 import { arredondarParaCentavos } from "./formatar-reais";
-import type { ValorExato } from "./valor";
+import { negarValor, somarValores, type ValorExato } from "./valor";
 
 /**
  * Indicadores do painel executivo (faturamento, margem, EBITDA, ponto de equilíbrio, ticket, prazo e glosa).
@@ -24,6 +24,15 @@ export type Premissa = { rotulo: string; texto: string };
 /** Um recebimento já baixado, para o prazo médio: quantos dias levou e quanto pesou. */
 export type TempoDeRecebimento = { dias: number; valor: bigint };
 
+/** As linhas do DRE do mês (regime de caixa) de que a margem de contribuição e o ponto de equilíbrio precisam. */
+export type DreDoMes = {
+  receitaOperacional: ValorExato;
+  custosVariaveis: ValorExato;
+  despesasVariaveis: ValorExato;
+  /** As "despesas totais" do DRE. Sem investimento nem retirada. */
+  despesasFixas: ValorExato;
+};
+
 /** O que o banco entrega de um mês. `null` = a fonte não tem o dado (e a tela diz isso, não inventa zero). */
 export type BaseDoMes = {
   mes: string;
@@ -31,12 +40,9 @@ export type BaseDoMes = {
   glosa: ValorExato;
   liquido: ValorExato;
   procedimentos: number;
-  /** Repasse médico do mês (competência): o custo direto de quem produz a receita. */
-  repasse: ValorExato | null;
-  /**
-   * Contas pagas no mês — o `pago` do resultado, que já inclui o repasse pago. Serve de custo total no EBITDA; o
-   * repasse de competência é descontado dele só para separar a parcela variável no ponto de equilíbrio.
-   */
+  /** `null` antes do início do DRE, quando o Hub ainda não tinha as contas da clínica. */
+  dre: DreDoMes | null;
+  /** Contas pagas no mês — o `pago` do resultado, que já inclui o repasse pago. É o custo total do EBITDA. */
   custos: ValorExato | null;
   /** Recebimentos baixados, para o prazo médio. */
   prazos: readonly TempoDeRecebimento[] | null;
@@ -55,14 +61,17 @@ export type IndicadoresDoMes = {
   ticketMedio: bigint | null;
   /** Glosa ÷ bruto. */
   taxaDeGlosa: Percentual | null;
-  repasse: bigint | null;
-  /** (Líquido − repasse) ÷ líquido. */
-  margemBruta: Percentual | null;
+  /** Receita operacional recebida no mês (DRE, caixa): a base da margem de contribuição e do ponto de equilíbrio. */
+  receitaOperacional: bigint | null;
+  /** Receita operacional − custos variáveis − despesas variáveis. A mesma linha do DRE gerencial. */
+  margemDeContribuicao: bigint | null;
+  /** Margem de contribuição ÷ receita operacional. */
+  percentualDeContribuicao: Percentual | null;
   /** EBITDA ÷ líquido. */
   margemLiquida: Percentual | null;
-  /** Líquido − repasse − custos pagos. Sem D&A, juros e tributos classificados. */
+  /** Líquido − custos pagos (que já incluem o repasse). Sem D&A, juros e tributos classificados. */
   ebitda: bigint | null;
-  /** Receita líquida necessária para cobrir o custo fixo do mês. `null` se a margem de contribuição é zero ou negativa. */
+  /** Receita operacional necessária para cobrir a despesa fixa do mês. `null` se a margem é zero ou negativa. */
   pontoDeEquilibrio: bigint | null;
   /** Dias entre vencimento e recebimento, ponderados pelo valor. */
   pmrDias: number | null;
@@ -109,8 +118,9 @@ export function prazoMedio(prazos: readonly TempoDeRecebimento[]): number | null
 
 export const PREMISSAS: readonly Premissa[] = [
   {
-    rotulo: "Margem bruta",
-    texto: "Faturamento líquido menos o repasse médico do mês, sobre o líquido. O repasse é tratado como custo direto.",
+    rotulo: "Margem de contribuição",
+    texto:
+      "Receita operacional menos custos variáveis (repasse, materiais e medicamentos) e despesas variáveis (impostos sobre a venda, taxa de cartão), sobre a receita operacional. É a mesma linha do DRE gerencial, pela data de pagamento e recebimento. Item ainda sem grupo do DRE não entra.",
   },
   {
     rotulo: "Margem líquida",
@@ -125,7 +135,7 @@ export const PREMISSAS: readonly Premissa[] = [
   {
     rotulo: "Ponto de equilíbrio",
     texto:
-      "Custo fixo (contas pagas menos o repasse de competência) dividido pela margem de contribuição (líquido − repasse). Pressupõe o repasse como único custo variável.",
+      "Despesas totais do DRE gerencial (administrativas, pessoal e os outros grupos fixos) divididas pelo percentual da margem de contribuição. Investimento e retirada não entram.",
   },
   {
     rotulo: "Prazo médio de recebimento",
@@ -141,20 +151,25 @@ export function montarIndicadores(base: BaseDoMes): IndicadoresDoMes {
   const bruto = arredondarParaCentavos(base.bruto);
   const liquido = arredondarParaCentavos(base.liquido);
   const glosa = arredondarParaCentavos(base.glosa);
-  const repasse = base.repasse === null ? null : arredondarParaCentavos(base.repasse);
   const custos = base.custos === null ? null : arredondarParaCentavos(base.custos);
 
   const ticketMedio = base.procedimentos > 0 ? dividir(liquido, BigInt(base.procedimentos)) : null;
 
-  // Margem de contribuição em centavos: é ela que define o ponto de equilíbrio, sem passar por percentual.
-  const contribuicao = repasse === null ? null : liquido - repasse;
-  // Custo fixo: o que foi pago menos a parcela variável (repasse). Negativo = o repasse de competência supera o
-  // pago do mês; sem base para separar, o ponto de equilíbrio fica vazio em vez de virar número sem sentido.
-  const custoFixo = custos === null || repasse === null ? null : custos - repasse;
+  // A margem soma exato e arredonda uma vez, como a linha do DRE gerencial: as duas telas mostram o mesmo número.
+  const dre = base.dre;
+  const receitaOperacional = dre && arredondarParaCentavos(dre.receitaOperacional);
+  const margemDeContribuicao =
+    dre &&
+    arredondarParaCentavos(
+      somarValores([dre.receitaOperacional, negarValor(dre.custosVariaveis), negarValor(dre.despesasVariaveis)]),
+    );
+  const despesasFixas = dre && arredondarParaCentavos(dre.despesasFixas);
+  // Sem receita, sem margem positiva ou sem despesa fixa paga não há equilíbrio a calcular: vazio, e não zero.
   const pontoDeEquilibrio =
-    custoFixo === null || contribuicao === null || liquido === 0n || contribuicao <= 0n || custoFixo < 0n
+    receitaOperacional === null || margemDeContribuicao === null || despesasFixas === null ||
+    receitaOperacional <= 0n || margemDeContribuicao <= 0n || despesasFixas <= 0n
       ? null
-      : dividir(custoFixo * liquido, contribuicao);
+      : dividir(despesasFixas * receitaOperacional, margemDeContribuicao);
 
   // EBITDA gerencial: o líquido menos tudo que foi pago no mês (o repasse já está nas contas pagas).
   const ebitda = custos === null ? null : liquido - custos;
@@ -171,8 +186,10 @@ export function montarIndicadores(base: BaseDoMes): IndicadoresDoMes {
     procedimentos: base.procedimentos,
     ticketMedio,
     taxaDeGlosa: percentual(glosa, bruto),
-    repasse,
-    margemBruta: contribuicao === null ? null : percentual(contribuicao, liquido),
+    receitaOperacional,
+    margemDeContribuicao,
+    percentualDeContribuicao:
+      receitaOperacional === null || margemDeContribuicao === null ? null : percentual(margemDeContribuicao, receitaOperacional),
     margemLiquida: ebitda === null ? null : percentual(ebitda, liquido),
     ebitda,
     pontoDeEquilibrio,
@@ -183,8 +200,8 @@ export function montarIndicadores(base: BaseDoMes): IndicadoresDoMes {
   };
 }
 
-/** Quanto da receita líquida o ponto de equilíbrio exige: 0,85 = 85% do líquido já cobre os custos. */
-export function coberturaDoEquilibrio(i: Pick<IndicadoresDoMes, "liquido" | "pontoDeEquilibrio">): number | null {
-  if (i.pontoDeEquilibrio === null || i.liquido === 0n) return null;
-  return Number(i.pontoDeEquilibrio) / Number(i.liquido);
+/** Quanto da receita operacional o ponto de equilíbrio exige: 0,85 = 85% dela já cobre as despesas fixas. */
+export function coberturaDoEquilibrio(i: Pick<IndicadoresDoMes, "receitaOperacional" | "pontoDeEquilibrio">): number | null {
+  if (i.pontoDeEquilibrio === null || !i.receitaOperacional) return null;
+  return Number(i.pontoDeEquilibrio) / Number(i.receitaOperacional);
 }

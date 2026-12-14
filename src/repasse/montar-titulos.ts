@@ -3,11 +3,14 @@ import { somarValores, type ValorExato } from "@/dominio/valor";
 import type { RegistroDeRepasse } from "./ler-repasses";
 
 /** O que um título precisa de cada linha de repasse. */
-export type LinhaDoTitulo = Pick<RegistroDeRepasse, "numeroRepasse" | "nomeProfissional" | "dataRepasse" | "valorRepassadoMedico"> & {
+export type LinhaDoTitulo = Pick<RegistroDeRepasse, "numeroRepasse" | "nomeProfissional" | "dataRepasse" | "valorRepassado"> & {
   profissionalId: number | null;
 };
 
-/** Título a pagar ao profissional: um por (profissional, lote do ProDoctor) — D1. */
+/**
+ * Título de repasse: um por (profissional, lote do ProDoctor) — D1. Negativo quando o profissional deve à clínica: na
+ * Unimed o honorário vai direto para ele, e o lote é o desconto da parte da clínica (issue 44).
+ */
 export type Titulo = {
   numeroRepasse: string;
   nomeProfissional: string;
@@ -15,7 +18,7 @@ export type Titulo = {
   /** Referência do título (D1). */
   dataRepasse: string;
   linhas: number;
-  /** Soma exata de `valorRepassadoMedico` (D2). */
+  /** Soma exata de `valorRepassado` (issue 44). */
   totalExato: ValorExato;
   /** Arredondado uma vez, no total (D-T, ADR-0004). */
   totalCentavos: bigint;
@@ -33,8 +36,8 @@ export function montarTitulos(linhas: readonly LinhaDoTitulo[]): Titulo[] {
     const datas = new Set(grupo.map((l) => l.dataRepasse));
     if (datas.size > 1) throw new Error(`Lote ${primeira.numeroRepasse} com mais de uma dataRepasse: ${[...datas].join(", ")}.`);
     const valores = grupo.map((l) => {
-      if (l.valorRepassadoMedico === null) throw new Error(`Lote ${l.numeroRepasse} com linha sem valorRepassadoMedico.`);
-      return l.valorRepassadoMedico;
+      if (l.valorRepassado === null) throw new Error(`Lote ${l.numeroRepasse} com linha sem valorRepassado.`);
+      return l.valorRepassado;
     });
     const totalExato = somarValores(valores);
     return {

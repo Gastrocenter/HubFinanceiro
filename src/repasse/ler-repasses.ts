@@ -29,8 +29,12 @@ export type RegistroDeRepasse = {
   baseCalculoBruto: ValorExato | null;
   valorImposto: ValorExato | null;
   baseCalculoLiquido: ValorExato | null;
+  /**
+   * O que a clínica acerta com o profissional: positivo é devido a ele; negativo é desconto. Na Unimed o honorário vai
+   * direto ao médico, e este campo é menos a parte da clínica (issue 44).
+   */
   valorRepassado: ValorExato | null;
-  /** O devido ao profissional (D2). */
+  /** A parte do médico na produção, receba ele da clínica ou do convênio. */
   valorRepassadoMedico: ValorExato | null;
   valorRepassadoClinica: ValorExato | null;
 };

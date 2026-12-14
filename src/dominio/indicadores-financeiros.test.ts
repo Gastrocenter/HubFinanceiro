@@ -14,7 +14,12 @@ const base = (over: Partial<BaseDoMes> = {}): BaseDoMes => ({
   glosa: "60000.00",
   liquido: "540000.00",
   procedimentos: 2700,
-  repasse: "270000.00",
+  dre: {
+    receitaOperacional: "500000.00",
+    custosVariaveis: "200000.00",
+    despesasVariaveis: "50000.00",
+    despesasFixas: "180000.00",
+  },
   custos: "450000.00",
   prazos: null,
   profissionaisAtivos: 27,
@@ -78,32 +83,61 @@ describe("montarIndicadores", () => {
     expect(i.ticketMedio).toBe(20_000n); // R$ 200,00
   });
 
-  it("margem bruta é o líquido menos o repasse; EBITDA desconta os custos pagos", () => {
+  it("EBITDA é o líquido menos os custos pagos, e a margem líquida é ele sobre o líquido", () => {
     const i = montarIndicadores(base());
-    expect(i.margemBruta?.texto).toBe("50,0%");
     expect(i.ebitda).toBe(9_000_000n);
     expect(i.margemLiquida?.texto).toBe("16,7%");
   });
 
-  it("ponto de equilíbrio cobre o custo fixo com a margem de contribuição", () => {
-    // (450.000 pagos − 270.000 de repasse) ÷ margem de contribuição 0,5 = 360.000
+  it("margem de contribuição é a receita operacional menos custos e despesas variáveis, sobre ela mesma", () => {
+    // 500.000 − 200.000 − 50.000 = 250.000
+    const i = montarIndicadores(base());
+    expect(i.margemDeContribuicao).toBe(25_000_000n);
+    expect(i.percentualDeContribuicao?.texto).toBe("50,0%");
+  });
+
+  it("soma antes de arredondar: a margem só vira centavos no total", () => {
+    const i = montarIndicadores(
+      base({ dre: { receitaOperacional: "100.00", custosVariaveis: "10.004", despesasVariaveis: "10.004", despesasFixas: "1" } }),
+    );
+    // 79,992 → 79,99; arredondar cada parcela antes daria 80,00
+    expect(i.margemDeContribuicao).toBe(7_999n);
+  });
+
+  it("ponto de equilíbrio é a despesa fixa dividida pela margem de contribuição", () => {
+    // 180.000 ÷ 0,5 = 360.000 de receita operacional
     const i = montarIndicadores(base());
     expect(i.pontoDeEquilibrio).toBe(36_000_000n);
-    expect(coberturaDoEquilibrio(i)).toBeCloseTo(0.667, 3);
+    expect(coberturaDoEquilibrio(i)).toBeCloseTo(0.72, 3);
   });
 
-  it("margem de contribuição negativa não gera ponto de equilíbrio", () => {
-    const i = montarIndicadores(base({ repasse: "600000.00" }));
-    expect(i.margemBruta?.texto).toBe("−11,1%");
+  it("margem de contribuição negativa aparece, mas não gera ponto de equilíbrio", () => {
+    const i = montarIndicadores(
+      base({ dre: { receitaOperacional: "100.00", custosVariaveis: "90.00", despesasVariaveis: "20.00", despesasFixas: "50.00" } }),
+    );
+    expect(i.percentualDeContribuicao?.texto).toBe("−10,0%");
     expect(i.pontoDeEquilibrio).toBeNull();
   });
 
-  it("sem repasse não há margem bruta nem ponto de equilíbrio, mas o EBITDA segue a conta paga", () => {
-    const i = montarIndicadores(base({ repasse: null }));
-    expect(i.margemBruta).toBeNull();
+  it("sem receita operacional ou sem despesa fixa paga não há ponto de equilíbrio", () => {
+    const semReceita = montarIndicadores(
+      base({ dre: { receitaOperacional: "0", custosVariaveis: "10.00", despesasVariaveis: "0", despesasFixas: "50.00" } }),
+    );
+    expect(semReceita.percentualDeContribuicao).toBeNull();
+    expect(semReceita.pontoDeEquilibrio).toBeNull();
+    expect(coberturaDoEquilibrio(semReceita)).toBeNull();
+    const semFixa = montarIndicadores(
+      base({ dre: { receitaOperacional: "100.00", custosVariaveis: "10.00", despesasVariaveis: "0", despesasFixas: "0" } }),
+    );
+    expect(semFixa.pontoDeEquilibrio).toBeNull();
+  });
+
+  it("mês sem DRE não tem margem nem ponto de equilíbrio, mas o EBITDA segue a conta paga", () => {
+    const i = montarIndicadores(base({ dre: null }));
+    expect(i.margemDeContribuicao).toBeNull();
+    expect(i.percentualDeContribuicao).toBeNull();
     expect(i.pontoDeEquilibrio).toBeNull();
     expect(i.ebitda).toBe(9_000_000n);
-    expect(i.margemLiquida?.texto).toBe("16,7%");
   });
 
   it("mês sem procedimento não tem ticket médio", () => {
@@ -115,7 +149,6 @@ describe("montarIndicadores", () => {
     const i = montarIndicadores(base({ custos: null }));
     expect(i.ebitda).toBeNull();
     expect(i.margemLiquida).toBeNull();
-    expect(i.pontoDeEquilibrio).toBeNull();
   });
 
   it("produtividade é procedimento por profissional, e fica nula sem profissionais", () => {

@@ -51,6 +51,24 @@ begin
   exception when raise_exception then
     if sqlerrm not like '%vão juntos%' then raise; end if;
   end;
+  -- Pessoa física: o CPF troca o CNPJ, fica em coluna própria e sai mascarado na auditoria (issue 47).
+  if not public.cpf_valido('52998224725') or public.cpf_valido('52998224724') or public.cpf_valido('11111111111') then
+    raise exception 'cpf_valido errado';
+  end if;
+  if not public.definir_pj_do_profissional(v_medico, '529.982.247-25', 'Médico Teste', null) then raise exception 'não gravou o CPF'; end if;
+  if not exists (select 1 from public.profissionais where id = v_medico and cpf = '52998224725' and cnpj is null) then
+    raise exception 'CPF na coluna errada';
+  end if;
+  if (select detalhes -> 'depois' ->> 'cpf' from public.auditoria where acao = 'pj_do_medico_alterado' order by id desc limit 1)
+     is distinct from '***.982.247-**' then
+    raise exception 'CPF sem máscara na auditoria';
+  end if;
+  begin
+    perform public.definir_pj_do_profissional(v_medico, '52998224724', 'X', null);
+    raise exception 'aceitou CPF errado';
+  exception when others then
+    if sqlerrm = 'aceitou CPF errado' then raise; end if;
+  end;
   if not public.definir_pj_do_profissional(v_medico, null, null, null) then raise exception 'não apagou o PJ'; end if;
 
   -- Categoria do Omie: só lançável e do lado certo. Plano de teste próprio nos dois apps.

@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { saldosDoMes, totalAPagar, type TituloDoHistorico } from "./saldo";
+
+const t = (mes: string, centavos: string, nome = "Dr. A", id: number | null = 1): TituloDoHistorico => ({
+  mes, profissional_id: id, nome, total_centavos: centavos,
+});
+const A = "id:1";
+
+describe("saldosDoMes", () => {
+  it("desconto menor que o repasse do mês sai do próprio mês", () => {
+    expect(saldosDoMes([t("2026-10", "10000"), t("2026-10", "-3000")], "2026-10").get(A)).toEqual({
+      nome: "Dr. A", anterior: 0n, doMes: 7000n, aPagar: 7000n, paraOProximo: 0n,
+    });
+  });
+
+  it("desconto maior que o repasse vira débito e nada é pago", () => {
+    expect(saldosDoMes([t("2026-10", "-3000")], "2026-10").get(A)).toMatchObject({ aPagar: 0n, paraOProximo: -3000n });
+  });
+
+  it("o débito atravessa os meses até o médico ter o que receber", () => {
+    const titulos = [t("2026-08", "-3000"), t("2026-09", "-500"), t("2026-11", "1000"), t("2026-12", "9000")];
+    expect(saldosDoMes(titulos, "2026-09").get(A)).toMatchObject({ anterior: -3000n, aPagar: 0n, paraOProximo: -3500n });
+    // Outubro sem título: o médico continua na lista, com o débito parado.
+    expect(saldosDoMes(titulos, "2026-10").get(A)).toMatchObject({ anterior: -3500n, doMes: 0n, aPagar: 0n, paraOProximo: -3500n });
+    expect(saldosDoMes(titulos, "2026-11").get(A)).toMatchObject({ anterior: -3500n, aPagar: 0n, paraOProximo: -2500n });
+    expect(saldosDoMes(titulos, "2026-12").get(A)).toMatchObject({ anterior: -2500n, aPagar: 6500n, paraOProximo: 0n });
+  });
+
+  it("repasse positivo é pago no mês e não vira crédito para abater débito futuro", () => {
+    const titulos = [t("2026-09", "9000"), t("2026-10", "-3000")];
+    expect(saldosDoMes(titulos, "2026-10").get(A)).toMatchObject({ anterior: 0n, aPagar: 0n, paraOProximo: -3000n });
+  });
+
+  it("ignora meses futuros, não depende da ordem e separa os profissionais", () => {
+    const titulos = [t("2026-11", "99999"), t("2026-10", "500"), t("2026-09", "-200"), t("2026-10", "700", "Dra. B", null)];
+    const s = saldosDoMes(titulos, "2026-10");
+    expect(s.get(A)).toMatchObject({ anterior: -200n, aPagar: 300n });
+    expect(s.get("nome:Dra. B")).toMatchObject({ aPagar: 700n });
+    expect(totalAPagar(s)).toBe(1000n);
+  });
+
+  it("quem já quitou e não tem título no mês não aparece", () => {
+    expect(saldosDoMes([t("2026-09", "100")], "2026-10").size).toBe(0);
+  });
+});

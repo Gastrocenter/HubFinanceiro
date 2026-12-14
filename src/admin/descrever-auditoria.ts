@@ -17,7 +17,7 @@ const ACOES: Record<string, string> = {
   grupo_do_dre_alterado: "Mudou o grupo do DRE de um item",
   itens_sem_categoria_conferidos: "Conferiu os itens sem categoria",
   unidade_do_convenio_alterada: "Mudou a unidade de um convênio",
-  pj_do_medico_alterado: "Mudou o CNPJ de um médico PJ",
+  pj_do_medico_alterado: "Mudou o CNPJ ou CPF de repasse de um médico",
   cadastro_do_omie_ligado: "Ligou um cadastro ao Omie",
   cadastro_criado_no_omie: "Criou um cadastro no Omie",
   departamento_do_omie_alterado: "Mudou o departamento do Omie de uma unidade",

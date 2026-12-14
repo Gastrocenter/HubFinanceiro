@@ -11,9 +11,11 @@ import type { RealizadoDoMes } from "@/contas/entradas-e-saidas";
 import type { CategoriaRealizada } from "@/contas/cascata";
 import type { LinhaDeConta } from "@/contas/consultar-contas";
 import type { ContaEmAberto } from "@/painel/acoes";
+import { INICIO_DO_DRE } from "@/dre/dre";
 import { lerTudo } from "@/lib/ler-tudo";
 import { totaisDaReceita, type LinhaDoResumoDeReceita, type TotaisDaReceita } from "@/receita/totais-da-receita";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { lerDre } from "../dre/dados";
 
 /** "2026-11": o mês de hoje no fuso da clínica, para marcar o mês que ainda está em andamento. */
 export const mesCorrente = () => mesDe(hojeEmSaoPaulo());
@@ -133,13 +135,6 @@ export async function contarPendenciasPorTipo(): Promise<{ todas: number; semCat
   return { todas, semCategoria };
 }
 
-/** Centavos inteiros em texto ("450000") para o valor exato em reais ("4500.00"). Só texto, sem `number`. */
-function centavosComoReais(centavos: string): string {
-  const negativo = centavos.startsWith("-");
-  const digitos = centavos.replace("-", "").padStart(3, "0");
-  return `${negativo ? "-" : ""}${digitos.slice(0, -2)}.${digitos.slice(-2)}`;
-}
-
 /** Dias de calendário entre duas datas ISO ("2026-11-10" → "2026-11-20" = 10), em UTC para não sofrer fuso. */
 const diasEntre = (de: string, ate: string) =>
   Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
@@ -183,14 +178,15 @@ export const lerPrazosDoMes = cache(async (mes: string, aba: Aba): Promise<Tempo
 });
 
 /**
- * Os indicadores do mês e da aba, juntando as fontes que o Hub já tem: receita (competência), repasse (competência),
- * contas pagas (caixa, sem investimento e retirada) e recebimentos (para o prazo médio). O que não tem fonte — a
+ * Os indicadores do mês e da aba, juntando as fontes que o Hub já tem: receita (competência), DRE
+ * gerencial (caixa, para a margem de contribuição e o ponto de equilíbrio), contas pagas (caixa, sem investimento e
+ * retirada) e recebimentos (para o prazo médio). O que não tem fonte — a
  * ocupação — chega como `null` em vez de estimativa.
  */
 export const lerIndicadoresDoMes = cache(async (mes: string, aba: Aba): Promise<IndicadoresDoMes> => {
-  const [receita, repasse, categorias, prazos, profissionais] = await Promise.all([
+  const [receita, dre, categorias, prazos, profissionais] = await Promise.all([
     lerReceitaDoMes(mes, aba),
-    lerRepasseDoMes(mes, aba),
+    mes < INICIO_DO_DRE ? null : lerDre(aba, [mes]),
     lerRealizadoPorCategoria(mes, aba),
     lerPrazosDoMes(mes, aba),
     lerProfissionaisDoMes(mes, aba),
@@ -205,7 +201,12 @@ export const lerIndicadoresDoMes = cache(async (mes: string, aba: Aba): Promise<
     glosa: receita.glosa,
     liquido: receita.liquido,
     procedimentos: receita.procedimentos,
-    repasse: repasse.titulos === 0 ? null : centavosComoReais(repasse.centavos),
+    dre: dre && {
+      receitaOperacional: dre.receitaOperacional[mes],
+      custosVariaveis: dre.custosVariaveis[mes],
+      despesasVariaveis: dre.despesasVariaveis[mes],
+      despesasFixas: dre.despesasTotais[mes],
+    },
     custos: custos.length === 0 ? null : somarValores(custos),
     prazos,
     profissionaisAtivos: profissionais === 0 ? null : profissionais,

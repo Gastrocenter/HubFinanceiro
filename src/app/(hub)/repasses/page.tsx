@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { cn } from "cn";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { formatarData as dataBr } from "@/dominio/formatar-data";
@@ -9,18 +10,17 @@ import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-perio
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { AlertTriangle, CalendarClock, CircleCheck, Download, HandCoins } from "lucide-react";
+import { AlertTriangle, CalendarClock, CircleCheck, CircleMinus, Download, HandCoins } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
-import { chaveDoProfissional } from "@/medicos/ranking";
+import { totalAnterior, totalAPagar, totalParaOProximo } from "@/repasses/saldo";
 import {
   ROTULO_DA_SITUACAO,
-  situacaoDoProfissional,
   totaisPorSituacao,
   type SituacaoDoRepasse,
 } from "@/repasses/situacao";
-import { lerResumoDeRepasses, lerTitulosComSituacao } from "./dados";
+import { lerRepassePorProfissional, lerResumoDeRepasses, lerSaldosDoMes, lerTitulosComSituacao } from "./dados";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status, type Tom } from "@/components/status";
 import { Vazio } from "@/components/vazio";
@@ -34,7 +34,7 @@ type ARepassar = {
   mes_mais_antigo: string;
 };
 
-const TOM_DA_SITUACAO: Record<SituacaoDoRepasse | "parcial", Tom> = { pago: "sucesso", a_pagar: "info", sem_conta: "atencao", parcial: "neutro" };
+const TOM_DA_SITUACAO: Record<SituacaoDoRepasse | "parcial", Tom> = { pago: "sucesso", a_pagar: "info", sem_conta: "atencao", desconto: "neutro", parcial: "neutro" };
 
 function EtiquetaDeSituacao({ situacao }: { situacao: SituacaoDoRepasse | "parcial" | null }) {
   if (situacao === null) return null;
@@ -56,6 +56,22 @@ function Nome({ nome, id, ehMedico }: { nome: string; id: number | null; ehMedic
       {id === null && <Status tom="erro" className="ml-2" title="Sem profissional no de-para">sem de-para</Status>}
       {ehMedico === false && <Status tom="neutro" className="ml-2">não é médico</Status>}
     </>
+  );
+}
+
+/** Uma célula de dinheiro: zero apagado e negativo em destaque, para o desconto e o débito saltarem à vista. */
+function Valor({ centavos, forte }: { centavos: bigint; forte?: boolean }) {
+  return (
+    <TableCell
+      className={cn(
+        "text-right tabular-nums",
+        centavos < 0n && "text-destructive",
+        centavos === 0n && "text-muted-foreground",
+        forte && "font-semibold",
+      )}
+    >
+      {formatarCentavos(centavos)}
+    </TableCell>
   );
 }
 
@@ -81,6 +97,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             Lotes do ProDoctor pela data do repasse. Um título por profissional e lote, com o valor calculado pelo ProDoctor e
             arredondado uma vez no total do título. Numa aba de unidade, o título entra só com os convênios dela.
+            Na Unimed o honorário vai direto ao médico, então o lote entra como desconto: é a parte da clínica.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -122,24 +139,29 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 }
 
 /**
- * O mês de repasse no layout do finora (issue 37): devido, pago, a pagar e sem conta; a tabela por profissional com a
- * situação e o demonstrativo; por unidade (em Todas) e os títulos.
+ * O mês de repasse no layout do finora (issue 37): líquido, pago, a pagar, sem conta e a descontar; a tabela por
+ * profissional com o desconto, o débito entre meses (issue 44), a situação e o demonstrativo; por unidade (em Todas) e
+ * os títulos.
  */
 async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
-  const [linhas, titulos] = await Promise.all([lerResumoDeRepasses(mes, aba), lerTitulosComSituacao(mes, aba)]);
+  const [linhas, titulos, profissionais, saldos] = await Promise.all([
+    lerResumoDeRepasses(mes, aba),
+    lerTitulosComSituacao(mes, aba),
+    lerRepassePorProfissional(mes, aba),
+    // O acerto com o médico é um só: o débito entre meses só aparece em Todas.
+    aba === "todas" ? lerSaldosDoMes(mes) : null,
+  ]);
   const total = linhas.find((l) => l.agrupamento === "total");
   // A ordem (maior valor primeiro) vem do banco, em numeric exato.
   const unidades = linhas.filter((l) => l.agrupamento === "unidade");
-  const profissionais = linhas.filter((l) => l.agrupamento === "profissional");
   const situacoes = totaisPorSituacao(titulos);
-  const doProfissional = (l: { profissional_id: number | null; nome: string }) =>
-    situacaoDoProfissional(titulos.filter((t) => chaveDoProfissional(t.profissional_id, t.nome) === chaveDoProfissional(l.profissional_id, l.nome)));
-  const semLigacao = situacoes.sem_conta === situacoes.devido && situacoes.devido > 0n;
+  const aRepassar = situacoes.liquido - situacoes.desconto;
+  const semLigacao = situacoes.sem_conta === aRepassar && aRepassar > 0n;
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <BlocoDoMes fundo="escuro" titulo="Devido" Icone={HandCoins} valor={formatarCentavos(situacoes.devido)}>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <BlocoDoMes fundo="escuro" titulo="Líquido do mês" Icone={HandCoins} valor={formatarCentavos(situacoes.liquido)}>
           {total?.titulos ?? 0} títulos · {total?.linhas ?? 0} procedimentos
         </BlocoDoMes>
         <BlocoDoMes fundo="rosa" titulo="Pago" Icone={CircleCheck} valor={formatarCentavos(situacoes.pago)}>
@@ -150,6 +172,9 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
         </BlocoDoMes>
         <BlocoDoMes fundo="amarelo" titulo="Sem conta" Icone={AlertTriangle} valor={formatarCentavos(situacoes.sem_conta)}>
           Lotes sem conta a pagar ligada no ProDoctor
+        </BlocoDoMes>
+        <BlocoDoMes fundo="oliva" titulo="A descontar" Icone={CircleMinus} valor={formatarCentavos(situacoes.desconto)}>
+          Parte da clínica no que o médico recebeu direto do convênio
         </BlocoDoMes>
       </div>
       {semLigacao && (
@@ -170,27 +195,49 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                 <TableHead>Profissional</TableHead>
                 <TableHead className="text-right">Títulos</TableHead>
                 <TableHead className="text-right">Proced.</TableHead>
-                <TableHead className="text-right">Devido</TableHead>
+                <TableHead className="text-right">A repassar</TableHead>
+                <TableHead className="text-right">A descontar</TableHead>
+                {saldos ? (
+                  <>
+                    <TableHead className="text-right">Débito anterior</TableHead>
+                    <TableHead className="text-right">Valor a pagar</TableHead>
+                    <TableHead className="text-right">Débito p/ próximo mês</TableHead>
+                  </>
+                ) : (
+                  <TableHead className="text-right">Líquido do mês</TableHead>
+                )}
                 <TableHead>Situação</TableHead>
                 <TableHead className="text-right">Demonstrativo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {profissionais.map((l) => (
-                <TableRow key={chaveDoProfissional(l.profissional_id, l.nome)}>
+                <TableRow key={l.chave}>
                   <TableCell>
                     <Nome nome={l.nome} id={l.profissional_id} ehMedico={l.eh_medico} />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{l.titulos}</TableCell>
                   <TableCell className="text-right tabular-nums">{l.linhas}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarCentavos(l.total_centavos)}</TableCell>
+                  <Valor centavos={l.aRepassar} />
+                  <Valor centavos={l.desconto} />
+                  {saldos ? (
+                    <>
+                      <Valor centavos={l.saldo?.anterior ?? 0n} />
+                      <Valor centavos={l.saldo?.aPagar ?? 0n} forte />
+                      <Valor centavos={l.saldo?.paraOProximo ?? 0n} />
+                    </>
+                  ) : (
+                    <Valor centavos={l.aRepassar + l.desconto} forte />
+                  )}
                   <TableCell>
-                    <EtiquetaDeSituacao situacao={doProfissional(l)} />
+                    <EtiquetaDeSituacao situacao={l.situacao} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <a href={linkDoDemonstrativo(mes, aba, l)} className="text-sm underline" download>
-                      CSV
-                    </a>
+                    {l.titulos > 0 && (
+                      <a href={linkDoDemonstrativo(mes, aba, l)} className="text-sm underline" download>
+                        CSV
+                      </a>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -201,13 +248,28 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                   <TableCell>Total</TableCell>
                   <TableCell className="text-right tabular-nums">{total.titulos}</TableCell>
                   <TableCell className="text-right tabular-nums">{total.linhas}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarCentavos(total.total_centavos)}</TableCell>
+                  <Valor centavos={aRepassar} />
+                  <Valor centavos={situacoes.desconto} />
+                  {saldos ? (
+                    <>
+                      <Valor centavos={totalAnterior(saldos)} />
+                      <Valor centavos={totalAPagar(saldos)} />
+                      <Valor centavos={totalParaOProximo(saldos)} />
+                    </>
+                  ) : (
+                    <Valor centavos={situacoes.liquido} />
+                  )}
                   <TableCell colSpan={2} />
                 </TableRow>
               </TableFooter>
             )}
           </Table>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {saldos
+            ? "Quando o desconto passa do que o médico tem a receber, o débito fica para os meses seguintes. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
+            : "O débito que passa de um mês para o outro soma as duas unidades: veja na aba Todas."}
+        </p>
       </section>
 
       {/* Só em Todas (o banco só devolve aí): numa aba de unidade seria uma linha só. */}
@@ -221,7 +283,7 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                   <TableHead>Unidade</TableHead>
                   <TableHead className="text-right">Títulos</TableHead>
                   <TableHead className="text-right">Proced.</TableHead>
-                  <TableHead className="text-right">Devido</TableHead>
+                  <TableHead className="text-right">Líquido do mês</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

@@ -66,7 +66,7 @@ async function Painel({ convenio, mes, hoje, verRepasse }: { convenio: Convenio;
           valor={verRepasse && atual ? formatarCentavos(margemCentavos(atual.bruto, atual.glosa, BigInt(atual.repasse_centavos))) : "—"}
         >
           {verRepasse
-            ? `Produzido − glosa − repasse de ${formatarCentavos(atual?.repasse_centavos ?? "0")} dos lotes do mês`
+            ? `Produzido − glosa − parte do médico, ${formatarCentavos(atual?.repasse_centavos ?? "0")} nos lotes do mês`
             : "Seu perfil não vê a tela de repasses."}
         </BlocoDoMes>
       </div>

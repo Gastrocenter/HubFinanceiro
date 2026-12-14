@@ -4,7 +4,7 @@ import { formatarData } from "@/dominio/formatar-data";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { diferencasDaOrigem, motivoParaNaoEnviar, type TituloDaFila } from "@/omie/envio";
+import { diferencasDaOrigem, motivoParaNaoEnviar, nomeNaFila, type TituloDaFila } from "@/omie/envio";
 import { lerFilaDoOmie } from "@/omie/repositorio-do-envio";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Pilulas } from "@/components/pilulas";
@@ -31,7 +31,7 @@ function paraLinha(t: TituloDaFila): LinhaDaFila {
     vencimento: t.vencimento,
     vencimentoTexto: formatarData(t.vencimento),
     numeros: (t.numeros ?? []).join(", ") || "—",
-    cliente: t.cliente_nome ?? "—",
+    cliente: nomeNaFila(t),
     item: t.item ?? "—",
     valor: t.valor,
     situacao: t.situacao as LinhaDaFila["situacao"],

@@ -4,6 +4,7 @@ import {
   codigoDoTitulo,
   diferencasDaOrigem,
   motivoParaNaoEnviar,
+  nomeNaFila,
   pedidoDoCliente,
   pedidoDoTitulo,
   resumoDoEnvio,
@@ -110,6 +111,16 @@ describe("repasse médico (issue 27)", () => {
     expect(p.codigo_cliente_fornecedor_integracao).toBe("HUB-MEDICO-7");
   });
 
+  it("pago à EquipeDoc, diz de qual médico é: na observação e na fila (issue 46)", () => {
+    const t = repasse({ cliente_nome: "EquipeDoc Teste Ltda", cliente_codigo_omie: "77", origem: { medico: "Dr. Teste" } });
+    expect(pedidoDoTitulo(t)).toMatchObject({
+      codigo_cliente_fornecedor: 77,
+      observacao: "Hub: repasse médico de Dr. Teste, lote 815 do ProDoctor.",
+    });
+    expect(nomeNaFila(t)).toBe("EquipeDoc Teste Ltda · Dr. Teste");
+    expect(nomeNaFila(repasse({ cliente_nome: "Dr. Teste", origem: { medico: "Dr. Teste" } }))).toBe("Dr. Teste");
+  });
+
   it("cria o cadastro do médico PJ com o CNPJ do Hub, na máscara do Omie", () => {
     expect(pedidoDoCliente(repasse())).toEqual({
       codigo_cliente_integracao: "HUB-MEDICO-7",
@@ -119,11 +130,12 @@ describe("repasse médico (issue 27)", () => {
       tags: [{ tag: "Fornecedor" }],
     });
     expect(pedidoDoCliente(repasse({ cliente_documento: "12ABC34501DE35" })).cnpj_cpf).toBe("12.ABC.345/01DE-35");
+    expect(pedidoDoCliente(repasse({ cliente_documento: "52998224725" })).cnpj_cpf).toBe("529.982.247-25");
   });
 
   it("médico sem CNPJ fica bloqueado com o motivo", () => {
     expect(motivoParaNaoEnviar(repasse({ cliente_documento: null, bloqueios: ["medico_sem_pj"] }))).toBe(
-      "Médico sem CNPJ e razão social no Hub.",
+      "Médico sem CNPJ ou CPF no Hub.",
     );
   });
 

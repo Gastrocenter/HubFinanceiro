@@ -15,7 +15,7 @@ begin
     {"codigo_local":"1","conta":"D","linha":"1","data":"1999-01-08","valor_total":"999","nao_repassar":true}]}$j$);
   perform public.aplicar_mes_de_repasses('TESTE_R7', '1999-03', $j${
     "gravar": [{"codigo_local":"1","conta":"A","linha":"1","numero_repasse":"R7-1","data_repasse":"1999-03-10","data":"1999-01-05",
-                "nome_profissional_origem":"Dra. R7","valor_repassado_medico":"88.244"}],
+                "nome_profissional_origem":"Dra. R7","valor_repassado":"88.244"}],
     "titulos": [
       {"numero_repasse":"R7-1","nome_profissional_origem":"Dra. R7","data_repasse":"1999-03-10","linhas":1,"total_exato":"88.244","total_centavos":8824},
       {"numero_repasse":"R7-2","nome_profissional_origem":"Dra. R7","data_repasse":"1999-03-20","linhas":1,"total_exato":"0.005","total_centavos":1}]}$j$);

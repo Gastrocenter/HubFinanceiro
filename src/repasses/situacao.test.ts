@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comSituacao, planilhaDoDemonstrativo, planilhaDosRepasses, situacaoDoProfissional, totaisPorSituacao, type TituloDeRepasse } from "./situacao";
+import { aRepassarEDescontar, comSituacao, planilhaDoDemonstrativo, planilhaDosRepasses, situacaoDoProfissional, totaisPorSituacao, type TituloDeRepasse } from "./situacao";
 
 const titulo = (t: Partial<TituloDeRepasse>): TituloDeRepasse => ({
   numero_repasse: "8000", data_repasse: "2026-11-10", profissional_id: 1, nome: "Dra. A", linhas: 1, total_centavos: "100", ...t,
@@ -25,15 +25,28 @@ describe("situação dos títulos", () => {
     expect(s[2].pagoEm).toBeNull();
   });
 
-  it("pago + a pagar + sem conta = devido", () => {
+  it("pago + a pagar + sem conta = líquido, quando não há desconto", () => {
     const t = totaisPorSituacao(comSituacao(titulos, lotes));
-    expect(t).toEqual({ devido: 1600n, pago: 1250n, a_pagar: 300n, sem_conta: 50n });
-    expect(t.pago + t.a_pagar + t.sem_conta).toBe(t.devido);
+    expect(t).toEqual({ liquido: 1600n, pago: 1250n, a_pagar: 300n, sem_conta: 50n, desconto: 0n });
+    expect(t.pago + t.a_pagar + t.sem_conta).toBe(t.liquido);
   });
 
   it("sem nenhuma conta ligada (o caso de hoje), tudo é sem conta", () => {
     const t = totaisPorSituacao(comSituacao(titulos, []));
-    expect(t.sem_conta).toBe(t.devido);
+    expect(t.sem_conta).toBe(t.liquido);
+  });
+
+  it("título negativo é desconto, mesmo com conta no lote, e abate do líquido (issue 44)", () => {
+    const s = comSituacao([...titulos, titulo({ numero_repasse: "8000", total_centavos: "-400" })], lotes);
+    expect(s.at(-1)).toMatchObject({ situacao: "desconto", pagoEm: null });
+    expect(totaisPorSituacao(s)).toMatchObject({ liquido: 1200n, pago: 1250n, desconto: -400n });
+    expect(aRepassarEDescontar(s)).toEqual({ aRepassar: 1600n, desconto: -400n });
+  });
+
+  it("o desconto só vira a situação do profissional quando é tudo o que ele tem", () => {
+    const desconto = titulo({ numero_repasse: "8009", total_centavos: "-400" });
+    expect(situacaoDoProfissional(comSituacao([desconto], lotes))).toBe("desconto");
+    expect(situacaoDoProfissional(comSituacao([titulo({ numero_repasse: "8000" }), desconto], lotes))).toBe("pago");
   });
 
   it("profissional com títulos em situações diferentes fica parcial", () => {
@@ -59,8 +72,14 @@ describe("planilhas do repasse", () => {
     expect(p.colunas.some((c) => /paciente/i.test(c))).toBe(false);
   });
 
-  it("a tabela leva a situação por extenso", () => {
-    const p = planilhaDosRepasses([{ nome: "Dra. A", titulos: 2, linhas: 5, total_centavos: "12345", situacao: "sem_conta" }]);
-    expect(p.linhas).toEqual([["Dra. A", "2", "5", "123,45", "Sem conta"]]);
+  it("a tabela leva o desconto, o saldo entre meses e a situação por extenso", () => {
+    const linha = { nome: "Dra. A", titulos: 2, linhas: 5, aRepassar: 12345n, desconto: -2000n, situacao: "sem_conta" as const };
+    const saldo = { nome: "Dra. A", anterior: -345n, doMes: 10345n, aPagar: 10000n, paraOProximo: 0n };
+    const p = planilhaDosRepasses([{ ...linha, saldo }, { ...linha, saldo: null }]);
+    expect(p.linhas).toEqual([
+      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "-3,45", "100,00", "0,00", "Sem conta"],
+      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "", "", "", "Sem conta"],
+    ]);
+    expect(p.linhas.every((l) => l.length === p.colunas.length)).toBe(true);
   });
 });

@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatarCnpj, LIMITE_DA_RAZAO_SOCIAL } from "@/cadastros/cnpj";
+import { formatarDocumento, LIMITE_DA_RAZAO_SOCIAL } from "@/cadastros/documento";
 import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
 import { Status, type Tom } from "@/components/status";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import type { SinaisComSugestao } from "@/cadastros/sinais";
 import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
 import { ROTULO_DA_ABA } from "@/dominio/selecao";
-import { definirPjDoMedico, definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
+import { definirRecebedorDoMedico, definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
 
 /** Uma linha do de-para pronta para a tela; a situação já vem decidida do servidor. */
 export type LinhaDeCadastro = {
@@ -26,57 +26,57 @@ export type LinhaDeCadastro = {
   medico: boolean | null;
   /** Só para convênio (issue 13). */
   unidade: UnidadeDoConvenio;
-  /** Só para profissional: o PJ que recebe o repasse no Omie (issue 25). */
+  /** Só para profissional: quem recebe o repasse no Omie, por CNPJ ou CPF (issues 25 e 47). */
   profissionalId?: number | null;
-  pj?: { cnpj: string; razaoSocial: string } | null;
+  recebedor?: { documento: string; nome: string } | null;
 };
 
-/** CNPJ e razão social do médico PJ: sem eles, o repasse dele não pode ir ao Omie (issue 27). */
-function PjDoMedico({ linha }: { linha: LinhaDeCadastro }) {
+/** O CNPJ ou CPF de quem recebe o repasse: sem ele, o repasse do médico não pode ir ao Omie (issue 27). */
+function RecebedorDoMedico({ linha }: { linha: LinhaDeCadastro }) {
   const [aberto, setAberto] = useState(false);
   if (linha.medico !== true || !linha.profissionalId) return <span className="text-muted-foreground/70">—</span>;
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <div className="flex min-w-40 flex-col items-start gap-1 text-xs whitespace-normal">
-        {linha.pj ? (
+        {linha.recebedor ? (
           <>
-            <span className="font-mono">{formatarCnpj(linha.pj.cnpj)}</span>
-            <span className="text-muted-foreground">{linha.pj.razaoSocial}</span>
+            <span className="font-mono">{formatarDocumento(linha.recebedor.documento)}</span>
+            <span className="text-muted-foreground">{linha.recebedor.nome}</span>
           </>
         ) : (
-          <Status tom="atencao">Sem PJ</Status>
+          <Status tom="atencao">Sem CNPJ ou CPF</Status>
         )}
         <DialogTrigger asChild>
-          <Button variant="outline" size="sm" aria-label={`PJ de ${linha.nome}`}>
-            {linha.pj ? "Trocar PJ" : "Cadastrar PJ"}
+          <Button variant="outline" size="sm" aria-label={`CNPJ ou CPF de ${linha.nome}`}>
+            {linha.recebedor ? "Trocar" : "Cadastrar"}
           </Button>
         </DialogTrigger>
       </div>
       <DialogContent className="sm:max-w-md">
-        <FormularioDeAcao acao={definirPjDoMedico} aoConcluir={() => setAberto(false)} className="flex flex-col gap-4">
+        <FormularioDeAcao acao={definirRecebedorDoMedico} aoConcluir={() => setAberto(false)} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>PJ do médico</DialogTitle>
+            <DialogTitle>Quem recebe o repasse</DialogTitle>
             <DialogDescription>
-              {linha.nome}. É o fornecedor do repasse no Omie. Deixe os dois campos vazios para apagar.
+              {linha.nome}. Use o CNPJ da empresa (ou do grupo, como a EquipeDoc) ou o CPF do médico. É o fornecedor do repasse no Omie. Deixe os dois campos vazios para apagar.
             </DialogDescription>
           </DialogHeader>
           <input type="hidden" name="profissional" value={linha.profissionalId} />
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`cnpj-${linha.id}`}>CNPJ</Label>
+            <Label htmlFor={`documento-${linha.id}`}>CNPJ ou CPF</Label>
             <Input
-              id={`cnpj-${linha.id}`}
-              name="cnpj"
-              defaultValue={linha.pj ? formatarCnpj(linha.pj.cnpj) : ""}
-              placeholder="00.000.000/0000-00"
+              id={`documento-${linha.id}`}
+              name="documento"
+              defaultValue={linha.recebedor ? formatarDocumento(linha.recebedor.documento) : ""}
+              placeholder="00.000.000/0000-00 ou 000.000.000-00"
               autoComplete="off"
               spellCheck={false}
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`razao-${linha.id}`}>Razão social</Label>
-            <Input id={`razao-${linha.id}`} name="razao_social" defaultValue={linha.pj?.razaoSocial ?? ""} maxLength={LIMITE_DA_RAZAO_SOCIAL} />
+            <Label htmlFor={`razao-${linha.id}`}>Razão social ou nome completo</Label>
+            <Input id={`razao-${linha.id}`} name="nome" defaultValue={linha.recebedor?.nome ?? ""} maxLength={LIMITE_DA_RAZAO_SOCIAL} />
           </div>
-          <p className="text-xs text-muted-foreground">O CNPJ é conferido pelos dígitos verificadores. Fica no log de auditoria com o seu usuário.</p>
+          <p className="text-xs text-muted-foreground">O número é conferido pelos dígitos verificadores. A mudança fica no log de auditoria com o seu usuário; o CPF aparece lá com parte escondida.</p>
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="ghost">
@@ -211,12 +211,12 @@ const colunasDeProfissional = c.columns([
     cell: ({ row }) => <Sinais sinais={row.original.sinais} />,
   }),
   c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoDeProfissional linha={row.original} /> }),
-  c.accessor((l) => (l.pj ? `${l.pj.cnpj} ${l.pj.razaoSocial}` : ""), {
-    id: "pj",
-    meta: { rotulo: "PJ (repasse no Omie)" },
-    header: "PJ (repasse no Omie)",
+  c.accessor((l) => (l.recebedor ? `${l.recebedor.documento} ${l.recebedor.nome}` : ""), {
+    id: "recebedor",
+    meta: { rotulo: "CNPJ ou CPF (repasse)" },
+    header: "CNPJ ou CPF (repasse)",
     enableSorting: false,
-    cell: ({ row }) => <PjDoMedico linha={row.original} />,
+    cell: ({ row }) => <RecebedorDoMedico linha={row.original} />,
   }),
 ]);
 

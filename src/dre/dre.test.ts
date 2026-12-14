@@ -49,6 +49,9 @@ describe("montarDre", () => {
   it("calcula a margem de contribuição e os resultados como a planilha", () => {
     // 1450,50 − 300 − 20,25
     expect(d.margemDeContribuicao["2026-10"]).toBe("1130.25");
+    expect(d.custosVariaveis["2026-10"]).toBe("300");
+    expect(d.despesasVariaveis["2026-10"]).toBe("20.25");
+    expect(d.despesasTotais["2026-10"]).toBe("400");
     // 1450,50 + 100 − 300 − 20,25 − 400 − 10 (sem grupo)
     expect(d.antesDoInvestimento["2026-10"]).toBe("820.25");
     expect(d.aposOInvestimento["2026-10"]).toBe("750.25");

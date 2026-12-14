@@ -20,7 +20,7 @@ type ContaCorrente = { app: string; codigo_omie: string; descricao: string | nul
 
 /**
  * O de-para com o Omie num lugar só (issue 25): o departamento de cada unidade e o que ainda falta ligar. A categoria
- * do Omie fica em Categorias, o PJ do médico em Profissionais e o cadastro do fornecedor em Fornecedores.
+ * do Omie fica em Categorias, o CNPJ ou CPF do médico em Profissionais e o cadastro do fornecedor em Fornecedores.
  */
 async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   const sessao = await exigirAcesso("revisar_cadastros");
@@ -54,8 +54,8 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
       (de, ate) => db.from("categoria_omie_do_item").select("natureza, item").order("item").range(de, ate),
       "categorias do Omie dos itens",
     ),
-    db.from("profissionais").select("id", { count: "exact", head: true }).eq("eh_medico", true).is("cnpj", null).then(({ count, error }) => {
-      if (error) throw new Error(`contar médicos sem PJ: ${error.message}`);
+    db.from("profissionais").select("id", { count: "exact", head: true }).eq("eh_medico", true).is("cnpj", null).is("cpf", null).then(({ count, error }) => {
+      if (error) throw new Error(`contar médicos sem CNPJ ou CPF: ${error.message}`);
       return count ?? 0;
     }),
     db.from("cadastro_omie_ligado").select("app", { count: "exact", head: true }).then(({ count, error }) => {
@@ -113,7 +113,7 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Médicos sem PJ</CardDescription>
+            <CardDescription>Médicos sem CNPJ ou CPF</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{medicosSemPj}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">

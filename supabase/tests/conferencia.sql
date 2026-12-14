@@ -69,10 +69,10 @@ begin
   insert into public.prodoctor_payload_bruto (job_id, empresa, rota, corpo_pedido, pagina, payload) values
     (rep, 'TESTE_C8', rota_rep, '{}', 1,
      '{"payload":{"exportacao":{"registros":[{"codigoLocalProDoctor":"1","conta":"A","linha":"1","numeroRepasse":"L1",
-       "nomeUsuario":"Dra. Teste","dataRepasse":"1999-03-10","valorRepassadoMedico":"88,244"}]}}}');
+       "nomeUsuario":"Dra. Teste","dataRepasse":"1999-03-10","valorRepassado":"88,244"}]}}}');
   perform public.aplicar_mes_de_repasses('TESTE_C8', '1999-03', $j${
     "gravar": [{"codigo_local":"1","conta":"A","linha":"1","numero_repasse":"L1","data_repasse":"1999-03-10","data":"1999-01-05",
-                "nome_profissional_origem":"Dra. Teste","valor_repassado_medico":"88.244"}],
+                "nome_profissional_origem":"Dra. Teste","valor_repassado":"88.244"}],
     "titulos": [{"numero_repasse":"L1","nome_profissional_origem":"Dra. Teste","data_repasse":"1999-03-10","linhas":1,
                  "total_exato":"88.244","total_centavos":8824}]}$j$);
 

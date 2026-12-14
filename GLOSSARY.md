@@ -85,6 +85,14 @@ _Avoid_: Receita (receita é o conceito contábil, recebível é o registro)
 Valor devido ao profissional (médico ou não) pela produção, por regra de percentual ou valor fixo, com composição bruto, imposto e líquido.
 _Avoid_: Comissão, pagamento do médico
 
+**Desconto do repasse**:
+A parte da clínica no honorário que o convênio pagou direto ao médico. Só acontece na Unimed (todos os convênios dela). O lote entra negativo e abate o repasse dos outros convênios.
+_Avoid_: Glosa, estorno
+
+**Débito do repasse**:
+O que sobra quando o desconto passa do repasse do médico no mês. Fica para os meses seguintes, até ele ter o que receber. Soma as duas unidades.
+_Avoid_: Saldo negativo, adiantamento
+
 **Glosa**:
 Recusa ou redução de pagamento pelo convênio, que obriga a ajustar o repasse provisionado.
 _Avoid_: Desconto

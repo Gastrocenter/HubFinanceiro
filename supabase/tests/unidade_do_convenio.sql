@@ -94,7 +94,7 @@ begin
   insert into public.titulos_repasse (empresa, mes, numero_repasse, nome_profissional_origem, data_repasse, linhas, total_exato, total_centavos)
   values ('TESTE_U13', '1999-06', '77', 'Dra. U13', '1999-06-10', 2, 10.01, 1001);
   insert into public.repasses (empresa, codigo_local, conta, linha, mes, numero_repasse, data_repasse, data, convenio_id,
-                               nome_profissional_origem, valor_repassado_medico)
+                               nome_profissional_origem, valor_repassado)
   values ('TESTE_U13', '1', 'A', '1', '1999-06', '77', '1999-06-10', '1999-05-05', v_stella, 'Dra. U13', 7.005),
          ('TESTE_U13', '1', 'B', '1', '1999-06', '77', '1999-06-10', '1999-05-06', v_sabin, 'Dra. U13', 3.005);
   select * into t from public.resumo_repasses('1999-06', 'stella') where agrupamento = 'total';

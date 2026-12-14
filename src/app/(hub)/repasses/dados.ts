@@ -1,9 +1,19 @@
 import "server-only";
 import { cache } from "react";
-import type { Aba } from "@/dominio/selecao";
+import type { Aba, Mes } from "@/dominio/selecao";
+import { chaveDoProfissional } from "@/medicos/ranking";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerTudo } from "@/lib/ler-tudo";
-import { comSituacao, type ContasDoLote, type LinhaDoDemonstrativo, type TituloComSituacao } from "@/repasses/situacao";
+import { saldosDoMes, type SaldoDoProfissional, type TituloDoHistorico } from "@/repasses/saldo";
+import {
+  aRepassarEDescontar,
+  comSituacao,
+  situacaoDoProfissional,
+  type ContasDoLote,
+  type LinhaDoDemonstrativo,
+  type RepasseDoProfissionalNoMes,
+  type TituloComSituacao,
+} from "@/repasses/situacao";
 
 /** Linha de `resumo_repasses`. */
 export type LinhaDoResumoDeRepasses = {
@@ -51,4 +61,85 @@ export async function lerDemonstrativo(mes: string, aba: Aba, profissionalId: nu
         .range(de, ate),
     `demonstrativo de ${mes}`,
   );
+}
+
+/**
+ * O débito entre meses de cada profissional (issue 44), contado desde o primeiro mês de repasse que o Hub tem. Soma as
+ * duas unidades: o acerto com o médico é um só.
+ */
+export const lerSaldosDoMes = cache(async (mes: Mes): Promise<Map<string, SaldoDoProfissional>> => {
+  const db = criarClienteAdmin();
+  type Linha = {
+    mes: Mes;
+    profissional_id: number | null;
+    nome_profissional_origem: string;
+    total_centavos: string;
+    profissionais: { nome: string } | null;
+  };
+  const linhas = await lerTudo<Linha>(
+    (de, ate) =>
+      db
+        .from("titulos_repasse")
+        .select("mes, profissional_id, nome_profissional_origem, total_centavos:total_centavos::text, profissionais(nome)")
+        .eq("ativo", true)
+        .lte("mes", mes)
+        .order("id")
+        .range(de, ate)
+        .overrideTypes<Linha[], { merge: false }>(),
+    `títulos de repasse até ${mes}`,
+  );
+  const titulos: TituloDoHistorico[] = linhas.map((l) => ({
+    mes: l.mes,
+    profissional_id: l.profissional_id,
+    nome: l.profissionais?.nome ?? l.nome_profissional_origem,
+    total_centavos: l.total_centavos,
+  }));
+  return saldosDoMes(titulos, mes);
+});
+
+export type LinhaDoRepasse = RepasseDoProfissionalNoMes & { chave: string; profissional_id: number | null; eh_medico: boolean | null };
+
+/**
+ * A tabela por profissional, a mesma na tela e no "Exportar". Em Todas, traz o saldo entre meses e inclui quem só tem
+ * débito anterior, sem título no mês.
+ */
+export async function lerRepassePorProfissional(mes: Mes, aba: Aba): Promise<LinhaDoRepasse[]> {
+  const [resumo, titulos, saldos] = await Promise.all([
+    lerResumoDeRepasses(mes, aba),
+    lerTitulosComSituacao(mes, aba),
+    aba === "todas" ? lerSaldosDoMes(mes) : null,
+  ]);
+  const doMes = resumo
+    .filter((l) => l.agrupamento === "profissional")
+    .map((l): LinhaDoRepasse => {
+      const chave = chaveDoProfissional(l.profissional_id, l.nome);
+      const dele = titulos.filter((t) => chaveDoProfissional(t.profissional_id, t.nome) === chave);
+      return {
+        chave,
+        profissional_id: l.profissional_id,
+        nome: l.nome,
+        eh_medico: l.eh_medico,
+        titulos: l.titulos,
+        linhas: l.linhas,
+        ...aRepassarEDescontar(dele),
+        saldo: saldos?.get(chave) ?? null,
+        situacao: situacaoDoProfissional(dele),
+      };
+    });
+  const jaNaTabela = new Set(doMes.map((l) => l.chave));
+  const soDebito = [...(saldos ?? [])]
+    .filter(([chave]) => !jaNaTabela.has(chave))
+    .map(([chave, saldo]): LinhaDoRepasse => ({
+      chave,
+      profissional_id: chave.startsWith("id:") ? Number(chave.slice(3)) : null,
+      nome: saldo.nome,
+      eh_medico: null,
+      titulos: 0,
+      linhas: 0,
+      aRepassar: 0n,
+      desconto: 0n,
+      saldo,
+      situacao: null,
+    }));
+  return [...doMes, ...soDebito];
 }

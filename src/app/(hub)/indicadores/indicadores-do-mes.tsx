@@ -15,6 +15,7 @@ import {
 import { formatarCentavos } from "@/dominio/formatar-reais";
 import { coberturaDoEquilibrio, PREMISSAS } from "@/dominio/indicadores-financeiros";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
+import { INICIO_DO_DRE } from "@/dre/dre";
 import { ROTULO_DA_ABA, type Selecao } from "@/dominio/selecao";
 import { variacao } from "@/dominio/variacao";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
@@ -27,7 +28,7 @@ const premissa = (rotulo: string) => PREMISSAS.find((p) => p.rotulo === rotulo)?
 
 const reais = (centavos: bigint | null) => (centavos === null ? "—" : formatarCentavos(centavos));
 
-/** "% do líquido" com inteiro, para a legenda da barra do ponto de equilíbrio. */
+/** "% da receita operacional" com inteiro, para a legenda da barra do ponto de equilíbrio. */
 const emPorcento = (fracao: number) => `${Math.round(fracao * 100)}%`;
 
 export function IndicadoresCarregando() {
@@ -41,7 +42,7 @@ export function IndicadoresCarregando() {
 }
 
 /**
- * O dashboard executivo do mês e da aba escolhidos. Cada número vem de uma fonte que o Hub já tem (receita, repasse,
+ * O dashboard executivo do mês e da aba escolhidos. Cada número vem de uma fonte que o Hub já tem (receita, DRE,
  * resultado e recebimentos); quando a fonte não existe, o cartão mostra "—" e o motivo, nunca um zero inventado.
  */
 export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
@@ -105,16 +106,23 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
       />
 
       <CartaoDeIndicador
-        rotulo="Margem bruta"
-        valor={i.margemBruta?.texto ?? "—"}
+        rotulo="Margem de contribuição"
+        valor={i.percentualDeContribuicao?.texto ?? "—"}
         Icone={TrendingUp}
         fundo="oliva"
-        dica={premissa("Margem bruta")}
-        barra={i.margemBruta ? { fracao: i.margemBruta.fracao, rotulo: "Líquido menos repasse médico" } : undefined}
+        dica={premissa("Margem de contribuição")}
+        barra={
+          i.percentualDeContribuicao
+            ? { fracao: i.percentualDeContribuicao.fracao, rotulo: "Sobre a receita operacional recebida" }
+            : undefined
+        }
+        variacao={linha(i.margemDeContribuicao, anterior.margemDeContribuicao)}
         detalhe={
-          i.repasse === null
-            ? "Ainda sem cálculo: o ProDoctor não lançou repasse médico neste mês. Aparece quando o primeiro lote for lançado."
-            : `Repasse de ${reais(i.repasse)} (competência)`
+          i.margemDeContribuicao === null
+            ? `Ainda sem cálculo: o DRE gerencial começa em ${rotuloDoMes(INICIO_DO_DRE)}.`
+            : i.percentualDeContribuicao === null
+              ? "Ainda sem cálculo: nenhuma receita operacional foi recebida neste mês."
+              : `${reais(i.margemDeContribuicao)} depois dos custos e despesas variáveis`
         }
       />
 
@@ -161,14 +169,14 @@ export async function IndicadoresDoMes({ selecao }: { selecao: Selecao }) {
                 fracao: cobertura,
                 rotulo:
                   cobertura >= 1
-                    ? "O líquido do mês ainda não cobre o custo fixo"
-                    : `${emPorcento(cobertura)} do líquido cobre o custo fixo`,
+                    ? "A receita do mês ainda não cobre as despesas fixas"
+                    : `${emPorcento(cobertura)} da receita operacional cobre as despesas fixas`,
               }
         }
         detalhe={
           i.pontoDeEquilibrio === null
-            ? "Ainda sem cálculo: precisa de contas pagas e de repasse médico lançado neste mês."
-            : "Receita líquida necessária para cobrir o custo fixo do mês"
+            ? "Ainda sem cálculo: precisa de margem de contribuição positiva e de despesas fixas pagas neste mês."
+            : "Receita operacional necessária para cobrir as despesas fixas do mês"
         }
       />
 

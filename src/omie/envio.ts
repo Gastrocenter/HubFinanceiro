@@ -3,6 +3,7 @@
  * só para a fila, as pendências e os testes); aqui cada título vira o pedido da API, o resumo da confirmação e o texto
  * da tela. Nada daqui fala com o Omie nem com o banco.
  */
+import { formatarDocumento } from "@/cadastros/documento";
 import { dataDoOmie } from "@/conectores/omie/servicos";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { somarValores, type ValorExato } from "@/dominio/valor";
@@ -20,6 +21,8 @@ export type Origem = {
   /** Repasse (issue 27): o título de repasse do Hub e o número do lote no ProDoctor. */
   repasse?: number;
   lote?: string;
+  /** De quem é o repasse: o fornecedor pode ser um grupo, como a EquipeDoc, que recebe por vários médicos (issue 46). */
+  medico?: string;
 };
 
 /** Uma linha de `fila_do_omie` (as mesmas colunas de `titulos_do_omie`). */
@@ -43,7 +46,7 @@ export type TituloDaFila = {
   cliente_nome: string | null;
   cliente_codigo_omie: string | null;
   cliente_integracao: string | null;
-  /** O CNPJ do médico PJ no repasse (issue 27); null nos outros títulos. */
+  /** O CNPJ ou CPF de quem recebe o repasse (issues 27 e 47); null nos outros títulos. */
   cliente_documento: string | null;
   cliente_a_criar: boolean;
   bloqueios: string[];
@@ -65,7 +68,7 @@ const NOME_DO_BLOQUEIO: Record<string, string> = {
   valor: "valor zero ou negativo",
   ja_enviada: "uma das contas já está noutro título enviado",
   saiu_do_prodoctor: "as contas sumiram do ProDoctor: só dá para cancelar",
-  medico_sem_pj: "médico sem CNPJ e razão social no Hub",
+  medico_sem_pj: "médico sem CNPJ ou CPF no Hub",
 };
 
 /** "Sem categoria do Omie ligada e sem conta corrente da unidade". Bloqueio que a tela não conhece aparece cru. */
@@ -74,6 +77,13 @@ export function textoDosBloqueios(bloqueios: readonly string[]): string {
   if (nomes.length === 0) return "";
   const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
   return lista.charAt(0).toUpperCase() + lista.slice(1);
+}
+
+/** O fornecedor ou cliente na tela; no repasse pago a um CNPJ com outro nome, também o médico. */
+export function nomeNaFila(t: Pick<TituloDaFila, "cliente_nome" | "origem">): string {
+  const nome = t.cliente_nome ?? "—";
+  const medico = t.origem?.medico;
+  return medico && medico !== nome ? `${nome} · ${medico}` : nome;
 }
 
 /** O motivo de o título não poder ir agora, ou null se pode. A chave desligada vem antes de qualquer falta. */
@@ -100,8 +110,8 @@ export function valorParaOmie(valor: ValorExato): number {
 }
 
 /**
- * O cadastro que o envio cria por `UpsertCliente` (geral/clientes): o genérico, o fornecedor ou, no repasse, o médico
- * PJ com o CNPJ do Hub. Sem CPF de pessoa, sem endereço.
+ * O cadastro que o envio cria por `UpsertCliente` (geral/clientes): o genérico, o fornecedor ou, no repasse, quem
+ * recebe pelo médico, com o CNPJ ou CPF do Hub. Nunca dado de paciente nem endereço.
  */
 export function pedidoDoCliente(t: TituloDaFila): Record<string, unknown> {
   if (!t.cliente_integracao || !t.cliente_nome) throw new Error(`O título ${t.chave} não tem cliente para criar.`);
@@ -109,15 +119,9 @@ export function pedidoDoCliente(t: TituloDaFila): Record<string, unknown> {
     codigo_cliente_integracao: t.cliente_integracao,
     razao_social: t.cliente_nome.slice(0, 60),
     nome_fantasia: t.cliente_nome.slice(0, 100),
-    ...(t.cliente_documento ? { cnpj_cpf: formatarCnpj(t.cliente_documento) } : {}),
+    ...(t.cliente_documento ? { cnpj_cpf: formatarDocumento(t.cliente_documento) } : {}),
     tags: [{ tag: t.natureza === "pagar" ? "Fornecedor" : "Cliente" }],
   };
-}
-
-/** "11222333000181" → "11.222.333/0001-81", a máscara que o Omie devolve; outro formato vai como está. */
-function formatarCnpj(cnpj: string): string {
-  const m = /^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\d{2})$/.exec(cnpj);
-  return m ? `${m[1]}.${m[2]}.${m[3]}/${m[4]}-${m[5]}` : cnpj;
 }
 
 /** A observação do título: de onde ele veio, sem dado de paciente (o número da conta não identifica ninguém). */
@@ -126,7 +130,10 @@ function observacao(t: TituloDaFila): string {
   if (t.tipo === "taxa_de_cartao") {
     return `Hub: taxas de cartão de ${dataDoOmie(t.vencimento)}, ${numeros.length} conta(s) do ProDoctor (${numeros.join(", ")}).`;
   }
-  if (t.tipo === "repasse") return `Hub: repasse médico, lote ${numeros.join(", ")} do ProDoctor.`;
+  if (t.tipo === "repasse") {
+    const medico = t.origem?.medico ? ` de ${t.origem.medico}` : "";
+    return `Hub: repasse médico${medico}, lote ${numeros.join(", ")} do ProDoctor.`;
+  }
   return `Hub: conta ${numeros.join(", ")} do ProDoctor.`;
 }
 
@@ -216,6 +223,7 @@ const ROTULO_DA_ORIGEM: [keyof Origem, string][] = [
   ["valor", "Valor"],
   ["item", "Item do plano"],
   ["cliente", "Fornecedor ou cliente"],
+  ["medico", "Médico"],
   ["unidade", "Unidade"],
   ["contas", "Contas"],
 ];

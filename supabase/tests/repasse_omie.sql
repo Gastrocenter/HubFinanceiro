@@ -38,7 +38,7 @@ begin
   values ('STELLA_CENTRAL', '2027-01', 'T27', 'Teste Médico 27', v_medico, '2027-01-10', 3, 150.01, 15001, true)
   returning id into v_titulo;
   insert into public.repasses (empresa, codigo_local, conta, linha, mes, numero_repasse, data_repasse, data, profissional_id,
-                               convenio_id, nome_profissional_origem, valor_repassado_medico)
+                               convenio_id, nome_profissional_origem, valor_repassado)
   values ('STELLA_CENTRAL', 'T27', 'C1', '1', '2027-01', 'T27', '2027-01-10', '2027-01-05', v_medico, v_stella, 'Teste Médico 27', 60.002),
          ('STELLA_CENTRAL', 'T27', 'C1', '2', '2027-01', 'T27', '2027-01-10', '2027-01-05', v_medico, v_stella, 'Teste Médico 27', 40.003),
          ('STELLA_CENTRAL', 'T27', 'C2', '1', '2027-01', 'T27', '2027-01-10', '2027-01-05', v_medico, v_sabin, 'Teste Médico 27', 50.005);
@@ -72,6 +72,21 @@ begin
      or v_t.cliente_integracao <> 'HUB-MEDICO-' || v_medico or not v_t.cliente_a_criar then
     raise exception 'fornecedor do repasse errado: %', row_to_json(v_t);
   end if;
+  -- O CNPJ pode ser de um grupo (EquipeDoc): a origem diz de qual médico é o repasse.
+  if v_t.origem ->> 'medico' is distinct from (select nome from public.profissionais where id = v_medico) then
+    raise exception 'repasse sem o nome do médico: %', v_t.origem;
+  end if;
+
+  -- Pessoa física (issue 47): o CPF vai ao cadastro, acha o que já existe e sai mascarado na origem.
+  perform public.definir_pj_do_profissional(v_medico, '52998224725', 'Teste Médico 27', null);
+  insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
+  values ('stella', 'cliente', '2728', 'Teste Médico 27', '{"cnpj_cpf":"529.982.247-25"}');
+  select * into v_t from public.fila_do_omie(array['HUB-RP-STELLA-' || v_titulo]);
+  if v_t.bloqueios <> '{}' or v_t.cliente_documento <> '52998224725' or v_t.cliente_codigo_omie is distinct from '2728'
+     or v_t.cliente_a_criar or v_t.origem ->> 'cliente' not like '%(***.982.247-**)' then
+    raise exception 'repasse para CPF errado: %', row_to_json(v_t);
+  end if;
+  perform public.definir_pj_do_profissional(v_medico, '11222333000181', 'Clínica Teste 27 Ltda', null);
 
   -- Cadastro com o mesmo CNPJ já no Omie: o título vai nele, sem criar outro.
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
@@ -85,7 +100,7 @@ begin
   perform public.registrar_envio_omie(v_t.chave, 'stella', 'pagar', 'repasse', v_t.contas, v_t.origem, '{"x":1}', '900027',
                                       null, null, null);
   if exists (select 1 from public.fila_do_omie(array[v_t.chave])) then raise exception 'repasse enviado continuou na fila'; end if;
-  update public.repasses set valor_repassado_medico = 70.002 where codigo_local = 'T27' and conta = 'C1' and linha = '1';
+  update public.repasses set valor_repassado = 70.002 where codigo_local = 'T27' and conta = 'C1' and linha = '1';
   select * into v_t from public.fila_do_omie(array[v_t.chave]);
   if v_t.situacao is distinct from 'mudou' or v_t.enviado ->> 'valor' = v_t.origem ->> 'valor' then
     raise exception 'lote alterado não voltou como mudou: %', row_to_json(v_t);

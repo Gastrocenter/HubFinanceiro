@@ -159,7 +159,7 @@ async function Painel({ id, mes, aba, periodo, verRepasse }: { id: number; mes: 
                         <TableCell className="tabular-nums">{t.numero_repasse}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatarCentavos(t.total_centavos)}</TableCell>
                         <TableCell>
-                          <Status tom={t.situacao === "pago" ? "sucesso" : t.situacao === "a_pagar" ? "info" : "atencao"}>{ROTULO_DA_SITUACAO[t.situacao]}</Status>
+                          <Status tom={t.situacao === "pago" ? "sucesso" : t.situacao === "a_pagar" ? "info" : t.situacao === "desconto" ? "neutro" : "atencao"}>{ROTULO_DA_SITUACAO[t.situacao]}</Status>
                           {t.pagoEm && <span className="ml-2 text-xs text-muted-foreground">em {formatarData(t.pagoEm)}</span>}
                         </TableCell>
                       </TableRow>

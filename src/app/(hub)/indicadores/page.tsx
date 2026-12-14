@@ -28,8 +28,8 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
         <AbasDeUnidade hoje={hoje} />
         <p className="text-sm text-muted-foreground">
-          Comparação contra {rotuloDoMes(selecao.comparar)}. Números de receita e repasse são de competência; as contas
-          pagas, de caixa. O mês em andamento aparece como parcial.
+          Comparação contra {rotuloDoMes(selecao.comparar)}. O faturamento é de competência; a margem de contribuição,
+          o ponto de equilíbrio e as contas pagas, de caixa. O mês em andamento aparece como parcial.
         </p>
       </div>
 

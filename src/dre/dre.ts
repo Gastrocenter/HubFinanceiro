@@ -55,6 +55,10 @@ export type Dre = {
   linhas: LinhaDaTabela[];
   /** Os subtotais, para os blocos e os indicadores. */
   receitaOperacional: Valores;
+  custosVariaveis: Valores;
+  despesasVariaveis: Valores;
+  /** Os grupos de despesa (administrativas, pessoal, …): a parte fixa do mês. Sem investimento nem retirada. */
+  despesasTotais: Valores;
   margemDeContribuicao: Valores;
   antesDoInvestimento: Valores;
   aposOInvestimento: Valores;
@@ -164,6 +168,9 @@ export function montarDre(linhasDoBanco: readonly LinhaDoDre[], grupos: readonly
     meses,
     linhas,
     receitaOperacional: vRo,
+    custosVariaveis: vCv,
+    despesasVariaveis: vDv,
+    despesasTotais: vDespesas,
     margemDeContribuicao: margem,
     antesDoInvestimento: antes,
     aposOInvestimento: apos,

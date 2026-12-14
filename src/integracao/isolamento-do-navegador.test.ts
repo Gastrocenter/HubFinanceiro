@@ -117,6 +117,8 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   categoria_principal_dos_fornecedores: { p_de: "2026-10-01", p_ate: "2026-10-31" },
   movimentos_do_periodo: { p_aba: "todas", p_de: "2026-10-01", p_ate: "2026-10-31" },
   cnpj_valido: { p_cnpj: "11222333000181" },
+  cpf_valido: { p_cpf: "52998224725" },
+  cpf_mascarado: { p_cpf: "52998224725" },
   definir_pj_do_profissional: { p_profissional_id: 1, p_cnpj: null, p_razao_social: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
   app_da_unidade: { p_unidade: "stella" },
   definir_categoria_omie_do_item: { p_natureza: "pagar", p_item: "x", p_codigo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },

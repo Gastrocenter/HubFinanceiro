@@ -33,9 +33,15 @@ type Linha = {
   ativo: boolean;
   visto_na_ultima_sync: boolean;
   revisado_em: string | null;
-  profissionais: { id: number; eh_medico: boolean | null; cnpj: string | null; razao_social: string | null } | null;
+  profissionais: { id: number; eh_medico: boolean | null; cnpj: string | null; cpf: string | null; razao_social: string | null } | null;
   convenios: { unidade: UnidadeDoConvenio } | null;
 };
+
+/** O documento e o nome de quem recebe o repasse: o banco garante um só documento e os dois juntos. */
+function recebedorDe(p: Linha["profissionais"]) {
+  const documento = p?.cnpj ?? p?.cpf;
+  return documento && p?.razao_social ? { documento, nome: p.razao_social } : null;
+}
 
 type Filtros = { tipo?: string; filtro?: string; q?: string };
 
@@ -77,7 +83,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
     let consulta = db
       .from("de_para")
       .select(
-        `id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(id, eh_medico, cnpj, razao_social), ${
+        `id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(id, eh_medico, cnpj, cpf, razao_social), ${
           semUnidade ? "convenios!inner(unidade)" : "convenios(unidade)"
         }`,
       )
@@ -173,7 +179,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
             revisado: l.revisado_em !== null,
             medico: l.profissionais?.eh_medico ?? null,
             profissionalId: l.profissionais?.id ?? null,
-            pj: l.profissionais?.cnpj && l.profissionais.razao_social ? { cnpj: l.profissionais.cnpj, razaoSocial: l.profissionais.razao_social } : null,
+            recebedor: recebedorDe(l.profissionais),
             unidade: l.convenios?.unidade ?? null,
           }))}
         />

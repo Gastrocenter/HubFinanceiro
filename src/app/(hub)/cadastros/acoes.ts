@@ -9,7 +9,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerTudo } from "@/lib/ler-tudo";
 import { ROTULO_DA_ABA } from "@/dominio/selecao";
 import { lerUnidadePedida } from "@/cadastros/unidade-do-convenio";
-import { formatarCnpj, validarPj } from "@/cadastros/cnpj";
+import { formatarDocumento, validarRecebedor } from "@/cadastros/documento";
 
 /** Revisa um cadastro do de-para. Para profissional, `medico` diz se é médico (D-J). */
 export async function revisarCadastro(formulario: FormData): Promise<ResultadoDeAcao> {
@@ -84,24 +84,29 @@ export async function aceitarSugestoes(formulario: FormData): Promise<ResultadoD
   );
 }
 
-/** CNPJ e razão social do médico PJ (issue 25), para o repasse ir ao Omie. Vazios apagam. Auditado no banco. */
-export async function definirPjDoMedico(formulario: FormData): Promise<ResultadoDeAcao> {
+/** O CNPJ ou CPF de quem recebe o repasse do médico (issues 25 e 47), para o repasse ir ao Omie. Vazios apagam. Auditado no banco. */
+export async function definirRecebedorDoMedico(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("revisar_cadastros");
   const id = Number(formulario.get("profissional"));
   if (!Number.isInteger(id)) return falha("Profissional inválido.");
-  const pj = validarPj({ cnpj: formulario.get("cnpj"), razaoSocial: formulario.get("razao_social") });
-  if (!pj.ok) return falha(pj.erro);
+  const recebedor = validarRecebedor({ documento: formulario.get("documento"), nome: formulario.get("nome") });
+  if (!recebedor.ok) return falha(recebedor.erro);
 
   const { data: mudou, error } = await criarClienteAdmin().rpc("definir_pj_do_profissional", {
     p_profissional_id: id,
-    p_cnpj: pj.cnpj,
-    p_razao_social: pj.razaoSocial,
+    // O parâmetro ficou com o nome antigo: aceita os dois documentos.
+    p_cnpj: recebedor.documento,
+    p_razao_social: recebedor.nome,
     p_usuario: sessao.usuarioId,
   });
-  if (error) return falha(`Não foi possível salvar o PJ: ${error.message}`);
-  if (mudou === false) return sucesso("O PJ já era esse.");
+  if (error) return falha(`Não foi possível salvar o CNPJ ou CPF: ${error.message}`);
+  if (mudou === false) return sucesso("O cadastro já era esse.");
   refresh();
-  return sucesso(pj.cnpj === null ? "PJ apagado: o repasse deste médico não pode ir ao Omie." : `PJ salvo: ${formatarCnpj(pj.cnpj)}.`);
+  return sucesso(
+    recebedor.documento === null
+      ? "CNPJ ou CPF apagado: o repasse deste médico não pode ir ao Omie."
+      : `Salvo: ${formatarDocumento(recebedor.documento)}.`,
+  );
 }
 
 /** O departamento do Omie de uma unidade (issue 25). Auditado no banco; depois confere as pendências. */
