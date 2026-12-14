@@ -21,7 +21,7 @@ O Hub somava o `valorRepassadoMedico` também na Unimed, como se a clínica deve
 - [x] Título da Unimed é negativo e abate o líquido do mês (`montarTitulos`, migration).
 - [x] O débito atravessa os meses até haver repasse que o cubra (`saldo.test.ts`).
 - [x] Quem só tem débito anterior continua na tabela.
-- [ ] Migration aplicada e advisor de segurança rodado.
+- [x] Migration aplicada e advisor de segurança rodado.
 - [ ] Out/2026 conferido por médico com o ProDoctor.
 - [ ] Débito de cada médico conferido com o controle do financeiro.
 

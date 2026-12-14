@@ -17,5 +17,5 @@ A tela lê a coluna nova: a migration `repasse_aceita_cpf` precisa entrar antes 
 - [x] CPF e CNPJ válidos são aceitos; dígito errado é recusado com a mensagem certa.
 - [x] Título de médico com CPF fica pronto e usa o cadastro que já existe no Omie.
 - [x] CPF mascarado na auditoria.
-- [ ] Migrations aplicadas e advisor de segurança rodado.
+- [x] Migrations aplicadas e advisor de segurança rodado.
 - [ ] CPF de Lavínia, Sabrina e Ronaldo gravado em produção (planilha de cadastros do Omie, M028, M031 e M032). Tatiana (M034) espera a confirmação de que ainda recebe.

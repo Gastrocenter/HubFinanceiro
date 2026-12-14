@@ -17,4 +17,4 @@ Status: ready-for-human
 ## Critérios de aceite
 - [x] O título leva o nome do médico na observação.
 - [x] CNPJ ligado aos 18 médicos do grupo em produção.
-- [ ] Migration `repasse_com_desconto` aplicada (é ela que traz o nome do médico).
+- [x] Migration `repasse_com_desconto` aplicada (é ela que traz o nome do médico).
