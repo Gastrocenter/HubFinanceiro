@@ -17,9 +17,15 @@ Ao enviar uma conta a pagar, a confirmação não saía de "Lendo a fila…". Ne
 - Se o banco demorar, a mensagem diz que nada foi enviado.
 
 ## Critérios de aceite
-- [ ] Os resultados das consultas são iguais antes e depois da migration.
-- [ ] Migration aplicada e advisor de segurança rodado.
+- [x] Os resultados das consultas são iguais antes e depois da migration.
+- [x] Migration aplicada e advisor de segurança rodado.
 - [ ] Em produção, a confirmação abre com o painel carregando ao mesmo tempo.
+
+## Resultado (14/12/2026)
+- Migration aplicada com `supabase db push`. Linhas e md5 de seis leituras (resultado, DRE, contas a pagar e a receber, repasses à mão e títulos do Omie) iguais antes e depois.
+- `fila_do_omie()` no banco: de 1,12 s para 0,38 s. A confirmação, com as consultas do painel ao mesmo tempo: de 14,7 s e cancelada para 1,7 s.
+- Advisor de segurança: só o aviso de proteção contra senhas vazadas do Auth, sem relação com a migration.
+- Testes SQL: 10 de 12 com `TESTE_OK`. Os outros dois falham por dados criados no Hub, e não pela migration: `categorias` supõe o item "IRPF" sem categoria (ligado a "Imposto" em 09/12/2026), e `categorias-edicao` cria uma categoria de slug `servicos-de-terceiros`, que já existe. Falta atualizar os dois.
 
 ## Antes de enviar repasse
 O corte dos dois apps é 01/01/2027. A partir daí o repasse entra na fila por médico e lote, sem abater o desconto da Unimed (issue 44) nem juntar o valor da EquipeDoc (issue 46). Resolver antes de enviar qualquer repasse.
