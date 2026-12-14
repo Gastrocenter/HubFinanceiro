@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
@@ -26,19 +26,21 @@ export function ConfirmarEnvio({
 }) {
   const [aberto, setAberto] = useState(false);
   const [preparo, setPreparo] = useState<Preparo | null>(null);
-  const [carregando, iniciar] = useTransition();
+  // Só a resposta da última abertura vale: a de uma escolha anterior, atrasada, mandaria os títulos errados.
+  const abertura = useRef(0);
   const vazio = (escolha.chaves?.length ?? 0) + (escolha.contas?.length ?? 0) === 0;
 
-  const abrir = () => {
+  const abrir = async () => {
+    const esta = ++abertura.current;
     setPreparo(null);
     setAberto(true);
-    iniciar(async () => {
-      try {
-        setPreparo(await prepararEnvioAoOmie(escolha));
-      } catch {
-        setPreparo({ ok: false, erro: "O banco demorou a responder e nada foi enviado. Espere um pouco e tente de novo." });
-      }
-    });
+    let resposta: Preparo;
+    try {
+      resposta = await prepararEnvioAoOmie(escolha);
+    } catch {
+      resposta = { ok: false, erro: "O banco demorou a responder e nada foi enviado. Espere um pouco e tente de novo." };
+    }
+    if (esta === abertura.current) setPreparo(resposta);
   };
 
   return (
@@ -53,7 +55,7 @@ export function ConfirmarEnvio({
             <DialogTitle>Enviar ao Omie</DialogTitle>
             <DialogDescription>Cada título fica no log de auditoria com o seu usuário. Reenviar não duplica.</DialogDescription>
           </DialogHeader>
-          {carregando || preparo === null ? (
+          {preparo === null ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Spinner /> Lendo a fila…
             </p>

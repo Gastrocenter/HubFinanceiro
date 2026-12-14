@@ -179,15 +179,17 @@ export function DataTable<TData extends RowData>({
     initialState: { pagination: { pageIndex: 0, pageSize: tamanhoPagina === false ? 10 : tamanhoPagina } },
   });
 
-  // Avisa quem usa a tabela quando a seleção muda; o ref evita depender da identidade do callback.
-  const aoMudar = useRef(aoMudarSelecao);
+  // Avisa quem usa a tabela quando a seleção (ou os dados) muda. O ref guarda o callback e a tabela porque os dois são
+  // novos a cada render: `useTable` devolve outro objeto sempre. Depender deles repetia o aviso a cada render, e quem
+  // guarda a seleção em estado entrava num laço sem fim que travava as transições da tela (issue 48).
+  const atual = useRef({ aoMudarSelecao, table });
   useEffect(() => {
-    aoMudar.current = aoMudarSelecao;
+    atual.current = { aoMudarSelecao, table };
   });
   const selecao = table.state.rowSelection;
   useEffect(() => {
-    aoMudar.current?.(table.getSelectedRowModel().rows.map((r) => r.original));
-  }, [selecao, table]);
+    atual.current.aoMudarSelecao?.(atual.current.table.getSelectedRowModel().rows.map((r) => r.original));
+  }, [selecao, data]);
 
   const celula = densidade === "compacta" ? "py-1.5" : "py-2.5";
   const linhas = table.getRowModel().rows;
