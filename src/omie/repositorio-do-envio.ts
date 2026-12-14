@@ -18,11 +18,22 @@ export function lerFilaDoOmie(db: SupabaseClient, chaves: readonly string[] | nu
   );
 }
 
-/** As chaves dos títulos da fila que contêm estas contas (a taxa de cartão vai com o dia inteiro). */
-export async function chavesDasContas(db: SupabaseClient, ids: readonly number[]): Promise<string[]> {
-  const { data, error } = await db.rpc("chaves_do_omie_das_contas", { p_ids: ids });
-  if (error) throw new Error(`títulos das contas: ${error.message}`);
-  return ((data ?? []) as { chave: string }[]).map((l) => l.chave);
+/**
+ * Os títulos da fila que contêm estas contas (a taxa de cartão vai com o dia inteiro). Uma leitura só: achar as chaves e
+ * depois ler a fila por elas calculava a fila inteira duas vezes, e a confirmação estourava o tempo do banco (issue 48).
+ */
+export function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Promise<TituloDaFila[]> {
+  return lerTudo<TituloDaFila>(
+    (de, ate) =>
+      db
+        .rpc("fila_do_omie", { p_chaves: null })
+        .select(SELECT_DA_FILA)
+        .overlaps("contas", [...ids])
+        .order("vencimento")
+        .order("chave")
+        .range(de, ate) as unknown as PromiseLike<{ data: TituloDaFila[] | null; error: { message: string } | null }>,
+    "fila do Omie",
+  );
 }
 
 /** Grava cada resultado no banco, que audita com o usuário. Falha ao gravar para o envio: nada fica sem registro. */

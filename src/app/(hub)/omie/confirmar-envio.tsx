@@ -19,7 +19,7 @@ export function ConfirmarEnvio({
   rotulo = "Enviar ao Omie",
   aoConcluir,
 }: {
-  escolha: { chaves?: string[]; contas?: number[] };
+  escolha: Parameters<typeof prepararEnvioAoOmie>[0];
   nomeDoApp: Record<string, string>;
   rotulo?: string;
   aoConcluir?: () => void;
@@ -36,7 +36,7 @@ export function ConfirmarEnvio({
       try {
         setPreparo(await prepararEnvioAoOmie(escolha));
       } catch {
-        setPreparo({ ok: false, erro: "Não foi possível ler a fila. Tente de novo." });
+        setPreparo({ ok: false, erro: "O banco demorou a responder e nada foi enviado. Espere um pouco e tente de novo." });
       }
     });
   };

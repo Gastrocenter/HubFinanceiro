@@ -7,7 +7,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { criarClienteOmie } from "@/conectores/omie/cliente";
 import { motivoParaNaoEnviar, resumoDoEnvio, type ResumoDoEnvio } from "@/omie/envio";
 import { enviarAoOmie, MAXIMO_POR_ENVIO, pedidoDeCancelamento, textoDoResultado } from "@/omie/enviar";
-import { chavesDasContas, lerFilaDoOmie, repositorioDoEnvio } from "@/omie/repositorio-do-envio";
+import { lerFilaDasContas, lerFilaDoOmie, repositorioDoEnvio } from "@/omie/repositorio-do-envio";
 
 export type Preparo =
   | { ok: true; chaves: string[]; resumo: ResumoDoEnvio; ignorados: { chave: string; motivo: string }[] }
@@ -19,15 +19,17 @@ const lerChaves = (formulario: FormData) => [...new Set(formulario.getAll("chave
  * O que a confirmação mostra, lido do banco agora: das chaves escolhidas na fila ou das contas escolhidas na tela de
  * contas. Não grava nada.
  */
-export async function prepararEnvioAoOmie(escolha: { chaves?: string[]; contas?: number[] }): Promise<Preparo> {
+export async function prepararEnvioAoOmie(escolha: { chaves: string[]; contas?: never } | { contas: number[]; chaves?: never }): Promise<Preparo> {
   await exigirAcesso("enviar_omie");
   const db = criarClienteAdmin();
   const contas = (escolha.contas ?? []).filter((id) => Number.isInteger(id));
-  const pedidas = [...new Set([...(escolha.chaves ?? []), ...(contas.length > 0 ? await chavesDasContas(db, contas) : [])])];
+  // A tela de contas escolhe contas; a da fila, chaves. Cada caminho lê a fila uma vez.
+  const dasContas = contas.length > 0 ? await lerFilaDasContas(db, contas) : null;
+  const pedidas = [...new Set(dasContas ? dasContas.map((t) => t.chave) : (escolha.chaves ?? []))];
   if (pedidas.length === 0) return { ok: false, erro: "Nenhuma das escolhidas está na fila do Omie." };
   if (pedidas.length > MAXIMO_POR_ENVIO) return { ok: false, erro: `Escolha no máximo ${MAXIMO_POR_ENVIO} títulos de cada vez.` };
 
-  const fila = await lerFilaDoOmie(db, pedidas);
+  const fila = dasContas ?? (await lerFilaDoOmie(db, pedidas));
   const porChave = new Map(fila.map((t) => [t.chave, t]));
   const prontos = fila.filter((t) => motivoParaNaoEnviar(t) === null);
   const ignorados = pedidas
