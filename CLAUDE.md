@@ -12,6 +12,7 @@ TypeScript, Next.js (App Router), Drizzle, Supabase (Postgres e Auth), Vercel, V
 - Toda tabela nova nasce com RLS ligado e sem policy para `anon`/`authenticated` (acesso só pelo servidor). Rodar o advisor de segurança do Supabase depois de cada migration.
 - Toda integração é idempotente e guarda o payload bruto antes de normalizar.
 - O Hub nunca sobrescreve dado do ProDoctor: divergência vira pendência.
+- Antes de mudar algo ligado a convênio (receita, glosa, repasse, unidade, margem, DRE, indicadores, Omie), leia o documento da operadora em [docs/convenios/](docs/convenios/README.md) e siga as regras confirmadas dele. Se a mudança contraria uma regra, pare e pergunte. Regra nova ou alterada vai para o documento no mesmo commit, com fonte e data.
 - Omie só entra depois da issue 09 (ADR-0003).
 - `scripts/coletar_prodoctor.py` é só referência de endpoints, não faz parte do produto.
 - Antes de `git push`, rode `git log origin/main..HEAD` e mostre ao usuário todo commit que vai subir; aponte os que não são desta tarefa e espere o ok.

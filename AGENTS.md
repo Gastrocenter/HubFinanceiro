@@ -12,6 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Onde procurar
 - `CLAUDE.md` tem as regras do projeto; `CODING_STANDARDS.md` tem os julgamentos que o linter não faz (revisão de código); `GLOSSARY.md` fixa o vocabulário (empresa ≠ tenant, recebível ≠ receita, de-para ≠ mapeamento); `docs/adr/` explica o porquê; `docs/issues/` é o estado do trabalho.
+- `docs/convenios/` tem um documento por operadora com as regras de cada convênio. Leia o da operadora antes de mudar receita, glosa, repasse, unidade, margem, DRE, indicadores ou Omie; regra nova ou alterada vai para o documento no mesmo commit, com fonte e data.
 - `MAPA_DO_PROJETO.md` é local/ignorado e pode estar desatualizado: não é fonte de verdade. Em conflito, valem scripts/configs (`package.json`, `vitest.config.ts`, `vercel.json`).
 
 ## Comandos
