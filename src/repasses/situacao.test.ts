@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRepassarEDescontar, comSituacao, planilhaDoDemonstrativo, planilhaDosRepasses, situacaoDoProfissional, totaisPorSituacao, type TituloDeRepasse } from "./situacao";
+import { aRepassarEDescontar, comSituacao, montarExtrato, planilhaDoDemonstrativo, planilhaDosRepasses, situacaoDoProfissional, totaisPorSituacao, type TituloDeRepasse } from "./situacao";
 
 const titulo = (t: Partial<TituloDeRepasse>): TituloDeRepasse => ({
   numero_repasse: "8000", data_repasse: "2026-11-10", profissional_id: 1, nome: "Dra. A", linhas: 1, total_centavos: "100", ...t,
@@ -54,6 +54,26 @@ describe("situação dos títulos", () => {
     expect(situacaoDoProfissional(s.filter((t) => t.profissional_id === 1))).toBe("parcial");
     expect(situacaoDoProfissional(s.filter((t) => t.profissional_id === 2))).toBe("pago");
     expect(situacaoDoProfissional([])).toBeNull();
+  });
+});
+
+describe("extrato do profissional (issue 49)", () => {
+  const l = (lote: string, valor: string) => ({
+    numero_repasse: lote, data_repasse: "2026-10-10", data: "2026-10-01", procedimento: "Consulta", convenio: "Amil",
+    funcao: "Médico", base_bruta: "100", imposto: "18", valor_repassado: valor,
+  });
+
+  it("separa por lote, arredonda cada lote uma vez e abate o lote de desconto", () => {
+    const e = montarExtrato([l("1", "50.004"), l("1", "50.004"), l("2", "-20.10")]);
+    expect(e.lotes.map((x) => [x.lote, x.dataRepasse, x.linhas.length, x.total])).toEqual([
+      ["1", "2026-10-10", 2, 10001n],
+      ["2", "2026-10-10", 1, -2010n],
+    ]);
+    expect(e.total).toBe(7991n);
+  });
+
+  it("sem procedimento, fica vazio", () => {
+    expect(montarExtrato([])).toEqual({ lotes: [], total: 0n });
   });
 });
 

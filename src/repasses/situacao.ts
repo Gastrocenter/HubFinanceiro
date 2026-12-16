@@ -91,17 +91,34 @@ export type LinhaDoDemonstrativo = {
   valor_repassado: string;
 };
 
+export type Extrato = { lotes: { lote: string; dataRepasse: string | null; linhas: LinhaDoDemonstrativo[]; total: bigint }[]; total: bigint };
+
 /**
- * O demonstrativo de um profissional no mês, sem paciente. Cada lote fecha com o seu total arredondado uma vez (como o
- * título), e a última linha é a soma dos títulos: o mesmo valor da linha dele na tela.
+ * Os procedimentos de um profissional no mês, por lote. Cada lote fecha com o seu total arredondado uma vez (como o
+ * título), e o total é a soma dos títulos: o líquido do mês dele na tabela. A tela e o CSV saem daqui.
  */
+export function montarExtrato(linhas: readonly LinhaDoDemonstrativo[]): Extrato {
+  const porLote = new Map<string, LinhaDoDemonstrativo[]>();
+  for (const l of linhas) {
+    const doLote = porLote.get(l.numero_repasse);
+    if (doLote) doLote.push(l);
+    else porLote.set(l.numero_repasse, [l]);
+  }
+  const lotes = [...porLote].map(([lote, doLote]) => ({
+    lote,
+    dataRepasse: doLote[0].data_repasse,
+    linhas: doLote,
+    total: arredondarParaCentavos(somarValores(doLote.map((l) => l.valor_repassado))),
+  }));
+  return { lotes, total: lotes.reduce((soma, l) => soma + l.total, 0n) };
+}
+
+/** O demonstrativo de um profissional no mês em planilha, sem paciente: o mesmo extrato da tela. */
 export function planilhaDoDemonstrativo(linhas: readonly LinhaDoDemonstrativo[]): Planilha {
   const colunas = ["Lote", "Data do repasse", "Data do atendimento", "Procedimento", "Convênio", "Função", "Base bruta", "Imposto", "Repassado"];
   const saida: string[][] = [];
-  let total = 0n;
-  const porLote = new Map<string, LinhaDoDemonstrativo[]>();
-  for (const l of linhas) porLote.set(l.numero_repasse, [...(porLote.get(l.numero_repasse) ?? []), l]);
-  for (const [lote, doLote] of porLote) {
+  const extrato = montarExtrato(linhas);
+  for (const { lote, linhas: doLote, total } of extrato.lotes) {
     for (const l of doLote) {
       saida.push([
         lote,
@@ -115,11 +132,9 @@ export function planilhaDoDemonstrativo(linhas: readonly LinhaDoDemonstrativo[])
         valorParaPlanilha(l.valor_repassado),
       ]);
     }
-    const doTitulo = arredondarParaCentavos(somarValores(doLote.map((l) => l.valor_repassado)));
-    total += doTitulo;
-    saida.push([`Total do lote ${lote}`, "", "", "", "", "", "", "", centavosParaPlanilha(doTitulo)]);
+    saida.push([`Total do lote ${lote}`, "", "", "", "", "", "", "", centavosParaPlanilha(total)]);
   }
-  saida.push(["Total", "", "", "", "", "", "", "", centavosParaPlanilha(total)]);
+  saida.push(["Total", "", "", "", "", "", "", "", centavosParaPlanilha(extrato.total)]);
   return { colunas, linhas: saida };
 }
 
