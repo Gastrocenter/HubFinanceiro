@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { comQuery, trocarParametros } from "@/dominio/endereco";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { formatarData as dataBr } from "@/dominio/formatar-data";
-import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
 import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, primeiro, type Aba, type Busca } from "@/dominio/selecao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
@@ -19,10 +19,10 @@ import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { totalAnterior, totalAPagar, totalParaOProximo } from "@/repasses/saldo";
 import {
   ROTULO_DA_SITUACAO,
-  montarExtrato,
   totaisPorSituacao,
   type SituacaoDoRepasse,
 } from "@/repasses/situacao";
+import { montarExtrato, observacaoDaLinha } from "@/repasses/extrato";
 import { lerDemonstrativo, lerRepassePorProfissional, lerResumoDeRepasses, lerSaldosDoMes, lerTitulosComSituacao, type LinhaDoRepasse } from "./dados";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status, type Tom } from "@/components/status";
@@ -363,11 +363,14 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
 }
 
 /**
- * Cada procedimento que compõe o valor de um profissional no mês, por lote e sem paciente (issue 49). O líquido é o da
- * linha dele na tabela; em Todas, o débito anterior leva até o valor a pagar.
+ * O extrato de um profissional no mês (issue 49): resumo por convênio e cada procedimento, sem paciente. Esta é a visão do
+ * financeiro, com a parte da clínica em todas as linhas; o CSV, que vai ao médico, só a mostra onde ele a devolve. O
+ * líquido é o da linha dele na tabela; em Todas, o débito anterior leva até o valor a pagar.
  */
 async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba: Aba; l: LinhaDoRepasse; fechar: string }) {
-  const { lotes, total } = montarExtrato(await lerDemonstrativo(mes, aba, l.profissional_id, l.profissional_id === null ? l.nome : null));
+  const linhas = await lerDemonstrativo(mes, aba, l.profissional_id, l.profissional_id === null ? l.nome : null);
+  const extrato = montarExtrato(linhas, mes);
+  const reais = (v: string) => <Valor centavos={arredondarParaCentavos(v)} />;
   return (
     <section id="extrato" aria-labelledby="titulo-extrato" className="scroll-mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -379,68 +382,122 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
           <Link href={fechar} className="underline underline-offset-4" scroll={false}>Fechar</Link>
         </div>
       </div>
-      <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
+      <p className="mt-1 text-sm text-muted-foreground">
+        {linhas.length} {linhas.length === 1 ? "procedimento" : "procedimentos"} em {extrato.convenios.length}{" "}
+        {extrato.convenios.length === 1 ? "convênio" : "convênios"}
+        {extrato.antigos > 0 && ` · ${extrato.antigos} de atendimentos de meses anteriores`}
+        {extrato.glosados > 0 && ` · ${extrato.glosados} com glosa`}
+      </p>
+
+      <h3 className="mt-4 text-sm font-semibold">Resumo por convênio</h3>
+      <div className="mt-2 overflow-x-auto rounded-[20px] bg-card px-1">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Atendimento</TableHead>
-              <TableHead>Procedimento</TableHead>
               <TableHead>Convênio</TableHead>
-              <TableHead>Função</TableHead>
-              <TableHead className="text-right">Valor bruto</TableHead>
+              <TableHead className="text-right">Procedimentos</TableHead>
+              <TableHead className="text-right">Valor</TableHead>
               <TableHead className="text-right">Imposto</TableHead>
-              <TableHead className="text-right">Repasse líquido</TableHead>
+              <TableHead className="text-right">Taxa administrativa</TableHead>
+              <TableHead className="text-right">Parte do médico</TableHead>
+              <TableHead className="text-right">Parte da clínica</TableHead>
+              <TableHead className="text-right">No acerto</TableHead>
             </TableRow>
           </TableHeader>
-          {lotes.map((lote) => (
-            <TableBody key={lote.lote}>
-              <TableRow className="bg-muted/50 font-medium">
-                <TableCell colSpan={6}>Lote {lote.lote} · repasse de {dataBr(lote.dataRepasse)}</TableCell>
-                <Valor centavos={lote.total} forte />
+          <TableBody>
+            {extrato.convenios.map((g) => (
+              <TableRow key={g.convenio}>
+                <TableCell className="min-w-48 whitespace-normal">
+                  <a href={`#convenio-${encodeURIComponent(g.convenio)}`} className="underline-offset-4 hover:underline">{g.convenio}</a>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{g.linhas.length}</TableCell>
+                <Valor centavos={g.valor} />
+                <Valor centavos={g.imposto} />
+                <Valor centavos={g.taxa} />
+                <Valor centavos={g.parteMedico} />
+                <Valor centavos={g.parteClinica} />
+                <Valor centavos={g.noAcerto} forte />
               </TableRow>
-              {lote.linhas.map((p, i) => (
-                <TableRow key={i}>
-                  <TableCell className="tabular-nums">{dataBr(p.data)}</TableCell>
-                  <TableCell className="min-w-56 whitespace-normal">{p.procedimento}</TableCell>
-                  <TableCell className="min-w-40 whitespace-normal">{p.convenio}</TableCell>
-                  <TableCell>{p.funcao || "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(p.base_bruta)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(p.imposto)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(p.valor_repassado)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          ))}
+            ))}
+          </TableBody>
           <TableFooter>
             <TableRow>
-              <TableCell colSpan={6}>Líquido do mês</TableCell>
-              <Valor centavos={total} forte />
+              <TableCell colSpan={7}>Líquido do mês</TableCell>
+              <Valor centavos={extrato.total} forte />
             </TableRow>
             {l.saldo && l.saldo.anterior !== 0n && (
               <TableRow>
-                <TableCell colSpan={6}>Débito anterior</TableCell>
+                <TableCell colSpan={7}>Débito de meses anteriores</TableCell>
                 <Valor centavos={l.saldo.anterior} />
               </TableRow>
             )}
             {l.saldo && (
               <TableRow>
-                <TableCell colSpan={6}>Valor a pagar</TableCell>
+                <TableCell colSpan={7}>Valor a pagar</TableCell>
                 <Valor centavos={l.saldo.aPagar} forte />
               </TableRow>
             )}
             {l.saldo && l.saldo.paraOProximo !== 0n && (
               <TableRow>
-                <TableCell colSpan={6}>Débito para o próximo mês</TableCell>
+                <TableCell colSpan={7}>Débito para o próximo mês</TableCell>
                 <Valor centavos={l.saldo.paraOProximo} />
               </TableRow>
             )}
           </TableFooter>
         </Table>
       </div>
+
+      <h3 className="mt-6 text-sm font-semibold">Procedimentos</h3>
+      <div className="mt-2 overflow-x-auto rounded-[20px] bg-card px-1">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Atendimento</TableHead>
+              <TableHead>Procedimento</TableHead>
+              <TableHead>Lote</TableHead>
+              <TableHead className="text-right">Valor</TableHead>
+              <TableHead className="text-right">Imposto</TableHead>
+              <TableHead className="text-right">Taxa adm.</TableHead>
+              <TableHead className="text-right">Parte do médico</TableHead>
+              <TableHead className="text-right">Parte da clínica</TableHead>
+              <TableHead className="text-right">No acerto</TableHead>
+            </TableRow>
+          </TableHeader>
+          {extrato.convenios.map((g) => (
+            <TableBody key={g.convenio} id={`convenio-${encodeURIComponent(g.convenio)}`} className="scroll-mt-4">
+              <TableRow className="bg-muted/50 font-medium">
+                <TableCell colSpan={8} className="whitespace-normal">{g.convenio}</TableCell>
+                <Valor centavos={g.noAcerto} forte />
+              </TableRow>
+              {g.linhas.map((p, i) => {
+                const observacao = observacaoDaLinha(p);
+                return (
+                  <TableRow key={i}>
+                    <TableCell className="tabular-nums">{dataBr(p.data)}</TableCell>
+                    <TableCell className="min-w-56 whitespace-normal">
+                      {p.procedimento}
+                      {observacao && <span className="block text-xs text-muted-foreground">{observacao}</span>}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">{p.numero_repasse}</TableCell>
+                    {reais(p.base_bruta)}
+                    {reais(p.imposto)}
+                    {reais(p.taxa)}
+                    {reais(p.parte_medico)}
+                    {reais(p.parte_clinica)}
+                    {reais(p.valor_repassado)}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          ))}
+        </Table>
+      </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Valores calculados pelo ProDoctor. O repasse líquido já vem sem o imposto e sem a parte da clínica. Na Unimed ele é
-        negativo: o médico recebeu direto do convênio e devolve a parte da clínica. O total de cada lote é arredondado uma
-        vez, então pode diferir em centavos da soma das linhas. O nome do paciente só existe no ProDoctor.
+        Valores calculados pelo ProDoctor. Taxa administrativa é o que sobra do valor depois do imposto e da parte do médico;
+        negativa quando o médico recebe mais que isso. No acerto é o que entra no pagamento: nos convênios comuns, a parte do
+        médico; quando ele recebeu direto do convênio (Unimed), é negativo e devolve a parte da clínica. O líquido soma os
+        lotes do ProDoctor, cada um arredondado uma vez, então pode diferir em centavos da soma dos convênios. O nome do
+        paciente só existe no ProDoctor.
       </p>
     </section>
   );

@@ -10,10 +10,10 @@ import {
   comSituacao,
   situacaoDoProfissional,
   type ContasDoLote,
-  type LinhaDoDemonstrativo,
   type RepasseDoProfissionalNoMes,
   type TituloComSituacao,
 } from "@/repasses/situacao";
+import type { LinhaDoDemonstrativo } from "@/repasses/extrato";
 
 /** Linha de `resumo_repasses`. */
 export type LinhaDoResumoDeRepasses = {

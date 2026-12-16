@@ -1,6 +1,6 @@
 import { hojeEmSaoPaulo, lerSelecao, primeiro } from "@/dominio/selecao";
 import { baixarPlanilha } from "@/lib/baixar-planilha";
-import { planilhaDoDemonstrativo } from "@/repasses/situacao";
+import { planilhaDoDemonstrativo } from "@/repasses/extrato";
 import { lerDemonstrativo } from "../dados";
 
 /**
@@ -16,7 +16,7 @@ export async function GET(pedido: Request) {
   if (profissionalId === null && !nome) return new Response("Informe o profissional.", { status: 400 });
   const arquivo = `demonstrativo-${mes}-${profissionalId ?? "sem-de-para"}`;
   return baixarPlanilha("ver_repasse", arquivo, async () => ({
-    planilha: planilhaDoDemonstrativo(await lerDemonstrativo(mes, aba, profissionalId, nome)),
+    planilha: planilhaDoDemonstrativo(await lerDemonstrativo(mes, aba, profissionalId, nome), mes),
     detalhes: { mes, aba, profissionalId, nome },
   }));
 }

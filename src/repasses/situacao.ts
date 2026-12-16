@@ -1,7 +1,4 @@
-import { arredondarParaCentavos } from "@/dominio/formatar-reais";
-import { formatarData } from "@/dominio/formatar-data";
-import { somarValores } from "@/dominio/valor";
-import { centavosParaPlanilha, valorParaPlanilha, type Planilha } from "@/omie/planilhas";
+import { centavosParaPlanilha, type Planilha } from "@/omie/planilhas";
 import type { SaldoDoProfissional } from "./saldo";
 
 /**
@@ -76,66 +73,6 @@ export function situacaoDoProfissional(titulos: readonly TituloComSituacao[]): S
   if (aReceber.length === 0) return titulos.length === 0 ? null : "desconto";
   const s = new Set(aReceber.map((t) => t.situacao));
   return s.size === 1 ? [...s][0] : "parcial";
-}
-
-/** Linha de `demonstrativo_de_repasse`. */
-export type LinhaDoDemonstrativo = {
-  numero_repasse: string;
-  data_repasse: string | null;
-  data: string | null;
-  procedimento: string;
-  convenio: string;
-  funcao: string | null;
-  base_bruta: string;
-  imposto: string;
-  valor_repassado: string;
-};
-
-export type Extrato = { lotes: { lote: string; dataRepasse: string | null; linhas: LinhaDoDemonstrativo[]; total: bigint }[]; total: bigint };
-
-/**
- * Os procedimentos de um profissional no mês, por lote. Cada lote fecha com o seu total arredondado uma vez (como o
- * título), e o total é a soma dos títulos: o líquido do mês dele na tabela. A tela e o CSV saem daqui.
- */
-export function montarExtrato(linhas: readonly LinhaDoDemonstrativo[]): Extrato {
-  const porLote = new Map<string, LinhaDoDemonstrativo[]>();
-  for (const l of linhas) {
-    const doLote = porLote.get(l.numero_repasse);
-    if (doLote) doLote.push(l);
-    else porLote.set(l.numero_repasse, [l]);
-  }
-  const lotes = [...porLote].map(([lote, doLote]) => ({
-    lote,
-    dataRepasse: doLote[0].data_repasse,
-    linhas: doLote,
-    total: arredondarParaCentavos(somarValores(doLote.map((l) => l.valor_repassado))),
-  }));
-  return { lotes, total: lotes.reduce((soma, l) => soma + l.total, 0n) };
-}
-
-/** O demonstrativo de um profissional no mês em planilha, sem paciente: o mesmo extrato da tela. */
-export function planilhaDoDemonstrativo(linhas: readonly LinhaDoDemonstrativo[]): Planilha {
-  const colunas = ["Lote", "Data do repasse", "Data do atendimento", "Procedimento", "Convênio", "Função", "Base bruta", "Imposto", "Repassado"];
-  const saida: string[][] = [];
-  const extrato = montarExtrato(linhas);
-  for (const { lote, linhas: doLote, total } of extrato.lotes) {
-    for (const l of doLote) {
-      saida.push([
-        lote,
-        formatarData(l.data_repasse),
-        formatarData(l.data),
-        l.procedimento,
-        l.convenio,
-        l.funcao ?? "",
-        valorParaPlanilha(l.base_bruta),
-        valorParaPlanilha(l.imposto),
-        valorParaPlanilha(l.valor_repassado),
-      ]);
-    }
-    saida.push([`Total do lote ${lote}`, "", "", "", "", "", "", "", centavosParaPlanilha(total)]);
-  }
-  saida.push(["Total", "", "", "", "", "", "", "", centavosParaPlanilha(extrato.total)]);
-  return { colunas, linhas: saida };
 }
 
 export type RepasseDoProfissionalNoMes = {

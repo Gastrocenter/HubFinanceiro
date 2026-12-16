@@ -22,6 +22,7 @@ Valem para todos os convênios, salvo regra própria no documento da operadora.
 - **Unidade:** a unidade é a do cadastro do convênio, editável em Cadastros → Convênios. O preenchimento inicial leu o nome ("Unidade Sabin", "U Sabin" e variações vão para a Albert Sabin). Convênio novo sem a marca da Sabin nasce sem unidade e vira pendência. Sem unidade, aparece só na aba Todas. Fonte: [issue 13](../issues/13-unidade-pelo-convenio.md).
 - **Repasse:** o título de repasse é a soma do `valorRepassado` do ProDoctor, por médico e lote, arredondada uma vez. Nos convênios comuns é igual à parte do médico; na Unimed é o desconto. Fonte: [issue 44](../issues/44-desconto-da-unimed-no-repasse.md) e [ADR-0004](../adr/0004-valores-exatos-arredondamento-so-no-titulo.md).
 - **Margem do convênio:** produção menos glosa menos a parte do médico (`valor_repassado_medico`), receba ele da clínica ou do convênio. Fonte: issue 44.
+- **Taxa administrativa (provisório):** no extrato do repasse, o que sobra de valor − imposto − parte do médico aparece como "taxa administrativa". Em out/2026 foi perto de 10% em cerca de 340 das 1.224 linhas fora da Unimed, às vezes negativa. O ProDoctor não tem campo para ela. Fonte: decisão de rótulo de 16/12/2026 ([issue 49](../issues/49-extrato-por-procedimento-no-repasse.md)); o que ela é, de fato, fica para a reunião de 17/12/2026.
 - **Glosa:** vem do ProDoctor e não é editada no Hub. O Hub não sobrescreve dado do ProDoctor: divergência vira pendência. Fonte: [issue 36](../issues/36-convenios.md) e CLAUDE.md.
 
 ## Fora desta pasta
