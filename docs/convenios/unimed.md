@@ -24,7 +24,7 @@ Procedimentos desde dez/2025. "Repasse": como o `valorRepassado` do ProDoctor ve
 - **O débito passa de mês, em cada unidade.** Se o desconto passa do que o médico tem a receber, o débito fica para os meses seguintes, até ele ter o que receber. Conta desde dez/2025. O débito da Sabin só abate o repasse da Sabin, e o da Stella só o da Stella, porque cada unidade é um app do Omie; a visão de todas as unidades é a soma das duas. Fonte: issue 44; separação por unidade decidida por Yuri em 17/12/2026, porque Stella e Sabin são empresas diferentes, com CNPJs e apps do Omie próprios ([issue 27](../issues/27-repasse-vira-conta-a-pagar-no-omie.md)), no lugar de "soma as duas unidades".
 - **A margem do convênio usa a parte do médico.** `resumo_do_convenio` desconta o `valor_repassado_medico`, receba o médico da clínica ou da Unimed. Fonte: issue 44.
 - **Deflator de produção Unimed** é despesa variável no plano gerencial (código 3.1.10). Fonte: [plano-gerencial.csv](../specs/plano-gerencial.csv).
-- **Envio ao Omie:** um título por médico, por unidade e por mês, com o valor a pagar depois do desconto e do débito anterior. Mês que fecha em débito não vira título. Vence no dia 20 do mês seguinte. Fonte: Yuri, 17/12/2026 ([issue 27](../issues/27-repasse-vira-conta-a-pagar-no-omie.md)).
+- **Envio ao Omie:** um título por médico, por unidade e por mês, com o valor a pagar depois do desconto e do débito anterior. Mês que fecha em débito não vira título. Vence no dia 20 do mês seguinte. Fonte: Yuri, 17/12/2026 ([issue 27](../issues/27-repasse-vira-conta-a-pagar-no-omie.md)). O título só vai depois de aprovado, e volta a esperar aprovação se o ProDoctor mudar o mês. Fonte: decisão de 16/12/2026 ([issue 51](../issues/51-aprovacao-na-linha-e-fim-da-fila-ao-omie.md)).
 
 ## O que os dados mostram (lido em 16/12/2026)
 
@@ -53,3 +53,4 @@ São fatos, não regras: confirme com o financeiro antes de transformar em regra
 
 - 14/12/2026 — repasse passa a ser desconto, com débito entre meses (issue 44).
 - 17/12/2026 — débito por unidade e repasse mensal no Omie, vencendo no dia 20 do mês seguinte (issue 27).
+- 17/12/2026 — o repasse só vai ao Omie aprovado, na linha da tabela de repasses (issue 51).

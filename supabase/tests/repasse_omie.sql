@@ -97,14 +97,14 @@ begin
   end if;
 
   -- Médico sem CNPJ: bloqueada na fila, com o motivo.
-  if not exists (select 1 from public.fila_do_omie(array[v_k_stella]) f where f.bloqueios = '{medico_sem_pj}') then
+  if not exists (select 1 from public.fila_do_omie(array[v_k_stella]) f where f.bloqueios = '{medico_sem_pj,sem_aprovacao}') then
     raise exception 'médico sem PJ não ficou bloqueado: %', v_t.bloqueios;
   end if;
 
   -- Com o PJ: pronta, o fornecedor é a razão social com o CNPJ do Hub.
   perform public.definir_pj_do_profissional(v_medico, '11222333000181', 'Clínica Teste 27 Ltda', null);
   select * into v_t from public.fila_do_omie(array[v_k_stella]);
-  if v_t.bloqueios <> '{}' then raise exception 'repasse com PJ ainda bloqueado: %', v_t.bloqueios; end if;
+  if v_t.bloqueios <> '{sem_aprovacao}' then raise exception 'repasse com PJ bloqueado por outra coisa: %', v_t.bloqueios; end if;
   if v_t.cliente_nome <> 'Clínica Teste 27 Ltda' or v_t.cliente_documento <> '11222333000181'
      or v_t.cliente_integracao <> 'HUB-MEDICO-' || v_medico or not v_t.cliente_a_criar then
     raise exception 'fornecedor do repasse errado: %', row_to_json(v_t);
@@ -119,7 +119,7 @@ begin
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
   values ('stella', 'cliente', '2728', 'Teste Médico 27', '{"cnpj_cpf":"529.982.247-25"}');
   select * into v_t from public.fila_do_omie(array[v_k_stella]);
-  if v_t.bloqueios <> '{}' or v_t.cliente_documento <> '52998224725' or v_t.cliente_codigo_omie is distinct from '2728'
+  if v_t.bloqueios <> '{sem_aprovacao}' or v_t.cliente_documento <> '52998224725' or v_t.cliente_codigo_omie is distinct from '2728'
      or v_t.cliente_a_criar or v_t.origem ->> 'cliente' not like '%(***.982.247-**)' then
     raise exception 'repasse para CPF errado: %', row_to_json(v_t);
   end if;

@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
-import { formatarCentavos } from "@/dominio/formatar-reais";
-import { exigirAcesso } from "@/lib/sessao";
+import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { formatarDataHora } from "@/dominio/formatar-data";
+import { temPermissao } from "@/dominio/permissoes";
+import { lerRepasseNoOmie, rotuloDoApp, type RepasseNoOmie } from "@/omie/aprovacao";
+import { carregarSessao, exigirAcesso } from "@/lib/sessao";
 import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
@@ -14,7 +17,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { totalAnterior, totalAPagar, totalParaOProximo } from "@/repasses/saldo";
 import { ROTULO_DA_SITUACAO, totaisPorSituacao, type SituacaoDoRepasse } from "@/repasses/situacao";
-import { lerRepassePorProfissional, lerResumoDeRepasses, lerSaldosDoMes, lerTitulosComSituacao, type LinhaDoRepasse } from "./dados";
+import {
+  lerRepassePorProfissional,
+  lerRepassesNoOmie,
+  lerResumoDeRepasses,
+  lerSaldosDoMes,
+  lerTitulosComSituacao,
+  type LinhaDoRepasse,
+} from "./dados";
+import { EstadoNoOmie, type RepasseNaLinha } from "./estado-no-omie";
 import { Debito, Nome, Valor } from "./celulas";
 import { linkDoPdf } from "./extrato-do-profissional";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -26,6 +37,20 @@ const TOM_DA_SITUACAO: Record<SituacaoDoRepasse | "parcial", Tom> = { pago: "suc
 function EtiquetaDeSituacao({ situacao }: { situacao: SituacaoDoRepasse | "parcial" | null }) {
   if (situacao === null) return null;
   return <Status tom={TOM_DA_SITUACAO[situacao]}>{situacao === "parcial" ? "Parcial" : ROTULO_DA_SITUACAO[situacao]}</Status>;
+}
+
+/** O repasse no Omie pronto para a linha: o estado, o valor exato e quem decidiu por último. */
+function naLinha(r: RepasseNoOmie): RepasseNaLinha {
+  const quem = r.decidido_por ?? "alguém";
+  const quando = r.decidido_em ? ` em ${formatarDataHora(r.decidido_em)}` : "";
+  return {
+    chave: r.chave,
+    unidade: rotuloDoApp(r.unidade),
+    valor: r.valor,
+    valorTexto: formatarReais(r.valor),
+    leitura: lerRepasseNoOmie(r),
+    decisao: r.decisao === "aprovado" ? `Aprovado por ${quem}${quando}` : r.decisao === "devolvido" ? `Devolvido por ${quem}${quando}` : null,
+  };
 }
 
 /** O extrato da clínica, numa aba nova: pelo cadastro, ou pelo nome de origem de quem não tem de-para. */
@@ -97,13 +122,20 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
  * o extrato da clínica numa aba nova; PDF abre o do médico, pronto para salvar (issue 49).
  */
 async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
-  const [linhas, titulos, profissionais, saldos] = await Promise.all([
+  const [linhas, titulos, profissionais, saldos, noOmie, sessao] = await Promise.all([
     lerResumoDeRepasses(mes, aba),
     lerTitulosComSituacao(mes, aba),
     lerRepassePorProfissional(mes, aba),
     // O débito entre meses só aparece em Todas, com a unidade de cada um.
     aba === "todas" ? lerSaldosDoMes(mes) : null,
+    // Só o mês a partir da data de corte tem repasse no Omie (issue 27); antes dela a coluna não aparece.
+    lerRepassesNoOmie(mes, aba),
+    carregarSessao(),
   ]);
+  const perfis = sessao?.perfis ?? [];
+  const podeAprovar = temPermissao(perfis, "aprovar_despesa");
+  const podeEnviar = temPermissao(perfis, "enviar_omie");
+  const comOmie = noOmie.size > 0;
   const total = linhas.find((l) => l.agrupamento === "total");
   // A ordem (maior valor primeiro) vem do banco, em numeric exato.
   const unidades = linhas.filter((l) => l.agrupamento === "unidade");
@@ -160,6 +192,7 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                   <TableHead className="text-right">Líquido do mês</TableHead>
                 )}
                 <TableHead>Situação</TableHead>
+                {comOmie && <TableHead>Omie</TableHead>}
                 <TableHead className="text-right">Extrato</TableHead>
               </TableRow>
             </TableHeader>
@@ -194,6 +227,21 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                     <TableCell>
                       <EtiquetaDeSituacao situacao={l.situacao} />
                     </TableCell>
+                    {comOmie && (
+                      <TableCell>
+                        {l.profissional_id !== null && noOmie.has(l.profissional_id) ? (
+                          <EstadoNoOmie
+                            nome={l.nome}
+                            repasses={noOmie.get(l.profissional_id)!.map(naLinha)}
+                            podeAprovar={podeAprovar}
+                            podeEnviar={podeEnviar}
+                            variasUnidades={aba === "todas"}
+                          />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right">
                       {extrato && (
                         <div className="flex justify-end gap-1.5">
@@ -235,7 +283,7 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                   ) : (
                     <Valor centavos={situacoes.liquido} />
                   )}
-                  <TableCell colSpan={2} />
+                  <TableCell colSpan={comOmie ? 3 : 2} />
                 </TableRow>
               </TableFooter>
             )}
@@ -243,6 +291,8 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           O nome ou o botão Extrato abre o extrato da clínica, com cada procedimento; PDF abre o do médico, pronto para salvar.{" "}
+          {comOmie &&
+            "Na coluna Omie, cada repasse do médico numa unidade vai como uma conta a pagar, só depois de aprovado; se o valor mudar no ProDoctor, ele volta a esperar aprovação. "}
           {saldos
             ? "Quando o desconto da Unimed passa do que o médico tem a receber numa unidade, o débito fica para os meses seguintes, naquela unidade: Stella e Sabin são empresas diferentes, e o débito de uma não abate o repasse da outra. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
             : "O débito que passa de um mês para o outro aparece na aba Todas, com a unidade de cada um."}

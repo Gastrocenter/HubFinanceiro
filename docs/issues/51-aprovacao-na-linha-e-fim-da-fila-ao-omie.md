@@ -1,0 +1,77 @@
+# 51 — Aprovação na linha da conta e o fim da fila "A enviar ao Omie"
+
+Status: ready-for-agent
+
+**Tipo:** AFK + verificação manual · **Depende de:** 26, 44 · **Origem:** reunião de 14/12/2026 e decisão de 16/12/2026
+
+## Contexto
+O envio ao Omie tem hoje duas portas: a fila `/omie` e o botão dentro de Contas a pagar e a receber. A fila virou uma tela de leitura de tudo o que existe — bloqueios, mudanças, erros, enviados — e quem trabalha tem de sair da conta para entendê-la. A decisão de 16/12/2026 é o contrário: **a conta se resolve onde ela está**. O estado e o botão ficam na linha; a fila deixa de existir como tela.
+
+Esta issue tem duas entregas. A primeira é o repasse (fase 1 do plano, porque nenhum repasse vai ao Omie antes dela). A segunda são as contas, depois do Dashboard.
+
+## O que construir
+
+### Estados
+Cada conta (a pagar, a receber e repasse) tem um estado visível na linha:
+
+| Estado | Quem põe | O que significa |
+|---|---|---|
+| `pendente` | o lançamento (issue 52) | esperando aprovação |
+| `aprovada` | quem aprova | liberada para o Omie |
+| `enviada` | quem envia | está no Omie, em aberto |
+| `paga` | o Omie (issue 28) | baixa confirmada |
+| `comprovante` | o Omie (issue 28) | comprovante recebido |
+| `devolvida` | quem aprova | voltou para quem lançou, com motivo |
+| `bloqueada` | a prontidão | falta unidade, categoria do Omie ou fornecedor com documento |
+
+- **Conta do ProDoctor nasce `aprovada`.** O ProDoctor é a fonte e a conferência é a da issue 08; sem isso seriam 1.600 contas por mês passando por um clique. Confirmar na reunião de 17/12 (fase 0, item 2).
+- **Conta lançada no Hub nasce `pendente`** (issue 52).
+- **Repasse sempre passa por aprovação**, mesmo vindo do ProDoctor.
+- De `pendente`: **Aprovar** ou **Devolver**, com motivo que fica na auditoria.
+- De `aprovada`: **Enviar ao Omie**, só com `enviar_omie`.
+- De `enviada`: **Ver no Omie** e **Cancelar envio**, com a regra da issue 26 (a pagar é excluída, a receber é cancelada).
+- `paga` e `comprovante` vêm da baixa e não têm botão.
+
+### Para onde vai cada parte da fila
+| O que a fila mostrava | Para onde vai |
+|---|---|
+| Contas prontas para enviar | A própria tabela, com o filtro "Aprovadas" |
+| Contas bloqueadas e o motivo | A linha, com a etiqueta `bloqueada` e o motivo; filtro "Bloqueadas" |
+| Mudou no ProDoctor depois do envio | Pendência na Conferência, com o antes e o depois |
+| Erro do Omie | A linha, com a mensagem; filtro "Com erro" |
+| Enviadas e canceladas | A coluna de situação da linha |
+| Chave liga/desliga por app | Continua em Cadastros → Omie, só para admin |
+
+- A tela `/omie` e o item do menu somem. `/omie` redireciona para `/contas/pagar?aprovacao=aprovada`.
+- **O envio em lote continua** para as contas do ProDoctor: elas já nascem aprovadas e são muitas. O botão "Enviar todas as aprovadas" fica no topo da tabela, com a mesma confirmação de hoje (quantas, total, o que será criado). O envio de uma linha é o caminho principal; o lote é a exceção das contas do ProDoctor.
+
+### Permissões
+- Três ações já existem em `src/dominio/permissoes.ts` e não têm tela: `lancar_despesa`, `aprovar_despesa` e `pagar_despesa`.
+- `aprovar_despesa` libera Aprovar e Devolver; `enviar_omie` libera Enviar e Cancelar; `pagar_despesa` vê os dados bancários do fornecedor (issue 53).
+- **Ninguém aprova o que lançou.** O Hub mostra o botão desabilitado com o motivo ("você lançou esta conta").
+- A alçada por valor e o segundo nível ficam para a fase de permissões, depois da matriz da Raíssa e da Sabrina.
+
+### Onde aparece
+- Contas a pagar e Contas a receber (issue 30).
+- Repasses (issue 37), onde a linha é do médico e o valor é o a pagar do mês (issue 27).
+- O Dashboard **não** aprova nem envia (issue 54): ele mostra quantos estão pendentes e leva para a tela dona.
+
+## Critérios de aceite
+- [ ] A conta do ProDoctor aparece aprovada e vai ao Omie pelo botão da linha.
+- [ ] A conta lançada no Hub só vai ao Omie depois de aprovada por outra pessoa.
+- [ ] Quem lançou vê Aprovar desabilitado, com o motivo.
+- [ ] Conta bloqueada mostra na linha o que falta, e o filtro "Bloqueadas" a encontra.
+- [ ] Mudança no ProDoctor depois do envio vira pendência na Conferência, e não some.
+- [ ] O repasse de um médico só vai ao Omie depois de aprovado, com o valor a pagar do mês.
+- [ ] `/omie` redireciona e o item sai do menu, sem quebrar a busca (⌘K) nem o assistente.
+- [ ] A confirmação de envio continua lendo do banco na hora (issue 48).
+- [ ] Toda ação (lançar, aprovar, devolver, enviar, cancelar) fica na auditoria com autor e hora.
+
+## Resultado 2026-12-17 — primeira entrega: o repasse
+- Tabela `omie_aprovacoes`: uma linha por decisão (aprovado ou devolvido, com motivo), com a origem do título no momento. Vale a última, e só para a mesma origem: mudou o valor, um lote ou o recebedor, o repasse volta a esperar aprovação.
+- `titulos_do_omie` põe no repasse o bloqueio `sem_aprovacao` ou `devolvido`. O envio já recusava título bloqueado, então nem a fila `/omie` nem o envio em lote mandam repasse sem aprovação.
+- `registrar_aprovacao_omie` relê o título, recusa se o valor não é o que a pessoa viu na tela, exige motivo para devolver e grava a auditoria (`repasse_aprovado`, `repasse_devolvido`).
+- Na tela de repasses, a coluna **Omie** aparece no mês que tem repasse no Omie (a partir da data de corte). Cada médico mostra um estado por unidade: esperando aprovação, devolvido, aprovado, aprovado mas bloqueado (com o que falta), no Omie. Aprovar e Devolver para `aprovar_despesa`; Enviar ao Omie para `enviar_omie`.
+- Separação: hoje só o perfil aprovador aprova, e só admin e financeiro enviam. Não há trava extra de "quem aprovou não envia": quem tiver os dois perfis faz os dois. "Ninguém aprova o que lançou" vale para a conta lançada no Hub (issue 52); o repasse vem do ProDoctor.
+- Testes: `supabase/tests/aprovacao_repasse.sql` e `src/omie/aprovacao.test.ts`.
+- Falta desta issue: as contas a pagar e a receber na linha, o fim da tela `/omie` e o envio em lote no topo da tabela.

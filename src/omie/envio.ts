@@ -75,6 +75,9 @@ const NOME_DO_BLOQUEIO: Record<string, string> = {
   ja_enviada: "uma das contas já está noutro título enviado",
   saiu_do_prodoctor: "as contas sumiram do ProDoctor: só dá para cancelar",
   medico_sem_pj: "médico sem CNPJ ou CPF no Hub",
+  // Issue 51: o repasse só vai aprovado por quem tem `aprovar_despesa`.
+  sem_aprovacao: "esperando aprovação",
+  devolvido: "devolvido por quem aprova",
 };
 
 /** "Sem categoria do Omie ligada e sem conta corrente da unidade". Bloqueio que a tela não conhece aparece cru. */

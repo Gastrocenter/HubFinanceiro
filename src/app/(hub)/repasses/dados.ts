@@ -14,6 +14,7 @@ import {
   type TituloComSituacao,
 } from "@/repasses/situacao";
 import type { LinhaDoDemonstrativo } from "@/repasses/extrato";
+import type { RepasseNoOmie } from "@/omie/aprovacao";
 
 /** Linha de `resumo_repasses`. */
 export type LinhaDoResumoDeRepasses = {
@@ -186,3 +187,23 @@ export async function lerProfissionaisDoCnpj(cnpj: string): Promise<{ id: number
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+/**
+ * Os repasses do mês no Omie (issue 51), por médico: um por unidade, com o estado e a última decisão. Numa aba de
+ * unidade, só o daquela unidade. Mês antes da data de corte não tem nenhum.
+ */
+export const lerRepassesNoOmie = cache(async (mes: Mes, aba: Aba): Promise<Map<number, RepasseNoOmie[]>> => {
+  const { data, error } = await criarClienteAdmin()
+    .rpc("repasses_do_mes_no_omie", { p_mes: mes })
+    .select(
+      "chave, profissional_id, unidade, app, valor:valor::text, bloqueios, situacao, erro, codigo_omie, envio_ligado, decisao, motivo, decidido_em, decidido_por",
+    )
+    .order("chave");
+  if (error) throw new Error(`repasses de ${mes} no Omie: ${error.message}`);
+  const porMedico = new Map<number, RepasseNoOmie[]>();
+  for (const r of (data ?? []) as unknown as RepasseNoOmie[]) {
+    if (r.profissional_id === null || (aba !== "todas" && r.unidade !== aba)) continue;
+    porMedico.set(r.profissional_id, [...(porMedico.get(r.profissional_id) ?? []), r]);
+  }
+  return porMedico;
+});
