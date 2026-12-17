@@ -1,5 +1,5 @@
 import { centavosParaPlanilha, type Planilha } from "@/omie/planilhas";
-import type { SaldoDoProfissional } from "./saldo";
+import { rotuloDaUnidade, type SaldoDoProfissional } from "./saldo";
 
 /**
  * Situação dos títulos de repasse (issue 37), pela conta a pagar ligada ao lote (`num_repasse`). A conta é somada por
@@ -89,8 +89,8 @@ export type RepasseDoProfissionalNoMes = {
 export function planilhaDosRepasses(linhas: readonly RepasseDoProfissionalNoMes[]): Planilha {
   return {
     colunas: [
-      "Profissional", "Títulos", "Procedimentos", "A repassar", "A descontar", "Líquido do mês", "Débito anterior", "Valor a pagar",
-      "Débito para o próximo mês", "Situação",
+      "Profissional", "Títulos", "Procedimentos", "Repasse do mês", "Desconto Unimed", "Líquido do mês", "Débito anterior", "Valor a pagar",
+      "Fica para o próximo mês", "Unidade do débito", "Situação",
     ],
     linhas: linhas.map((l) => [
       l.nome,
@@ -102,6 +102,11 @@ export function planilhaDosRepasses(linhas: readonly RepasseDoProfissionalNoMes[
       l.saldo ? centavosParaPlanilha(l.saldo.anterior) : "",
       l.saldo ? centavosParaPlanilha(l.saldo.aPagar) : "",
       l.saldo ? centavosParaPlanilha(l.saldo.paraOProximo) : "",
+      // Cada unidade é uma empresa: o débito de uma não abate a outra.
+      (l.saldo?.porUnidade ?? [])
+        .filter((u) => u.anterior !== 0n || u.paraOProximo !== 0n)
+        .map((u) => rotuloDaUnidade(u.unidade))
+        .join(", "),
       l.situacao === null ? "" : l.situacao === "parcial" ? "Parcial" : ROTULO_DA_SITUACAO[l.situacao],
     ]),
   };

@@ -48,7 +48,7 @@ O ProDoctor já calcula o repasse (issue 07), mas quase não o lança nas própr
 
 ### Resultado (2026-12-17) — um título por médico, unidade e mês
 - **Decisões de 17/12/2026 (Yuri):**
-  - O débito é de cada unidade, porque Stella e Sabin são apps separados no Omie. O débito da Sabin só abate o repasse da Sabin. Muda a regra da issue 44, que somava as unidades; a tela de repasses segue a mesma regra, e Todas mostra a soma.
+  - O débito é de cada unidade, porque Stella e Sabin são empresas diferentes, com CNPJs e apps do Omie próprios (confirmado por Yuri em 17/12/2026). O débito da Sabin só abate o repasse da Sabin. Muda a regra da issue 44, que somava as unidades; a tela de repasses segue a mesma regra, e Todas mostra a soma.
   - O título vence no dia 20 do mês seguinte ao do repasse.
 - **Banco:** `20261217103624_repasse_mensal_no_omie.sql`.
   - `partes_de_repasse()` dá a parte de cada lote em cada unidade, arredondada uma vez (a maior absorve o centavo).

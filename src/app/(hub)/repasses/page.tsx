@@ -16,7 +16,7 @@ import { AlertTriangle, CalendarClock, CircleCheck, CircleMinus, Download, HandC
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
-import { rotuloDaUnidade, totalAnterior, totalAPagar, totalParaOProximo, unidadesComDebito } from "@/repasses/saldo";
+import { rotuloDaUnidade, totalAnterior, totalAPagar, totalParaOProximo, unidadesComDebito, type SaldoDoProfissional } from "@/repasses/saldo";
 import {
   ROTULO_DA_SITUACAO,
   totaisPorSituacao,
@@ -51,6 +51,25 @@ function Nome({ nome, id, ehMedico }: { nome: string; id: number | null; ehMedic
       {id === null && <Status tom="erro" className="ml-2" title="Sem profissional no de-para">sem de-para</Status>}
       {ehMedico === false && <Status tom="neutro" className="ml-2">não é médico</Status>}
     </>
+  );
+}
+
+/**
+ * O débito de um profissional, por unidade: cada unidade é uma empresa (CNPJ e app do Omie próprios) e o débito de uma
+ * não abate a outra. Sem débito, um traço, para os poucos que têm saltarem à vista.
+ */
+function Debito({ saldo, campo }: { saldo: SaldoDoProfissional | null; campo: "anterior" | "paraOProximo" }) {
+  const partes = (saldo?.porUnidade ?? []).filter((u) => u[campo] !== 0n);
+  return (
+    <TableCell className={cn("text-right tabular-nums", partes.length === 0 ? "text-muted-foreground" : "text-destructive")}>
+      {partes.length === 0
+        ? "—"
+        : partes.map((u) => (
+            <div key={u.unidade ?? "sem"} className="whitespace-nowrap">
+              {formatarCentavos(u[campo])} <span className="text-xs text-muted-foreground">{rotuloDaUnidade(u.unidade)}</span>
+            </div>
+          ))}
+    </TableCell>
   );
 }
 
@@ -180,7 +199,7 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
         <BlocoDoMes fundo="amarelo" titulo="Sem conta" Icone={AlertTriangle} valor={formatarCentavos(situacoes.sem_conta)}>
           Lotes sem conta a pagar ligada no ProDoctor
         </BlocoDoMes>
-        <BlocoDoMes fundo="oliva" titulo="A descontar" Icone={CircleMinus} valor={formatarCentavos(situacoes.desconto)}>
+        <BlocoDoMes fundo="oliva" titulo="Desconto Unimed" Icone={CircleMinus} valor={formatarCentavos(situacoes.desconto)}>
           Parte da clínica no que o médico recebeu direto do convênio
         </BlocoDoMes>
       </div>
@@ -202,13 +221,13 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
                 <TableHead>Profissional</TableHead>
                 <TableHead className="text-right">Títulos</TableHead>
                 <TableHead className="text-right">Proced.</TableHead>
-                <TableHead className="text-right">A repassar</TableHead>
-                <TableHead className="text-right">A descontar</TableHead>
+                <TableHead className="text-right">Repasse do mês</TableHead>
+                <TableHead className="text-right">Desconto Unimed</TableHead>
                 {saldos ? (
                   <>
                     <TableHead className="text-right">Débito anterior</TableHead>
                     <TableHead className="text-right">Valor a pagar</TableHead>
-                    <TableHead className="text-right">Débito p/ próximo mês</TableHead>
+                    <TableHead className="text-right">Fica p/ próximo mês</TableHead>
                   </>
                 ) : (
                   <TableHead className="text-right">Líquido do mês</TableHead>
@@ -229,9 +248,9 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
                   <Valor centavos={l.desconto} />
                   {saldos ? (
                     <>
-                      <Valor centavos={l.saldo?.anterior ?? 0n} />
+                      <Debito saldo={l.saldo} campo="anterior" />
                       <Valor centavos={l.saldo?.aPagar ?? 0n} forte {...abrir(l)} />
-                      <Valor centavos={l.saldo?.paraOProximo ?? 0n} />
+                      <Debito saldo={l.saldo} campo="paraOProximo" />
                     </>
                   ) : (
                     <Valor centavos={l.aRepassar + l.desconto} forte {...abrir(l)} />
@@ -275,8 +294,8 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
         <p className="mt-2 text-xs text-muted-foreground">
           Clique no valor de um profissional para ver cada procedimento.{" "}
           {saldos
-            ? "Quando o desconto passa do que o médico tem a receber, o débito fica para os meses seguintes. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
-            : "O débito que passa de um mês para o outro soma as duas unidades: veja na aba Todas."}
+            ? "Quando o desconto da Unimed passa do que o médico tem a receber numa unidade, o débito fica para os meses seguintes, naquela unidade: Stella e Sabin são empresas diferentes, e o débito de uma não abate o repasse da outra. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
+            : "O débito que passa de um mês para o outro aparece na aba Todas, com a unidade de cada um."}
         </p>
       </section>
 

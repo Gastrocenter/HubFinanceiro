@@ -60,11 +60,14 @@ describe("situação dos títulos", () => {
 describe("planilhas do repasse", () => {
   it("a tabela leva o desconto, o saldo entre meses e a situação por extenso", () => {
     const linha = { nome: "Dra. A", titulos: 2, linhas: 5, aRepassar: 12345n, desconto: -2000n, situacao: "sem_conta" as const };
-    const saldo = { nome: "Dra. A", anterior: -345n, doMes: 10345n, aPagar: 10000n, paraOProximo: 0n, origem: [], porUnidade: [] };
+    const saldo = {
+      nome: "Dra. A", anterior: -345n, doMes: 10345n, aPagar: 10000n, paraOProximo: 0n, origem: [],
+      porUnidade: [{ unidade: "sabin", anterior: -345n, doMes: 10345n, aPagar: 10000n, paraOProximo: 0n, origem: [] }],
+    };
     const p = planilhaDosRepasses([{ ...linha, saldo }, { ...linha, saldo: null }]);
     expect(p.linhas).toEqual([
-      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "-3,45", "100,00", "0,00", "Sem conta"],
-      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "", "", "", "Sem conta"],
+      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "-3,45", "100,00", "0,00", "Sabin", "Sem conta"],
+      ["Dra. A", "2", "5", "123,45", "-20,00", "103,45", "", "", "", "", "Sem conta"],
     ]);
     expect(p.linhas.every((l) => l.length === p.colunas.length)).toBe(true);
   });
