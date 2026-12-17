@@ -21,7 +21,7 @@ export type Acao =
 
 const PERMISSOES: Record<Perfil, readonly Acao[]> = {
   admin: ["acessar_painel", "gerenciar_usuarios", "ver_auditoria", "revisar_cadastros", "ver_receita", "ver_repasse",
-    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie", "enviar_omie"],
+    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie", "enviar_omie", "aprovar_despesa"],
   financeiro: ["acessar_painel", "lancar_despesa", "pagar_despesa", "revisar_cadastros", "ver_receita", "ver_repasse",
     "ver_conferencia", "resolver_pendencia", "ver_contas", "enviar_omie"],
   aprovador: ["acessar_painel", "aprovar_despesa", "ver_receita", "ver_repasse", "ver_conferencia", "ver_contas"],

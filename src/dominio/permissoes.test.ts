@@ -7,6 +7,11 @@ describe("temPermissao", () => {
     expect(temPermissao(["aprovador"], "pagar_despesa")).toBe(false);
   });
 
+  it("admin também aprova (Yuri, 17/12/2026), mas não paga", () => {
+    expect(temPermissao(["admin"], "aprovar_despesa")).toBe(true);
+    expect(temPermissao(["admin"], "pagar_despesa")).toBe(false);
+  });
+
   it("financeiro lança e paga despesa, mas não aprova (D8: quem aprova não é quem paga)", () => {
     expect(temPermissao(["financeiro"], "lancar_despesa")).toBe(true);
     expect(temPermissao(["financeiro"], "pagar_despesa")).toBe(true);
