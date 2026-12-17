@@ -9,7 +9,7 @@ const A = "id:1";
 describe("saldosDoMes", () => {
   it("desconto menor que o repasse do mês sai do próprio mês", () => {
     expect(saldosDoMes([t("2026-10", "10000"), t("2026-10", "-3000")], "2026-10").get(A)).toEqual({
-      nome: "Dr. A", anterior: 0n, doMes: 7000n, aPagar: 7000n, paraOProximo: 0n,
+      nome: "Dr. A", anterior: 0n, doMes: 7000n, aPagar: 7000n, paraOProximo: 0n, origem: [],
     });
   });
 
@@ -37,6 +37,15 @@ describe("saldosDoMes", () => {
     expect(s.get(A)).toMatchObject({ anterior: -200n, aPagar: 300n });
     expect(s.get("nome:Dra. B")).toMatchObject({ aPagar: 700n });
     expect(totalAPagar(s)).toBe(1000n);
+  });
+
+  it("explica de que meses veio o débito anterior, desde a última vez que ele zerou", () => {
+    const titulos = [t("2026-06", "-900"), t("2026-07", "5000"), t("2026-08", "-3000"), t("2026-09", "-500"), t("2026-10", "1000")];
+    expect(saldosDoMes(titulos, "2026-10").get(A)?.origem).toEqual([
+      { mes: "2026-08", doMes: -3000n, debitoDepois: -3000n },
+      { mes: "2026-09", doMes: -500n, debitoDepois: -3500n },
+    ]);
+    expect(saldosDoMes(titulos, "2026-08").get(A)?.origem).toEqual([]);
   });
 
   it("quem já quitou e não tem título no mês não aparece", () => {

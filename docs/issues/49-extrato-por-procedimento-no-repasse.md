@@ -38,10 +38,10 @@ Em `/repasses`, clicar no valor de um profissional abre o extrato do mês, por l
 
 ## Fatias
 1. **Migration** (`20261216230029_demonstrativo_com_partes`, aplicada em 16/12/2026; advisor sem alerta novo; `medicos_convenios_e_repasses` TESTE_OK): `demonstrativo_de_repasse` passa a devolver `valor_repassado_medico`, `valor_repassado_clinica` e a glosa e o valor recuperado do recebível ligado, com as colunas novas no fim. Trocar o retorno exige `drop function` e recriar, com o mesmo `grant` e o teste de isolamento.
-2. **Extrato na tela:** colunas novas, resumo e agrupamento por convênio, marcas de atendimento antigo e de glosa. `montarExtrato` continua pura e testada.
-3. **Débito mês a mês e "ainda sem repasse".**
-4. **Página para o médico e CSV novo**, com o cabeçalho de quem recebe.
-5. **Extrato por CNPJ** para a EquipeDoc.
+2. **Extrato na tela** (commit `deef3e4`): colunas novas, resumo e agrupamento por convênio, marcas de atendimento antigo e de glosa. `montarExtrato` continua pura e testada.
+3. **Débito mês a mês e "ainda sem repasse"** (feito): `saldosDoMes` devolve a `origem` do débito, desde a última vez que zerou; a linha "ainda sem repasse no ProDoctor" vem de `a_repassar`, sem migration.
+4. **Página para o médico** (feito): `/extrato?mes=&profissional=`, fora do menu do Hub, com "Imprimir ou salvar PDF". Cabeçalho com a clínica, o mês, o médico e quem recebe (CNPJ inteiro, CPF mascarado por `documentoParaMostrar`). A parte da clínica só aparece em "Devolve à clínica". Link "Versão para o médico" no extrato do financeiro.
+5. **Extrato por CNPJ** (feito): `/extrato?mes=&cnpj=`, um bloco por médico e o "Total a pagar ao CNPJ" (soma do valor a pagar de cada um; o débito continua por médico, como na issue 44). Link "Extrato do CNPJ (N médicos)" quando o CNPJ tem mais de um médico. Em 16/12/2026 são dois CNPJs assim, o maior com 18 médicos (EquipeDoc).
 
 ## Critérios de aceite
 - [x] O total do extrato é a soma dos títulos, com cada lote arredondado uma vez (`situacao.test.ts`).

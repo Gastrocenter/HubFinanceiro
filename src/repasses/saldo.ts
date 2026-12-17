@@ -21,7 +21,14 @@ export type SaldoDoProfissional = {
   aPagar: bigint;
   /** Débito que passa para o mês seguinte: zero ou negativo. */
   paraOProximo: bigint;
+  /**
+   * De onde veio o débito anterior (issue 49): os meses desde que ele começou, cada um com a soma dos títulos e o débito
+   * que ficou depois dele. O último `debitoDepois` é o `anterior`. Vazio quando não há débito anterior.
+   */
+  origem: MesDoDebito[];
 };
+
+export type MesDoDebito = { mes: Mes; doMes: bigint; debitoDepois: bigint };
 
 /** O saldo de cada profissional em `mes`: quem tem título no mês ou débito anterior. A chave é `chaveDoProfissional`. */
 export function saldosDoMes(titulos: readonly TituloDoHistorico[], mes: Mes): Map<string, SaldoDoProfissional> {
@@ -36,14 +43,16 @@ export function saldosDoMes(titulos: readonly TituloDoHistorico[], mes: Mes): Ma
   const saldos = new Map<string, SaldoDoProfissional>();
   for (const [chave, { nome, meses }] of porProfissional) {
     let anterior = 0n;
+    let origem: MesDoDebito[] = [];
     for (const m of [...meses.keys()].filter((m) => m < mes).sort()) {
       const saldo = anterior + meses.get(m)!;
       anterior = saldo < 0n ? saldo : 0n;
+      origem = anterior < 0n ? [...origem, { mes: m, doMes: meses.get(m)!, debitoDepois: anterior }] : [];
     }
     if (!meses.has(mes) && anterior === 0n) continue;
     const doMes = meses.get(mes) ?? 0n;
     const saldo = anterior + doMes;
-    saldos.set(chave, { nome, anterior, doMes, aPagar: saldo > 0n ? saldo : 0n, paraOProximo: saldo < 0n ? saldo : 0n });
+    saldos.set(chave, { nome, anterior, doMes, aPagar: saldo > 0n ? saldo : 0n, paraOProximo: saldo < 0n ? saldo : 0n, origem });
   }
   return saldos;
 }

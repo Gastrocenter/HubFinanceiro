@@ -47,6 +47,15 @@ export function formatarDocumento(d: string): string {
   return d;
 }
 
+/**
+ * O documento de quem recebe, para mostrar fora do cadastro (extrato do médico, issue 49): CNPJ inteiro, CPF mascarado
+ * como `cpf_mascarado` no banco ("52998224725" → "***.982.247-**").
+ */
+export function documentoParaMostrar(d: string): string {
+  if (/^[0-9]{11}$/.test(d)) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  return formatarDocumento(d);
+}
+
 /** A razão social (ou o nome completo) vai ao cadastro de fornecedor do Omie, que aceita até 60 caracteres. */
 export const LIMITE_DA_RAZAO_SOCIAL = 60;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cnpjValido, cpfValido, formatarDocumento, normalizarDocumento, validarRecebedor } from "./documento";
+import { cnpjValido, cpfValido, documentoParaMostrar, formatarDocumento, normalizarDocumento, validarRecebedor } from "./documento";
 
 describe("CNPJ (issue 25)", () => {
   it("aceita o numérico e o alfanumérico, como cnpj_valido no banco", () => {
@@ -67,5 +67,12 @@ describe("validarRecebedor", () => {
     expect(erro("52998224724", "X")).toBe("CPF inválido: confira os dígitos.");
     expect(erro("5299822472", "X")).toBe("O CNPJ tem 14 caracteres e o CPF, 11.");
     expect(erro("11222333000181", "x".repeat(61))).toMatch(/até 60/);
+  });
+});
+
+describe("documento no extrato do médico (issue 49)", () => {
+  it("mostra o CNPJ inteiro e o CPF mascarado, como cpf_mascarado no banco", () => {
+    expect(documentoParaMostrar("11222333000181")).toBe("11.222.333/0001-81");
+    expect(documentoParaMostrar("52998224725")).toBe("***.982.247-**");
   });
 });

@@ -23,19 +23,11 @@ import {
   type SituacaoDoRepasse,
 } from "@/repasses/situacao";
 import { montarExtrato, observacaoDaLinha } from "@/repasses/extrato";
-import { lerDemonstrativo, lerRepassePorProfissional, lerResumoDeRepasses, lerSaldosDoMes, lerTitulosComSituacao, type LinhaDoRepasse } from "./dados";
+import { chaveDoProfissional } from "@/medicos/ranking";
+import { lerARepassar, lerDemonstrativo, lerRecebedor, lerRepassePorProfissional, lerResumoDeRepasses, lerSaldosDoMes, lerTitulosComSituacao, type LinhaDoRepasse } from "./dados";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status, type Tom } from "@/components/status";
 import { Vazio } from "@/components/vazio";
-
-type ARepassar = {
-  profissional_id: number | null;
-  nome: string;
-  eh_medico: boolean | null;
-  procedimentos: number;
-  bruto: string;
-  mes_mais_antigo: string;
-};
 
 const TOM_DA_SITUACAO: Record<SituacaoDoRepasse | "parcial", Tom> = { pago: "sucesso", a_pagar: "info", sem_conta: "atencao", desconto: "neutro", parcial: "neutro" };
 
@@ -368,8 +360,13 @@ async function RepasseDoMes({ mes, aba, query, aberto }: { mes: string; aba: Aba
  * líquido é o da linha dele na tabela; em Todas, o débito anterior leva até o valor a pagar.
  */
 async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba: Aba; l: LinhaDoRepasse; fechar: string }) {
-  const linhas = await lerDemonstrativo(mes, aba, l.profissional_id, l.profissional_id === null ? l.nome : null);
+  const [linhas, aRepassar, recebedor] = await Promise.all([
+    lerDemonstrativo(mes, aba, l.profissional_id, l.profissional_id === null ? l.nome : null),
+    lerARepassar(aba),
+    l.profissional_id === null ? null : lerRecebedor(l.profissional_id),
+  ]);
   const extrato = montarExtrato(linhas, mes);
+  const semRepasse = aRepassar.find((a) => chaveDoProfissional(a.profissional_id, a.nome) === l.chave);
   const reais = (v: string) => <Valor centavos={arredondarParaCentavos(v)} />;
   return (
     <section id="extrato" aria-labelledby="titulo-extrato" className="scroll-mt-4">
@@ -378,6 +375,16 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
           Extrato de {l.nome} em {rotuloDoMes(mes)}
         </h2>
         <div className="flex items-center gap-4 text-sm">
+          {recebedor && (
+            <Link href={`/extrato?mes=${mes}&profissional=${recebedor.id}`} className="underline underline-offset-4" target="_blank">
+              Versão para o médico
+            </Link>
+          )}
+          {recebedor && recebedor.colegas > 0 && recebedor.documento && (
+            <Link href={`/extrato?mes=${mes}&cnpj=${recebedor.documento}`} className="underline underline-offset-4" target="_blank">
+              Extrato do CNPJ ({recebedor.colegas + 1} médicos)
+            </Link>
+          )}
           <a href={linkDoDemonstrativo(mes, aba, l)} className="underline underline-offset-4" download>Baixar CSV</a>
           <Link href={fechar} className="underline underline-offset-4" scroll={false}>Fechar</Link>
         </div>
@@ -426,10 +433,20 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
               <Valor centavos={extrato.total} forte />
             </TableRow>
             {l.saldo && l.saldo.anterior !== 0n && (
-              <TableRow>
-                <TableCell colSpan={7}>Débito de meses anteriores</TableCell>
-                <Valor centavos={l.saldo.anterior} />
-              </TableRow>
+              <>
+                {l.saldo.origem.map((o) => (
+                  <TableRow key={o.mes} className="text-muted-foreground">
+                    <TableCell colSpan={7} className="pl-6 whitespace-normal">
+                      {rotuloDoMes(o.mes)}: {formatarCentavos(o.doMes)} no mês, débito de {formatarCentavos(o.debitoDepois)} depois dele
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>
+                ))}
+                <TableRow>
+                  <TableCell colSpan={7}>Débito de meses anteriores</TableCell>
+                  <Valor centavos={l.saldo.anterior} />
+                </TableRow>
+              </>
             )}
             {l.saldo && (
               <TableRow>
@@ -446,6 +463,15 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
           </TableFooter>
         </Table>
       </div>
+
+      {semRepasse && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Ainda sem repasse no ProDoctor: {semRepasse.procedimentos}{" "}
+          {semRepasse.procedimentos === 1 ? "procedimento" : "procedimentos"}, {formatarReais(semRepasse.bruto)} de valor bruto,
+          desde {rotuloDoMes(semRepasse.mes_mais_antigo)}. Entram num mês seguinte, quando o lote for fechado; não fazem parte
+          do valor a pagar.
+        </p>
+      )}
 
       <h3 className="mt-6 text-sm font-semibold">Procedimentos</h3>
       <div className="mt-2 overflow-x-auto rounded-[20px] bg-card px-1">
@@ -504,9 +530,7 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
 }
 
 async function ARepassarAgora({ aba }: { aba: Aba }) {
-  const { data, error } = await criarClienteAdmin().rpc("a_repassar", { p_aba: aba });
-  if (error) throw new Error(error.message);
-  const pendentes = (data ?? []) as ARepassar[];
+  const pendentes = await lerARepassar(aba);
   return (
     <section aria-labelledby="titulo-a-repassar">
       <h2 id="titulo-a-repassar" className="font-heading text-lg font-semibold">A repassar</h2>

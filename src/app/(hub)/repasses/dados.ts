@@ -143,3 +143,48 @@ export async function lerRepassePorProfissional(mes: Mes, aba: Aba): Promise<Lin
     }));
   return [...doMes, ...soDebito];
 }
+
+/** Linha de `a_repassar`: o que o profissional produziu e ainda não entrou em nenhum lote de repasse no ProDoctor. */
+export type ARepassar = {
+  profissional_id: number | null;
+  nome: string;
+  eh_medico: boolean | null;
+  procedimentos: number;
+  bruto: string;
+  mes_mais_antigo: string;
+};
+
+/** Uma linha por profissional (poucas dezenas), então cabe numa consulta. */
+export const lerARepassar = cache(async (aba: Aba): Promise<ARepassar[]> => {
+  const { data, error } = await criarClienteAdmin().rpc("a_repassar", { p_aba: aba });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ARepassar[];
+});
+
+/** Quem recebe o repasse de um profissional: CNPJ e razão social, ou CPF e nome completo (issues 46 e 47). */
+export type Recebedor = { id: number; nome: string; documento: string | null; razao_social: string | null; colegas: number };
+
+/**
+ * O cadastro de quem recebe e quantos profissionais dividem o mesmo CNPJ (a EquipeDoc, issue 46). O CPF só sai daqui
+ * para virar `documentoParaMostrar`: a página mostra mascarado.
+ */
+export const lerRecebedor = cache(async (profissionalId: number): Promise<Recebedor | null> => {
+  const db = criarClienteAdmin();
+  const { data, error } = await db.from("profissionais").select("id, nome, cnpj, cpf, razao_social").eq("id", profissionalId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  let colegas = 0;
+  if (data.cnpj) {
+    const { count, error: e } = await db.from("profissionais").select("id", { count: "exact", head: true }).eq("cnpj", data.cnpj);
+    if (e) throw new Error(e.message);
+    colegas = (count ?? 1) - 1;
+  }
+  return { id: data.id, nome: data.nome, documento: data.cnpj ?? data.cpf, razao_social: data.razao_social, colegas };
+});
+
+/** Os profissionais que recebem pelo mesmo CNPJ, por nome. */
+export async function lerProfissionaisDoCnpj(cnpj: string): Promise<{ id: number; nome: string }[]> {
+  const { data, error } = await criarClienteAdmin().from("profissionais").select("id, nome").eq("cnpj", cnpj).order("nome");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
