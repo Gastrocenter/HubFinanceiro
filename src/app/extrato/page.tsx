@@ -10,7 +10,7 @@ import { hojeEmSaoPaulo, lerSelecao, primeiro, type Busca } from "@/dominio/sele
 import { exigirAcesso } from "@/lib/sessao";
 import { chaveDoProfissional } from "@/medicos/ranking";
 import { montarExtrato, observacaoDaLinha, type LinhaDoExtrato } from "@/repasses/extrato";
-import type { SaldoDoProfissional } from "@/repasses/saldo";
+import { rotuloDaUnidade, unidadesComDebito, type SaldoDoProfissional } from "@/repasses/saldo";
 import {
   lerARepassar,
   lerDemonstrativo,
@@ -190,9 +190,9 @@ function ExtratoDoMedico({
           {saldo && saldo.anterior !== 0n && (
             <>
               {saldo.origem.map((o) => (
-                <tr key={o.mes} className="text-neutral-600">
+                <tr key={`${o.mes}-${o.unidade}`} className="text-neutral-600">
                   <td colSpan={8} className="px-2 py-0.5 pl-6 text-xs">
-                    {rotuloDoMes(o.mes)}: {formatarCentavos(o.doMes)} no mês, débito de {formatarCentavos(o.debitoDepois)} depois dele
+                    {rotuloDoMes(o.mes)}, {rotuloDaUnidade(o.unidade)}: {formatarCentavos(o.doMes)} no mês, débito de {formatarCentavos(o.debitoDepois)} depois dele
                   </td>
                 </tr>
               ))}
@@ -208,9 +208,19 @@ function ExtratoDoMedico({
               <Dinheiro centavos={saldo.aPagar} forte />
             </tr>
           )}
+          {saldo &&
+            saldo.porUnidade.length > 1 &&
+            saldo.porUnidade.map((u) => (
+              <tr key={`un-${u.unidade}`} className="text-neutral-600">
+                <td colSpan={7} className="px-2 py-0.5 pl-6 text-xs">
+                  {rotuloDaUnidade(u.unidade)}
+                </td>
+                <Dinheiro centavos={u.aPagar} />
+              </tr>
+            ))}
           {saldo && saldo.paraOProximo !== 0n && (
             <tr>
-              <td colSpan={7} className="px-2 py-1">Débito para o próximo mês</td>
+              <td colSpan={7} className="px-2 py-1">Débito para o próximo mês ({unidadesComDebito(saldo)})</td>
               <Dinheiro centavos={saldo.paraOProximo} />
             </tr>
           )}

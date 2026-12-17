@@ -5,7 +5,8 @@
  */
 import { formatarDocumento } from "@/cadastros/documento";
 import { dataDoOmie } from "@/conectores/omie/servicos";
-import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
+import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { somarValores, type ValorExato } from "@/dominio/valor";
 
 export type Situacao = "nova" | "erro" | "mudou" | "mudou_com_baixa" | "enviado" | "cancelado";
@@ -18,9 +19,14 @@ export type Origem = {
   unidade?: string | null;
   item?: string;
   cliente?: string;
-  /** Repasse (issue 27): o título de repasse do Hub e o número do lote no ProDoctor. */
-  repasse?: number;
-  lote?: string;
+  /**
+   * Repasse (issue 27): um título por médico, unidade e mês. `lotes` são os lotes do ProDoctor do mês; `anterior` é o
+   * débito que veio dos meses anteriores e `do_mes` a soma dos lotes, os dois em centavos.
+   */
+  mes?: string;
+  lotes?: string[];
+  anterior?: string;
+  do_mes?: string;
   /** De quem é o repasse: o fornecedor pode ser um grupo, como a EquipeDoc, que recebe por vários médicos (issue 46). */
   medico?: string;
 };
@@ -132,7 +138,11 @@ function observacao(t: TituloDaFila): string {
   }
   if (t.tipo === "repasse") {
     const medico = t.origem?.medico ? ` de ${t.origem.medico}` : "";
-    return `Hub: repasse médico${medico}, lote ${numeros.join(", ")} do ProDoctor.`;
+    const mes = t.origem?.mes ? `, ${rotuloDoMes(t.origem.mes)}` : "";
+    const lotes = `${numeros.length === 1 ? "lote" : "lotes"} ${numeros.join(", ")} do ProDoctor`;
+    const anterior = BigInt(t.origem?.anterior ?? "0");
+    const debito = anterior < 0n ? `, menos o débito anterior de ${formatarCentavos(-anterior)}` : "";
+    return `Hub: repasse médico${medico}${mes}, ${lotes}${debito}.`;
   }
   return `Hub: conta ${numeros.join(", ")} do ProDoctor.`;
 }
@@ -165,9 +175,11 @@ export function pedidoDoTitulo(t: TituloDaFila): Record<string, unknown> {
     codigo_categoria: t.codigo_categoria,
     id_conta_corrente: Number(t.id_conta_corrente),
     distribuicao: [{ cCodDep: t.codigo_departamento, nPerDep: 100 }],
-    ...(t.tipo !== "taxa_de_cartao" && numeros.length === 1
-      ? { numero_documento: (t.tipo === "repasse" ? `RP ${numeros[0]}` : numeros[0]).slice(0, 20) }
-      : {}),
+    ...(t.tipo === "repasse" && t.origem?.mes
+      ? { numero_documento: `RP ${t.origem.mes}` }
+      : t.tipo === "conta" && numeros.length === 1
+        ? { numero_documento: numeros[0].slice(0, 20) }
+        : {}),
     observacao: observacao(t),
   };
 }
@@ -225,6 +237,7 @@ const ROTULO_DA_ORIGEM: [keyof Origem, string][] = [
   ["cliente", "Fornecedor ou cliente"],
   ["medico", "Médico"],
   ["unidade", "Unidade"],
+  ["lotes", "Lotes do ProDoctor"],
   ["contas", "Contas"],
 ];
 

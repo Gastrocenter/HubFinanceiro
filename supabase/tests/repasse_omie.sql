@@ -1,4 +1,5 @@
--- Issue 27: repasse médico vira conta a pagar no Omie. Roda numa transação que termina em TESTE_OK (tudo volta).
+-- Issue 27: repasse médico vira conta a pagar no Omie, um título por médico, unidade e mês (17/12/2026). Roda numa
+-- transação que termina em TESTE_OK (tudo volta).
 do $$
 declare
   v_medico bigint;
@@ -12,6 +13,9 @@ declare
   v_conta bigint;
   v_chave_conta text;
   v_pend bigint;
+  v_k_stella text;
+  v_k_sabin text;
+  v_t2 bigint;
 begin
   -- De-para de teste completo nos dois apps, com data de corte.
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
@@ -43,30 +47,63 @@ begin
          ('STELLA_CENTRAL', 'T27', 'C1', '2', '2027-01', 'T27', '2027-01-10', '2027-01-05', v_medico, v_stella, 'Teste Médico 27', 40.003),
          ('STELLA_CENTRAL', 'T27', 'C2', '1', '2027-01', 'T27', '2027-01-10', '2027-01-05', v_medico, v_sabin, 'Teste Médico 27', 50.005);
 
-  -- Duas contas, uma por app, que somam o lote ao centavo; vencimento é a data do repasse.
-  select * into v_t from public.titulos_do_omie() where chave = 'HUB-RP-STELLA-' || v_titulo;
-  select * into v_s from public.titulos_do_omie() where chave = 'HUB-RP-SABIN-' || v_titulo;
-  if v_t.chave is null or v_s.chave is null then raise exception 'o lote não gerou as duas contas'; end if;
+  v_k_stella := 'HUB-RPM-STELLA-' || v_medico || '-202701';
+  v_k_sabin := 'HUB-RPM-SABIN-' || v_medico || '-202701';
+
+  -- Dois títulos, um por app, que somam o lote ao centavo; vencimento é o dia 20 do mês seguinte.
+  select * into v_t from public.titulos_do_omie() where chave = v_k_stella;
+  select * into v_s from public.titulos_do_omie() where chave = v_k_sabin;
+  if v_t.chave is null or v_s.chave is null then raise exception 'o mês não gerou os dois títulos'; end if;
   if v_t.app <> 'stella' or v_s.app <> 'sabin' or v_t.tipo <> 'repasse' or v_t.natureza <> 'pagar' then
     raise exception 'contas do repasse erradas: % / %', row_to_json(v_t), row_to_json(v_s);
   end if;
   if v_t.valor + v_s.valor <> 150.01 then raise exception 'as partes não somam o lote: % + %', v_t.valor, v_s.valor; end if;
   if v_t.valor <> 100.00 or v_s.valor <> 50.01 then raise exception 'centavo na parte errada: % / %', v_t.valor, v_s.valor; end if;
-  if v_t.vencimento <> '2027-01-10' or v_t.contas <> '{}' or v_t.numeros <> '{T27}' then
-    raise exception 'vencimento ou lote errado: %', row_to_json(v_t);
+  if v_t.vencimento <> '2027-02-20' or v_t.contas <> '{}' or v_t.numeros <> '{T27}' or v_t.origem ->> 'mes' <> '2027-01' then
+    raise exception 'vencimento, lote ou mês errado: %', row_to_json(v_t);
   end if;
+
+  -- Desconto da Unimed na Sabin maior que a parte dela: a Sabin não tem título no mês e a Stella não é abatida.
+  insert into public.titulos_repasse (empresa, mes, numero_repasse, nome_profissional_origem, profissional_id, data_repasse,
+                                      linhas, total_exato, total_centavos, ativo)
+  values ('STELLA_CENTRAL', '2027-01', 'T28', 'Teste Médico 27', v_medico, '2027-01-20', 1, -80, -8000, true)
+  returning id into v_t2;
+  insert into public.repasses (empresa, codigo_local, conta, linha, mes, numero_repasse, data_repasse, data, profissional_id,
+                               convenio_id, nome_profissional_origem, valor_repassado)
+  values ('STELLA_CENTRAL', 'T28', 'C3', '1', '2027-01', 'T28', '2027-01-20', '2027-01-06', v_medico, v_sabin, 'Teste Médico 27', -80);
+  if exists (select 1 from public.titulos_do_omie() where chave = v_k_sabin) then
+    raise exception 'débito da Sabin virou título';
+  end if;
+  if (select valor from public.titulos_do_omie() where chave = v_k_stella) <> 100.00 then
+    raise exception 'o débito da Sabin abateu a Stella';
+  end if;
+  -- No mês seguinte o débito de 29,99 abate o repasse da Sabin, e a origem guarda o débito.
+  insert into public.titulos_repasse (empresa, mes, numero_repasse, nome_profissional_origem, profissional_id, data_repasse,
+                                      linhas, total_exato, total_centavos, ativo)
+  values ('STELLA_CENTRAL', '2027-02', 'T29', 'Teste Médico 27', v_medico, '2027-02-10', 1, 40, 4000, true);
+  insert into public.repasses (empresa, codigo_local, conta, linha, mes, numero_repasse, data_repasse, data, profissional_id,
+                               convenio_id, nome_profissional_origem, valor_repassado)
+  values ('STELLA_CENTRAL', 'T29', 'C4', '1', '2027-02', 'T29', '2027-02-10', '2027-02-02', v_medico, v_sabin, 'Teste Médico 27', 40);
+  select * into v_s from public.titulos_do_omie() where chave = 'HUB-RPM-SABIN-' || v_medico || '-202702';
+  if v_s.valor is distinct from 10.01 or v_s.origem ->> 'anterior' <> '-2999' or v_s.vencimento <> '2027-03-20' then
+    raise exception 'débito da Sabin não abateu o mês seguinte: %', row_to_json(v_s);
+  end if;
+  delete from public.repasses where numero_repasse in ('T28', 'T29') and codigo_local in ('T28', 'T29');
+  delete from public.titulos_repasse where numero_repasse in ('T28', 'T29') and nome_profissional_origem = 'Teste Médico 27';
+  select * into v_t from public.titulos_do_omie() where chave = v_k_stella;
+
   if v_t.codigo_categoria <> '9.92.01' or v_t.codigo_departamento <> 'D27' or v_t.id_conta_corrente <> '27027' then
     raise exception 'de-para errado no repasse: %', row_to_json(v_t);
   end if;
 
   -- Médico sem CNPJ: bloqueada na fila, com o motivo.
-  if not exists (select 1 from public.fila_do_omie(array['HUB-RP-STELLA-' || v_titulo]) f where f.bloqueios = '{medico_sem_pj}') then
+  if not exists (select 1 from public.fila_do_omie(array[v_k_stella]) f where f.bloqueios = '{medico_sem_pj}') then
     raise exception 'médico sem PJ não ficou bloqueado: %', v_t.bloqueios;
   end if;
 
   -- Com o PJ: pronta, o fornecedor é a razão social com o CNPJ do Hub.
   perform public.definir_pj_do_profissional(v_medico, '11222333000181', 'Clínica Teste 27 Ltda', null);
-  select * into v_t from public.fila_do_omie(array['HUB-RP-STELLA-' || v_titulo]);
+  select * into v_t from public.fila_do_omie(array[v_k_stella]);
   if v_t.bloqueios <> '{}' then raise exception 'repasse com PJ ainda bloqueado: %', v_t.bloqueios; end if;
   if v_t.cliente_nome <> 'Clínica Teste 27 Ltda' or v_t.cliente_documento <> '11222333000181'
      or v_t.cliente_integracao <> 'HUB-MEDICO-' || v_medico or not v_t.cliente_a_criar then
@@ -81,7 +118,7 @@ begin
   perform public.definir_pj_do_profissional(v_medico, '52998224725', 'Teste Médico 27', null);
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
   values ('stella', 'cliente', '2728', 'Teste Médico 27', '{"cnpj_cpf":"529.982.247-25"}');
-  select * into v_t from public.fila_do_omie(array['HUB-RP-STELLA-' || v_titulo]);
+  select * into v_t from public.fila_do_omie(array[v_k_stella]);
   if v_t.bloqueios <> '{}' or v_t.cliente_documento <> '52998224725' or v_t.cliente_codigo_omie is distinct from '2728'
      or v_t.cliente_a_criar or v_t.origem ->> 'cliente' not like '%(***.982.247-**)' then
     raise exception 'repasse para CPF errado: %', row_to_json(v_t);
@@ -91,12 +128,12 @@ begin
   -- Cadastro com o mesmo CNPJ já no Omie: o título vai nele, sem criar outro.
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
   values ('stella', 'cliente', '2727', 'Clínica Teste 27', '{"cnpj_cpf":"11.222.333/0001-81"}');
-  select * into v_t from public.fila_do_omie(array['HUB-RP-STELLA-' || v_titulo]);
+  select * into v_t from public.fila_do_omie(array[v_k_stella]);
   if v_t.cliente_codigo_omie is distinct from '2727' or v_t.cliente_a_criar then
     raise exception 'não usou o cadastro do Omie com o mesmo CNPJ: %', row_to_json(v_t);
   end if;
 
-  -- Enviado: sai da fila sem conta do ProDoctor; o lote alterado volta como "mudou" com o antes e o depois.
+  -- Enviado: sai da fila sem conta do ProDoctor; o mês alterado volta como "mudou" com o antes e o depois.
   perform public.registrar_envio_omie(v_t.chave, 'stella', 'pagar', 'repasse', v_t.contas, v_t.origem, '{"x":1}', '900027',
                                       null, null, null);
   if exists (select 1 from public.fila_do_omie(array[v_t.chave])) then raise exception 'repasse enviado continuou na fila'; end if;
@@ -107,7 +144,7 @@ begin
   end if;
   -- Lote que sumiu do ProDoctor: só dá para cancelar, e as contas vêm vazias, não nulas.
   update public.titulos_repasse set ativo = false where id = v_titulo;
-  select * into v_t from public.titulos_do_omie() where chave = 'HUB-RP-STELLA-' || v_titulo;
+  select * into v_t from public.titulos_do_omie() where chave = v_k_stella;
   if v_t.bloqueios <> '{saiu_do_prodoctor}' or v_t.contas is distinct from '{}'::bigint[] then
     raise exception 'repasse que sumiu: %', row_to_json(v_t);
   end if;
@@ -115,7 +152,7 @@ begin
   -- Sem data de corte o repasse não entra.
   update public.titulos_repasse set ativo = true where id = v_titulo;
   update public.omie_apps set data_de_corte = null;
-  if exists (select 1 from public.titulos_do_omie() where chave = 'HUB-RP-SABIN-' || v_titulo) then
+  if exists (select 1 from public.titulos_do_omie() where chave = v_k_sabin) then
     raise exception 'repasse entrou sem data de corte';
   end if;
   update public.omie_apps set data_de_corte = '2026-10-01';

@@ -90,10 +90,11 @@ describe("pedido do título ao Omie (issue 26)", () => {
 describe("repasse médico (issue 27)", () => {
   const repasse = (t: Partial<TituloDaFila> = {}) =>
     titulo({
-      chave: "HUB-RP-STELLA-42",
+      chave: "HUB-RPM-STELLA-7-202610",
       tipo: "repasse",
       contas: [],
       numeros: ["815"],
+      origem: { mes: "2026-10", lotes: ["815"], anterior: "0", do_mes: "123456" },
       valor: "1234.56",
       natureza_do_plano: "pagar",
       item: "Repasse Honorários Médicos",
@@ -103,19 +104,24 @@ describe("repasse médico (issue 27)", () => {
       ...t,
     });
 
-  it("vai com o lote no número do documento e na observação", () => {
+  it("um título por mês: o mês no número do documento, os lotes e o débito abatido na observação", () => {
     const p = pedidoDoTitulo(repasse());
-    expect(p.numero_documento).toBe("RP 815");
-    expect(p.observacao).toBe("Hub: repasse médico, lote 815 do ProDoctor.");
+    expect(p.numero_documento).toBe("RP 2026-10");
+    expect(p.observacao).toBe("Hub: repasse médico, out/2026, lote 815 do ProDoctor.");
+    const comDebito = repasse({ numeros: ["815", "820"], origem: { mes: "2026-10", lotes: ["815", "820"], anterior: "-34500", do_mes: "157956" } });
+    expect(pedidoDoTitulo(comDebito)).toMatchObject({
+      numero_documento: "RP 2026-10",
+      observacao: "Hub: repasse médico, out/2026, lotes 815, 820 do ProDoctor, menos o débito anterior de R$ 345,00.",
+    });
     expect(p.valor_documento).toBe(1234.56);
     expect(p.codigo_cliente_fornecedor_integracao).toBe("HUB-MEDICO-7");
   });
 
   it("pago à EquipeDoc, diz de qual médico é: na observação e na fila (issue 46)", () => {
-    const t = repasse({ cliente_nome: "EquipeDoc Teste Ltda", cliente_codigo_omie: "77", origem: { medico: "Dr. Teste" } });
+    const t = repasse({ cliente_nome: "EquipeDoc Teste Ltda", cliente_codigo_omie: "77", origem: { medico: "Dr. Teste", mes: "2026-10" } });
     expect(pedidoDoTitulo(t)).toMatchObject({
       codigo_cliente_fornecedor: 77,
-      observacao: "Hub: repasse médico de Dr. Teste, lote 815 do ProDoctor.",
+      observacao: "Hub: repasse médico de Dr. Teste, out/2026, lote 815 do ProDoctor.",
     });
     expect(nomeNaFila(t)).toBe("EquipeDoc Teste Ltda · Dr. Teste");
     expect(nomeNaFila(repasse({ cliente_nome: "Dr. Teste", origem: { medico: "Dr. Teste" } }))).toBe("Dr. Teste");
@@ -140,7 +146,7 @@ describe("repasse médico (issue 27)", () => {
   });
 
   it("não conta contas do ProDoctor no resumo", () => {
-    expect(resumoDoEnvio([repasse(), repasse({ chave: "HUB-RP-SABIN-42", app: "sabin", valor: "0.44" })])).toMatchObject({
+    expect(resumoDoEnvio([repasse(), repasse({ chave: "HUB-RPM-SABIN-7-202610", app: "sabin", valor: "0.44" })])).toMatchObject({
       titulos: 2,
       contas: 0,
       total: "1235",

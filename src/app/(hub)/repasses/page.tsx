@@ -16,7 +16,7 @@ import { AlertTriangle, CalendarClock, CircleCheck, CircleMinus, Download, HandC
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
-import { totalAnterior, totalAPagar, totalParaOProximo } from "@/repasses/saldo";
+import { rotuloDaUnidade, totalAnterior, totalAPagar, totalParaOProximo, unidadesComDebito } from "@/repasses/saldo";
 import {
   ROTULO_DA_SITUACAO,
   totaisPorSituacao,
@@ -435,9 +435,10 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
             {l.saldo && l.saldo.anterior !== 0n && (
               <>
                 {l.saldo.origem.map((o) => (
-                  <TableRow key={o.mes} className="text-muted-foreground">
+                  <TableRow key={`${o.mes}-${o.unidade}`} className="text-muted-foreground">
                     <TableCell colSpan={7} className="pl-6 whitespace-normal">
-                      {rotuloDoMes(o.mes)}: {formatarCentavos(o.doMes)} no mês, débito de {formatarCentavos(o.debitoDepois)} depois dele
+                      {rotuloDoMes(o.mes)}, {rotuloDaUnidade(o.unidade)}: {formatarCentavos(o.doMes)} no mês, débito de{" "}
+                      {formatarCentavos(o.debitoDepois)} depois dele
                     </TableCell>
                     <TableCell />
                   </TableRow>
@@ -454,9 +455,19 @@ async function ExtratoDoProfissional({ mes, aba, l, fechar }: { mes: string; aba
                 <Valor centavos={l.saldo.aPagar} forte />
               </TableRow>
             )}
+            {l.saldo &&
+              l.saldo.porUnidade.length > 1 &&
+              l.saldo.porUnidade.map((u) => (
+                <TableRow key={`un-${u.unidade}`} className="text-muted-foreground">
+                  <TableCell colSpan={7} className="pl-6">
+                    {rotuloDaUnidade(u.unidade)}: cada unidade tem o próprio débito e o próprio título no Omie
+                  </TableCell>
+                  <Valor centavos={u.aPagar} />
+                </TableRow>
+              ))}
             {l.saldo && l.saldo.paraOProximo !== 0n && (
               <TableRow>
-                <TableCell colSpan={7}>Débito para o próximo mês</TableCell>
+                <TableCell colSpan={7}>Débito para o próximo mês ({unidadesComDebito(l.saldo)})</TableCell>
                 <Valor centavos={l.saldo.paraOProximo} />
               </TableRow>
             )}

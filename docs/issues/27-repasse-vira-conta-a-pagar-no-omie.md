@@ -4,6 +4,8 @@ Status: ready-for-human
 
 **Tipo:** AFK · **Depende de:** 26 · **Origem:** ADR-0006
 
+> **Mudança de 16/12/2026 — um título por mês, não por lote.** O repasse vai ao Omie como **um título por médico e por mês**, com o valor a pagar da tela de repasses (o lote já com o desconto da Unimed), e passa por aprovação antes ([issue 51](51-aprovacao-na-linha-e-fim-da-fila-ao-omie.md)). Continua valendo o resto: categoria do repasse, fornecedor PJ com CNPJ e repasse lançado à mão virando pendência.
+
 ## Contexto
 O ProDoctor já calcula o repasse (issue 07), mas quase não o lança nas próprias contas a pagar: em 01/12/2026, só 28 contas pagas tinham "repasse" no nome. Por isso a conta a pagar do repasse é gerada pelo Hub, a partir do relatório de repasses, e entra na fila da issue 26.
 
@@ -43,3 +45,17 @@ O ProDoctor já calcula o repasse (issue 07), mas quase não o lança nas própr
 1. Cadastrar o CNPJ e a razão social dos médicos PJ em Cadastros (hoje 0 de 35).
 2. Ligar a categoria do Omie ao item "Repasse Honorários Médicos" e dar unidade ao convênio "Sabin Sinai".
 3. Definir a data de corte de cada app: é ela que põe os repasses na fila.
+
+### Resultado (2026-12-17) — um título por médico, unidade e mês
+- **Decisões de 17/12/2026 (Yuri):**
+  - O débito é de cada unidade, porque Stella e Sabin são apps separados no Omie. O débito da Sabin só abate o repasse da Sabin. Muda a regra da issue 44, que somava as unidades; a tela de repasses segue a mesma regra, e Todas mostra a soma.
+  - O título vence no dia 20 do mês seguinte ao do repasse.
+- **Banco:** `20261217103624_repasse_mensal_no_omie.sql`.
+  - `partes_de_repasse()` dá a parte de cada lote em cada unidade, arredondada uma vez (a maior absorve o centavo).
+  - `repasse_mensal_por_unidade()` dá o saldo mês a mês por médico e unidade: anterior, do mês, a pagar e para o próximo.
+  - `titulos_do_omie()` passa a ter um título `HUB-RPM-<UNIDADE>-<médico>-<AAAAMM>` por mês com valor a pagar maior que zero. Mês em débito não vira título.
+  - A origem guarda o mês, os lotes, o débito anterior e a soma do mês. Um lote novo no mês, depois do envio, volta como "mudou".
+- **Envio:** o número do documento é `RP AAAA-MM`. A observação diz o médico, o mês, os lotes e o débito abatido.
+- **Tela:** `src/repasses/saldo.ts` faz a mesma conta por unidade. O extrato mostra de que unidade veio o débito e, para quem tem as duas unidades, o valor a pagar de cada uma.
+- **Entra no Omie** o mês de repasse que começa a partir da data de corte (hoje 01/01/2027, nos dois apps), como era com o lote. O repasse de dez/2026, que vence em 20/01/2027, não entra; o débito de dezembro abate janeiro.
+- **Fica para a issue 51:** aprovar antes de enviar. Até lá, o título do mês aparece na fila assim que o primeiro lote do mês chega, e não espera o mês fechar.

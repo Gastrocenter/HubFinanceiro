@@ -14,7 +14,7 @@ O Hub somava o `valorRepassadoMedico` também na Unimed, como se a clínica deve
 
 ## Decisões
 - **O valor do título é o `valorRepassado`** (substitui a D2 da issue 07). Na Unimed ele vem negativo, igual a menos o `valorRepassadoClinica`; nos outros convênios é igual ao `valorRepassadoMedico`. Nenhuma regra por nome de convênio.
-- **Débito entre meses** (`src/repasses/saldo.ts`): só débito é carregado; o que sobra a favor do médico é pago no mês. Soma as duas unidades, como a planilha de fechamento, então só aparece na aba Todas. Conta desde dez/2025, o primeiro mês de repasse do Hub.
+- **Débito entre meses** (`src/repasses/saldo.ts`): só débito é carregado; o que sobra a favor do médico é pago no mês. Soma as duas unidades, como a planilha de fechamento, então só aparece na aba Todas. **Mudou em 17/12/2026 (issue 27):** o débito passou a ser de cada unidade; Todas mostra a soma. Conta desde dez/2025, o primeiro mês de repasse do Hub.
 - **A margem do convênio** (`resumo_do_convenio`) continua com o `valorRepassadoMedico`: ali se tira da produção a parte do médico, receba ele de quem for.
 
 ## Critérios de aceite

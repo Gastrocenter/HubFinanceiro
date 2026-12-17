@@ -64,35 +64,33 @@ export async function lerDemonstrativo(mes: string, aba: Aba, profissionalId: nu
 }
 
 /**
- * O débito entre meses de cada profissional (issue 44), contado desde o primeiro mês de repasse que o Hub tem. Soma as
- * duas unidades: o acerto com o médico é um só.
+ * O débito entre meses de cada profissional (issue 44), contado desde o primeiro mês de repasse que o Hub tem. Cada
+ * unidade tem o seu débito (17/12/2026), e o saldo do profissional é a soma das unidades. As partes vêm de
+ * `partes_de_repasse`, as mesmas que formam o título do Omie.
  */
 export const lerSaldosDoMes = cache(async (mes: Mes): Promise<Map<string, SaldoDoProfissional>> => {
   const db = criarClienteAdmin();
-  type Linha = {
-    mes: Mes;
-    profissional_id: number | null;
-    nome_profissional_origem: string;
-    total_centavos: string;
-    profissionais: { nome: string } | null;
-  };
+  type Linha = { titulo_id: number; mes: Mes; profissional_id: number | null; nome: string; unidade: string | null; centavos: string };
+  // O `select` do rpc pede os centavos como texto (nunca Number em dinheiro); o cliente não sabe tipar isso numa função
+  // que devolve tabela, daí o tipo da página escrito à mão.
+  type Pagina = PromiseLike<{ data: Linha[] | null; error: { message: string } | null }>;
   const linhas = await lerTudo<Linha>(
     (de, ate) =>
       db
-        .from("titulos_repasse")
-        .select("mes, profissional_id, nome_profissional_origem, total_centavos:total_centavos::text, profissionais(nome)")
-        .eq("ativo", true)
+        .rpc("partes_de_repasse")
+        .select("titulo_id, mes, profissional_id, nome, unidade, centavos:centavos::text")
         .lte("mes", mes)
-        .order("id")
-        .range(de, ate)
-        .overrideTypes<Linha[], { merge: false }>(),
-    `títulos de repasse até ${mes}`,
+        .order("titulo_id")
+        .order("unidade", { nullsFirst: false })
+        .range(de, ate) as unknown as Pagina,
+    `partes de repasse até ${mes}`,
   );
   const titulos: TituloDoHistorico[] = linhas.map((l) => ({
     mes: l.mes,
     profissional_id: l.profissional_id,
-    nome: l.profissionais?.nome ?? l.nome_profissional_origem,
-    total_centavos: l.total_centavos,
+    nome: l.nome,
+    unidade: l.unidade,
+    total_centavos: l.centavos,
   }));
   return saldosDoMes(titulos, mes);
 });
