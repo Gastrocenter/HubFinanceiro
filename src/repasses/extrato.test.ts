@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explicarLinha, montarExtrato, observacaoDaLinha, planilhaDoDemonstrativo, type LinhaDoDemonstrativo } from "./extrato";
+import { explicarLinha, montarExtrato, observacaoDaLinha, type LinhaDoDemonstrativo } from "./extrato";
 
 // Valores de linhas reais de out/2026, sem paciente.
 const linha = (l: Partial<LinhaDoDemonstrativo>): LinhaDoDemonstrativo => ({
@@ -72,26 +72,5 @@ describe("extrato do profissional no mês", () => {
 
   it("sem procedimento, fica vazio", () => {
     expect(montarExtrato([], "2026-10")).toEqual({ convenios: [], lotes: [], total: 0n, antigos: 0, glosados: 0 });
-  });
-});
-
-describe("planilha do extrato", () => {
-  const p = planilhaDoDemonstrativo([linha({}), unimed], "2026-10");
-
-  it("a parte da clínica só aparece onde o médico a devolve", () => {
-    const i = p.colunas.indexOf("Devolve à clínica");
-    expect(p.linhas.map((l) => [l[0], l[i]])).toEqual([
-      ["Bradesco Saúde", ""],
-      ["Total Bradesco Saúde", ""],
-      ["Unimed Juiz de Fora - Procedimentos com Pacote", "52,11"],
-      ["Total Unimed Juiz de Fora - Procedimentos com Pacote", "52,11"],
-      ["Líquido do mês (soma dos lotes)", ""],
-    ]);
-  });
-
-  it("fecha no líquido do mês e não tem coluna de paciente", () => {
-    expect(p.linhas.at(-1)?.[p.colunas.indexOf("No acerto")]).toBe("58,42");
-    expect(p.linhas.every((l) => l.length === p.colunas.length)).toBe(true);
-    expect(p.colunas.some((c) => /paciente|prontu/i.test(c))).toBe(false);
   });
 });

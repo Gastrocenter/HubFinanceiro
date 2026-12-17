@@ -1,8 +1,7 @@
 import { arredondarParaCentavos } from "@/dominio/formatar-reais";
-import { formatarData } from "@/dominio/formatar-data";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { negarValor, somarValores, type ValorExato } from "@/dominio/valor";
-import { centavosParaPlanilha, valorParaPlanilha, type Planilha } from "@/omie/planilhas";
+import { centavosParaPlanilha } from "@/omie/planilhas";
 
 /**
  * O extrato do repasse de um profissional no mês (issue 49), para o financeiro conferir e para o médico receber. Sem
@@ -133,34 +132,4 @@ export function observacaoDaLinha(l: LinhaDoExtrato): string {
     partes.push(`Glosado ${centavosParaPlanilha(arredondarParaCentavos(l.glosa))}${recuperado !== 0n ? `, recuperado ${centavosParaPlanilha(recuperado)}` : ""}`);
   }
   return partes.join(" · ");
-}
-
-/**
- * O extrato em planilha, sem paciente, por convênio e com o lote em coluna. Vai também para o médico: a parte da clínica
- * só aparece onde ele a devolve (decisão de 16/12/2026, issue 49).
- */
-export function planilhaDoDemonstrativo(linhas: readonly LinhaDoDemonstrativo[], mes: string): Planilha {
-  const colunas = [
-    "Convênio", "Data do atendimento", "Procedimento", "Lote", "Data do repasse", "Valor", "Imposto", "Taxa administrativa",
-    "Parte do médico", "Devolve à clínica", "No acerto", "Observação",
-  ];
-  const extrato = montarExtrato(linhas, mes);
-  const saida: string[][] = [];
-  for (const g of extrato.convenios) {
-    for (const l of g.linhas) {
-      saida.push([
-        l.convenio, formatarData(l.data), l.procedimento, l.numero_repasse, formatarData(l.data_repasse),
-        valorParaPlanilha(l.base_bruta), valorParaPlanilha(l.imposto), valorParaPlanilha(l.taxa),
-        valorParaPlanilha(l.parte_medico), l.recebidoDireto ? valorParaPlanilha(l.parte_clinica) : "", valorParaPlanilha(l.valor_repassado),
-        observacaoDaLinha(l),
-      ]);
-    }
-    saida.push([
-      `Total ${g.convenio}`, "", "", "", "",
-      centavosParaPlanilha(g.valor), centavosParaPlanilha(g.imposto), centavosParaPlanilha(g.taxa),
-      centavosParaPlanilha(g.parteMedico), g.devolvido !== 0n ? centavosParaPlanilha(g.devolvido) : "", centavosParaPlanilha(g.noAcerto), "",
-    ]);
-  }
-  saida.push(["Líquido do mês (soma dos lotes)", "", "", "", "", "", "", "", "", "", centavosParaPlanilha(extrato.total), ""]);
-  return { colunas, linhas: saida };
 }

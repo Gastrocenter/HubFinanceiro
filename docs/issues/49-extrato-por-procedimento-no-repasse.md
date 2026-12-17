@@ -52,3 +52,9 @@ Em `/repasses`, clicar no valor de um profissional abre o extrato do mês, por l
 - [ ] O extrato da EquipeDoc soma os 18 médicos e bate com a soma dos extratos individuais.
 - [ ] Nenhum dado de paciente; CPF só mascarado.
 - [ ] Conferido com o financeiro em out/2026: um médico comum, um da Unimed com débito e a EquipeDoc.
+
+### Mudança de 17/12/2026 (Yuri): extrato numa aba própria e PDF no lugar do CSV
+- A tabela por profissional ganhou a coluna **Extrato**: o botão Extrato (e o nome do médico) abre o extrato da clínica em `/repasses/extrato?mes=&aba=&chave=`, numa aba nova. O extrato deixou de abrir embaixo da tabela.
+- O botão **PDF** abre o extrato do médico (`/extrato?...&pdf=1`) com a janela de impressão já aberta, para salvar em PDF. Abrir o PDF fica na auditoria (`extrato_em_pdf`).
+- O **CSV do demonstrativo** saiu (rota `/repasses/demonstrativo` e `planilhaDoDemonstrativo`). O "Exportar" da tabela por profissional continua.
+- Saíram da tela de repasses as tabelas **"Títulos por profissional e lote"** e **"A repassar"**. O que ainda não tem repasse continua no extrato de cada médico ("Ainda sem repasse no ProDoctor").

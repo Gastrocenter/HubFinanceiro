@@ -7,6 +7,7 @@ import { formatarData } from "@/dominio/formatar-data";
 import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { hojeEmSaoPaulo, lerSelecao, primeiro, type Busca } from "@/dominio/selecao";
+import { registrarAuditoria } from "@/lib/auditoria";
 import { exigirAcesso } from "@/lib/sessao";
 import { chaveDoProfissional } from "@/medicos/ranking";
 import { montarExtrato, observacaoDaLinha, type LinhaDoExtrato } from "@/repasses/extrato";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Extrato de repasse" };
 
 /**
  * O extrato do repasse para o médico (issue 49), fora do menu do Hub, para imprimir ou salvar em PDF. É o mesmo extrato
- * da tela de repasses, na aba Todas (o acerto com o médico soma as unidades), com o texto escrito para o médico: a parte
+ * da tela de repasses, na aba Todas (com o débito de cada unidade), com o texto escrito para o médico: a parte
  * da clínica só aparece onde ele a devolve, e o CPF vai mascarado. `?profissional=` traz um médico; `?cnpj=` traz todos os
  * médicos que recebem pelo mesmo CNPJ (a EquipeDoc, issue 46), com o total do CNPJ. Sem paciente (ADR-0005).
  */
@@ -39,8 +40,9 @@ export default function Pagina({ searchParams }: { searchParams: Promise<Busca> 
 }
 
 async function Conteudo({ busca: buscaPromessa }: { busca: Promise<Busca> }) {
-  await exigirAcesso("ver_repasse");
+  const sessao = await exigirAcesso("ver_repasse");
   const busca = await buscaPromessa;
+  const pdf = primeiro(busca, "pdf") === "1";
   const { mes } = lerSelecao(busca, hojeEmSaoPaulo());
   const id = Number.parseInt(primeiro(busca, "profissional") ?? "", 10);
   const cnpj = normalizarDocumento(primeiro(busca, "cnpj") ?? "");
@@ -61,6 +63,17 @@ async function Conteudo({ busca: buscaPromessa }: { busca: Promise<Busca> }) {
         <Link href="/repasses" className="underline">Voltar aos repasses</Link>
       </main>
     );
+  }
+
+  // O PDF vai para fora do Hub: fica na auditoria, como ficava o CSV do demonstrativo.
+  if (pdf) {
+    await registrarAuditoria({
+      usuarioId: sessao.usuarioId,
+      acao: "extrato_em_pdf",
+      entidade: cnpj ? "cnpj" : "profissional",
+      entidadeId: cnpj ? cnpj : String(recebedor.id),
+      detalhes: { mes, medicos: medicos.map((m) => m.id) },
+    });
   }
 
   const [saldos, aRepassar, ...demonstrativos] = await Promise.all([
@@ -94,7 +107,7 @@ async function Conteudo({ busca: buscaPromessa }: { busca: Promise<Busca> }) {
           {porCnpj && <p className="text-neutral-600">{medicos.length} médicos neste CNPJ</p>}
         </div>
         <div className="flex items-center gap-3">
-          <Imprimir />
+          <Imprimir automatico={pdf} />
           <Link href={`/repasses?mes=${mes}`} className="text-sm underline print:hidden">Voltar</Link>
         </div>
       </header>
