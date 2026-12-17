@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "cn";
@@ -29,9 +30,17 @@ export const metadata: Metadata = { title: "Extrato de repasse" };
  * da clínica só aparece onde ele a devolve, e o CPF vai mascarado. `?profissional=` traz um médico; `?cnpj=` traz todos os
  * médicos que recebem pelo mesmo CNPJ (a EquipeDoc, issue 46), com o total do CNPJ. Sem paciente (ADR-0005).
  */
-export default async function Pagina({ searchParams }: { searchParams: Promise<Busca> }) {
+export default function Pagina({ searchParams }: { searchParams: Promise<Busca> }) {
+  return (
+    <Suspense fallback={<main className="mx-auto max-w-5xl p-8 text-sm text-neutral-500">Montando o extrato…</main>}>
+      <Conteudo busca={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Conteudo({ busca: buscaPromessa }: { busca: Promise<Busca> }) {
   await exigirAcesso("ver_repasse");
-  const busca = await searchParams;
+  const busca = await buscaPromessa;
   const { mes } = lerSelecao(busca, hojeEmSaoPaulo());
   const id = Number.parseInt(primeiro(busca, "profissional") ?? "", 10);
   const cnpj = normalizarDocumento(primeiro(busca, "cnpj") ?? "");
