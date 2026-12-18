@@ -105,6 +105,15 @@ begin
   if v_t.situacao is distinct from 'mudou' then raise exception 'mudança não voltou à fila: %', v_t.situacao; end if;
   if v_t.enviado ->> 'valor' = v_t.origem ->> 'valor' then raise exception 'antes e depois iguais'; end if;
 
+  -- Issue 51: sem a fila /omie, o enviado que mudou vira pendência na Conferência, uma só, com a conta.
+  delete from public.pendencias where tipo = 'titulo_do_omie_mudou';
+  perform public.conferir_envios_do_omie();
+  perform public.conferir_envios_do_omie();
+  select count(*) into v_n from public.pendencias
+   where tipo = 'titulo_do_omie_mudou' and referencia = v_chave and estado = 'aberta'
+     and detalhes -> 'contas' @> to_jsonb(array[v_conta]) and detalhes ? 'antes' and detalhes ? 'depois';
+  if v_n <> 1 then raise exception 'pendência do título que mudou: %', v_n; end if;
+
   -- Com baixa no Omie: não volta para a fila, vira pendência; resolver aceita o ProDoctor de agora.
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados)
   values ('stella', 'conta_pagar', '900001', 'Teste', '{"status_titulo":"PAGO"}');
@@ -115,6 +124,9 @@ begin
   select count(*), min(id) into v_n, v_pend from public.pendencias
    where tipo = 'titulo_do_omie_mudou_com_baixa' and referencia = v_chave and estado = 'aberta';
   if v_n <> 1 then raise exception 'pendência do título com baixa: %', v_n; end if;
+  if exists (select 1 from public.pendencias where tipo = 'titulo_do_omie_mudou' and referencia = v_chave and estado = 'aberta') then
+    raise exception 'a pendência do título que mudou não fechou quando ele ganhou baixa';
+  end if;
   perform public.resolver_pendencia(v_pend, null, 'Conferido no Omie');
   if (select situacao from public.titulos_do_omie() where chave = v_chave) <> 'enviado' then
     raise exception 'resolver não aceitou o ProDoctor de agora';

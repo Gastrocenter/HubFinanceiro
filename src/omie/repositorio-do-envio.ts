@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import { SELECT_DA_FILA, type TituloDaFila } from "./envio";
 import type { RepositorioDoEnvio } from "./enviar";
+import type { EnvioDaConta } from "./estado-da-conta";
 
 /** A fila inteira, ou só estas chaves. Sempre do banco: a tela nunca diz o que vai. */
 export function lerFilaDoOmie(db: SupabaseClient, chaves: readonly string[] | null = null): Promise<TituloDaFila[]> {
@@ -67,4 +68,31 @@ export function repositorioDoEnvio(db: SupabaseClient, usuarioId: string): Repos
       if (error) throw new Error(`registrar o cadastro ${integracao}: ${error.message}`);
     },
   };
+}
+
+/**
+ * O último envio do título de cada conta (issue 51): estado e erro, para a linha da tabela de contas. Lê só
+ * `omie_envio_contas` e `omie_envios`, sem montar a fila inteira. Conta que nunca foi enviada não aparece.
+ */
+const PESO: Record<EnvioDaConta["estado"], number> = { enviado: 3, pendente: 2, cancelado: 1 };
+
+export async function lerEnviosDasContas(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, EnvioDaConta>> {
+  const lotes: number[][] = [];
+  for (let i = 0; i < ids.length; i += 300) lotes.push(ids.slice(i, i + 300));
+  const respostas = await Promise.all(
+    lotes.map((lote) =>
+      db.from("omie_envio_contas").select("conta_id, envio:omie_envios!inner(chave, estado, ultimo_erro)").in("conta_id", lote),
+    ),
+  );
+  const porConta = new Map<number, EnvioDaConta>();
+  for (const { data, error } of respostas) {
+    if (error) throw new Error(`envios das contas ao Omie: ${error.message}`);
+    for (const l of (data ?? []) as unknown as { conta_id: number; envio: { chave: string; estado: EnvioDaConta["estado"]; ultimo_erro: string | null } }[]) {
+      // A conta pode ter um título cancelado e um novo: vale o enviado, depois o pendente, por último o cancelado.
+      const atual = porConta.get(Number(l.conta_id));
+      if (atual && PESO[atual.estado] >= PESO[l.envio.estado]) continue;
+      porConta.set(Number(l.conta_id), { chave: l.envio.chave, estado: l.envio.estado, erro: l.envio.ultimo_erro });
+    }
+  }
+  return porConta;
 }

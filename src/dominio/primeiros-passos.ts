@@ -108,9 +108,9 @@ const GUIA: readonly { titulo: string; passos: readonly PassoComAcao[] }[] = [
         acao: "enviar_omie",
         titulo: "Envie as contas ao Omie",
         descricao:
-          "A fila “A enviar ao Omie” lista as contas do ProDoctor que ainda não estão no Omie. Nada vai sozinho: você marca os títulos e confirma o envio. Títulos bloqueados mostram o que falta, como a categoria ou o fornecedor.",
-        href: "/omie",
-        rotuloDoLink: "Abrir a fila do Omie",
+          "Em Contas a pagar e a receber, a coluna Omie mostra o estado de cada conta: aprovada, bloqueada (com o que falta), com erro ou já no Omie. Envie pelo botão da linha ou use “Enviar todas as aprovadas” no topo da tabela. Nada vai sozinho: o envio sempre pede confirmação.",
+        href: "/contas/pagar",
+        rotuloDoLink: "Abrir Contas a pagar",
       },
     ],
   },

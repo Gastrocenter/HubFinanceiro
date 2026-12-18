@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/painel", destination: "/dashboard", permanent: false },
       { source: "/indicadores", destination: "/dashboard", permanent: false },
+      // A fila do Omie virou a coluna Omie da tabela de contas (issue 51).
+      { source: "/omie", destination: "/contas/pagar?aprovacao=aprovada", permanent: false },
     ];
   },
   turbopack: {

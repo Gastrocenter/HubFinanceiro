@@ -75,3 +75,17 @@ Cada conta (a pagar, a receber e repasse) tem um estado visível na linha:
 - Quem aprova: o perfil aprovador e, desde 17/12/2026, todo admin (Yuri). Admin e financeiro enviam, então o admin pode aprovar e enviar o mesmo repasse: não há trava de "quem aprovou não envia". A alçada fica para a fase de permissões. "Ninguém aprova o que lançou" vale para a conta lançada no Hub (issue 52); o repasse vem do ProDoctor.
 - Testes: `supabase/tests/aprovacao_repasse.sql` e `src/omie/aprovacao.test.ts`.
 - Falta desta issue: as contas a pagar e a receber na linha, o fim da tela `/omie` e o envio em lote no topo da tabela.
+
+## Resultado 2026-12-18 — segunda entrega: contas a pagar e a receber
+- A coluna **Omie** de Contas a pagar e a receber mostra o estado de cada conta: aprovada, bloqueada (com o que falta), erro no envio (com a mensagem do Omie), mudou no ProDoctor, no Omie, ou não vai ao Omie. O estado vem da prontidão e de `omie_envios`/`omie_envio_contas`, sem montar a fila inteira.
+- **Conta do ProDoctor nasce aprovada**, como já era na fila (clicar em enviar é a aprovação, ADR-0006). Ainda falta confirmar por escrito (fase 0, item 2 do plano pós-reunião).
+- Na linha: **Enviar** (aprovada), **Enviar de novo** (erro ou mudou) e **Excluir/Cancelar no Omie** (mudou), só para `enviar_omie` com o app ligado. A confirmação continua lendo do banco na hora (issue 48).
+- No topo da tabela: **Enviar todas as aprovadas**, até 100 contas por vez, com a mesma confirmação. Contas que mudaram não entram no lote: reenviar é decisão da linha.
+- Filtros `?aprovacao=`: Aprovadas, Bloqueadas, Com erro, Mudaram, Enviadas, com a contagem de cada um. Valem com os outros filtros da tela.
+- **Mudou no ProDoctor depois do envio vira pendência na Conferência** (`titulo_do_omie_mudou`, com o antes, o depois e as contas), que leva à linha da conta e fecha sozinha quando o título é reenviado ou cancelado. Enviar e cancelar conferem de novo na hora. Migration `20261218172222_titulo_do_omie_mudou_vira_pendencia.sql`; teste em `supabase/tests/envio_omie.sql`.
+- A tela `/omie` e o item do menu saíram. `/omie` redireciona para `/contas/pagar?aprovacao=aprovada`; a busca por "omie" acha Contas a pagar. A chave liga/desliga e a data de corte continuam em Cadastros → Omie.
+
+**Ainda não feito:**
+- Conta lançada no Hub nascendo pendente, Aprovar/Devolver nas contas e "ninguém aprova o que lançou": dependem da issue 52 (lançar contas no Hub).
+- "Ver no Omie" na linha: o Hub não tem o endereço do título no Omie.
+- O filtro do Omie não vale para o Exportar, que lê os filtros do banco.

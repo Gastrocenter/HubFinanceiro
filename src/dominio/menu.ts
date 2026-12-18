@@ -26,8 +26,6 @@ const MENU: readonly SecaoDoMenu[] = [
       // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
       { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
-      // A fila do que vai ao Omie (issue 26). Ver é de quem vê contas; enviar exige `enviar_omie`.
-      { rotulo: "A enviar ao Omie", href: "/omie", acao: "ver_contas" },
       // Atraso por idade e maiores clientes e fornecedores (issue 34), das mesmas contas.
       { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
       // O DRE gerencial no formato da planilha da clínica (issue 33).
@@ -69,9 +67,8 @@ const PALAVRAS: Record<string, string[]> = {
   "/medicos": ["produtividade", "ranking", "profissional", "especialidade", "ticket"],
   "/convenios": ["glosa", "operadora", "plano", "faturamento", "a receber"],
   "/repasses": ["profissional", "médico", "pagamento", "lote", "demonstrativo"],
-  "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento"],
+  "/contas/pagar": ["despesas", "fornecedor", "imposto", "taxa", "salário", "repasse", "insumos", "vencimento", "omie", "enviar", "aprovar", "fila"],
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
-  "/omie": ["enviar", "fila", "títulos", "integração", "exportar"],
   "/relatorios": ["atraso", "inadimplência", "aging", "maiores clientes", "maiores fornecedores", "exportar"],
   "/dre": ["demonstrativo", "resultado", "margem de contribuição", "lucro", "despesas", "custos"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],

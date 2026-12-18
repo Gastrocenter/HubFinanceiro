@@ -122,6 +122,20 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         resolveAMao: true,
       };
     }
+    case "titulo_do_omie_mudou": {
+      // Issue 51: enviado, sem baixa, e mudou no ProDoctor. Fecha sozinha quando o título é reenviado ou cancelado, pela
+      // linha da conta (coluna Omie, filtro "Mudaram").
+      const natureza = comoTexto(detalhes.natureza) === "receber" ? "receber" : "pagar";
+      const app = comoTexto(detalhes.app);
+      return {
+        categoria: "omie",
+        origem: {
+          texto: `Título ${referencia} (a ${natureza}) mudou no ProDoctor depois do envio ao Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""}: envie de novo ou cancele`,
+          link: `/contas/${natureza}?aba=todas&aprovacao=mudou`,
+        },
+        resolveAMao: false,
+      };
+    }
     case "repasse_lancado_a_mao": {
       // Issue 27: a conta casa com um repasse que o Hub gera, então sai da fila do Omie. Fecha sozinha quando deixa de
       // casar; resolver à mão diz "não é o mesmo repasse" e a conta volta para a fila.
@@ -170,7 +184,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       const app = NOME_DO_APP[comoTexto(detalhes.app)] ?? comoTexto(detalhes.app);
       return {
         categoria: "omie",
-        origem: { texto: `Título ${referencia} (a ${natureza}) foi excluído no Omie ${app}`, link: "/omie" },
+        origem: { texto: `Título ${referencia} (a ${natureza}) foi excluído no Omie ${app}`, link: `/contas/${natureza}?aba=todas&aprovacao=enviada` },
         resolveAMao: true,
       };
     }

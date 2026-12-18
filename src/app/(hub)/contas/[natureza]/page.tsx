@@ -17,9 +17,14 @@ import { Aguardando, CartoesCarregando, ColunaCarregando, ColunaDoMes, UltimasBa
 import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
 import { consultarContas, lerProntidaoParaOmie, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
 import { lerProntidao } from "@/omie/prontidao";
+import { estadoDaContaNoOmie, FILTROS_DO_OMIE, passaNoFiltro, podeIrAoOmie, ROTULO_DO_FILTRO } from "@/omie/estado-da-conta";
+import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
+
+// O envio de um lote (até 100 títulos, 120 chamadas por minuto por app) roda na action desta página (issue 51).
+export const maxDuration = 300;
 
 const TEXTOS: Record<Natureza, { titulo: string; efetivado: string; efetivacao: string; pessoa: string }> = {
   pagar: { titulo: "Contas a pagar", efetivado: "Pago", efetivacao: "Pagamento", pessoa: "Fornecedor" },
@@ -159,10 +164,22 @@ async function TabelaDoFiltro(props: DaPagina) {
   };
 
   const db = criarClienteAdmin();
-  // A mesma sessão da página (cache da requisição): quem envia ao Omie marca contas na tabela (issue 26).
+  // A mesma sessão da página (cache da requisição): quem envia ao Omie envia da linha ou em lote (issue 51).
   const sessao = await exigirAcesso("ver_contas");
-  const [prontidao, apps] = await Promise.all([
-    lerProntidaoParaOmie(db, linhas.map((l) => l.id)),
+  const ids = linhas.map((l) => l.id);
+  const [prontidao, envios, mudaram, apps] = await Promise.all([
+    lerProntidaoParaOmie(db, ids),
+    lerEnviosDasContas(db, ids),
+    // Os títulos enviados que mudaram no ProDoctor: a pendência aberta da Conferência (issue 51). São poucos.
+    db
+      .from("pendencias")
+      .select("referencia")
+      .eq("tipo", "titulo_do_omie_mudou")
+      .eq("estado", "aberta")
+      .then(({ data, error }) => {
+        if (error) throw new Error(`ler títulos que mudaram: ${error.message}`);
+        return new Set((data ?? []).map((p) => String(p.referencia)));
+      }),
     db.from("omie_apps").select("codigo, nome, envio_ligado").then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean }[];
@@ -170,10 +187,14 @@ async function TabelaDoFiltro(props: DaPagina) {
   ]);
   const envio =
     temPermissao(sessao.perfis, "enviar_omie") && apps.some((a) => a.envio_ligado)
-      ? { nomeDoApp: Object.fromEntries(apps.map((a) => [a.codigo, a.nome])) }
+      ? {
+          nomeDoApp: Object.fromEntries(apps.map((a) => [a.codigo, a.nome])),
+          appsLigados: apps.filter((a) => a.envio_ligado).map((a) => a.codigo),
+        }
       : undefined;
-  const contas: ContaDaTabela[] = linhas.map((l) => ({
+  const todas: ContaDaTabela[] = linhas.map((l) => ({
     id: String(l.id),
+    natureza,
     entrada: l.data_inclusao ?? "",
     entradaTexto: formatarData(l.data_inclusao),
     vencimento: l.data_vencimento ?? "",
@@ -187,8 +208,18 @@ async function TabelaDoFiltro(props: DaPagina) {
     valor: l.valor,
     situacao: situacaoDaLinha(l),
     baixaPeloOmie: l.baixa_pelo_omie,
-    omie: lerProntidao(prontidao.get(l.id)),
+    omie: estadoDaContaNoOmie(
+      lerProntidao(prontidao.get(l.id)),
+      envios.get(l.id),
+      mudaram.has(envios.get(l.id)?.chave ?? ""),
+    ),
   }));
+  const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
+  const contarNoOmie = (estado: (typeof FILTROS_DO_OMIE)[number]) => todas.filter((c) => c.omie.estado === estado).length;
+  // O lote: as aprovadas (e as com erro) de um app ligado, na ordem da tabela. O envio aceita até 100 títulos por vez.
+  const loteDoOmie = envio
+    ? todas.filter((c) => podeIrAoOmie(c.omie) && envio.appsLigados.includes(c.omie.app)).map((c) => Number(c.id))
+    : [];
 
   return (
     <section aria-label="Contas do filtro" className="flex flex-col gap-3">
@@ -219,12 +250,33 @@ async function TabelaDoFiltro(props: DaPagina) {
           categorias={opcoes}
         />
       </div>
+      <nav aria-label="Estado no Omie" className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="mr-1 font-medium text-muted-foreground">Omie:</span>
+        {[null, ...FILTROS_DO_OMIE].map((f) => (
+          <Link
+            key={f ?? "todas"}
+            href={comFiltros(caminho, filtros, { aprovacao: f }, hoje)}
+            aria-current={filtros.aprovacao === f ? "page" : undefined}
+            className={cn(
+              "rounded-full px-3 py-1 font-semibold tabular-nums",
+              filtros.aprovacao === f ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
+            )}
+          >
+            {f === null ? "Todas" : `${ROTULO_DO_FILTRO[f]} · ${contarNoOmie(f)}`}
+          </Link>
+        ))}
+      </nav>
       {/* Os totais do filtro: "em aberto" soma todo o aberto; na pílula, "A vencer" é só o que ainda não venceu. */}
       <p className="text-sm text-muted-foreground tabular-nums">
         {totais.contas} {totais.contas === 1 ? "conta" : "contas"} · em aberto (inclui vencido){" "}
         <b className="text-foreground">{formatarReais(totais.em_aberto)}</b> · vencido{" "}
         <b className="text-foreground">{formatarReais(totais.vencido)}</b> · {t.efetivado.toLowerCase()}{" "}
         <b className="text-foreground">{formatarReais(totais.efetivado)}</b>
+        {filtros.aprovacao && (
+          <>
+            {" "}· {contas.length} {contas.length === 1 ? "conta" : "contas"} em &quot;{ROTULO_DO_FILTRO[filtros.aprovacao]}&quot;
+          </>
+        )}
       </p>
       <TabelaDeContas
         contas={contas}
@@ -236,6 +288,7 @@ async function TabelaDoFiltro(props: DaPagina) {
         rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
         rotuloPessoa={t.pessoa}
         envio={envio}
+        loteDoOmie={loteDoOmie}
       />
     </section>
   );

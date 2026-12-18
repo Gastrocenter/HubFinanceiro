@@ -13,6 +13,15 @@ export type Preparo =
   | { ok: true; chaves: string[]; resumo: ResumoDoEnvio; ignorados: { chave: string; motivo: string }[] }
   | { ok: false; erro: string };
 
+/**
+ * Reenviar ou cancelar fecha a pendência "mudou no ProDoctor" (issue 51): confere de novo na hora, para a linha e a
+ * Conferência não esperarem a próxima sincronização. Se falhar, a sincronização confere depois; o envio já está gravado.
+ */
+async function reconferir(db: ReturnType<typeof criarClienteAdmin>) {
+  const { error } = await db.rpc("conferir_envios_do_omie");
+  if (error) console.error(`conferir envios do Omie depois do envio: ${error.message}`);
+}
+
 const lerChaves = (formulario: FormData) => [...new Set(formulario.getAll("chave").map(String).filter((c) => c !== ""))];
 
 /**
@@ -64,6 +73,7 @@ export async function enviarTitulosAoOmie(formulario: FormData): Promise<Resulta
     refresh();
     return falha(`O envio parou: ${erro instanceof Error ? erro.message : String(erro)}. O que já foi está gravado.`);
   }
+  await reconferir(db);
   refresh();
   const texto = textoDoResultado(resultado);
   return resultado.enviados.length === 0 && (resultado.erros.length > 0 || resultado.ignorados.length > 0) ? falha(texto) : sucesso(texto);
@@ -92,6 +102,7 @@ export async function cancelarTituloNoOmie(formulario: FormData): Promise<Result
   }
   const { error } = await db.rpc("registrar_cancelamento_omie", { p_chave: chave, p_resposta: resposta ?? null, p_usuario: sessao.usuarioId });
   if (error) return falha(`Cancelado no Omie, mas não foi possível gravar: ${error.message}`);
+  await reconferir(db);
   refresh();
   return sucesso(titulo.natureza === "pagar" ? "Título excluído no Omie." : "Título cancelado no Omie.");
 }

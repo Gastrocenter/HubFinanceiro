@@ -1,4 +1,5 @@
 import { comparacaoAoTrocarMes, ehMes, escreverSelecao, lerSelecao, mesDe, primeiro, valores, type Busca, type Selecao } from "@/dominio/selecao";
+import { lerFiltroDoOmie, type FiltroDoOmie } from "@/omie/estado-da-conta";
 import { ehDataIso, periodoDoMes, type Periodo } from "./periodo";
 
 /**
@@ -26,6 +27,8 @@ export type FiltrosDeContas = Selecao & {
   /** Vazio = todas as categorias. */
   categorias: string[];
   fornecedor: string | null;
+  /** Estado no Omie (issue 51): aprovadas, bloqueadas, com erro ou enviadas. Null = todas. */
+  aprovacao: FiltroDoOmie | null;
 };
 
 const umDe = <T extends string>(opcoes: readonly T[], valor: string | undefined, padrao: T): T =>
@@ -57,6 +60,7 @@ export function lerFiltros(busca: Busca, hoje: string): FiltrosDeContas {
     situacoes: SITUACOES.filter((s) => pedidas.includes(s)),
     categorias: [...new Set(valores(busca, "categoria").map((c) => c.trim()).filter(Boolean))],
     fornecedor: fornecedor ? fornecedor : null,
+    aprovacao: lerFiltroDoOmie(primeiro(busca, "aprovacao")),
   };
 }
 
@@ -78,6 +82,7 @@ export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   for (const s of f.situacoes) busca.append("situacao", s);
   for (const c of f.categorias) busca.append("categoria", c);
   if (f.fornecedor) busca.set("fornecedor", f.fornecedor);
+  if (f.aprovacao) busca.set("aprovacao", f.aprovacao);
   return busca.toString();
 }
 

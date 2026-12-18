@@ -12,6 +12,7 @@ const padrao: FiltrosDeContas = {
   situacoes: [],
   categorias: [],
   fornecedor: null,
+  aprovacao: null,
 };
 
 describe("lerFiltros", () => {
@@ -32,6 +33,7 @@ describe("lerFiltros", () => {
           situacao: ["aberta", "vencida"],
           categoria: ["imposto", "taxa-de-cartao"],
           fornecedor: "Unimed",
+          aprovacao: "erro",
         },
         hoje,
       ),
@@ -45,6 +47,7 @@ describe("lerFiltros", () => {
       situacoes: ["aberta", "vencida"],
       categorias: ["imposto", "taxa-de-cartao"],
       fornecedor: "Unimed",
+      aprovacao: "erro",
     });
   });
 
@@ -156,10 +159,11 @@ describe("filtrosParaBusca", () => {
       situacoes: ["efetivada"],
       categorias: ["repasse-tni"],
       fornecedor: "Fornecedor & Cia",
+      aprovacao: "bloqueada",
     };
     const busca = filtrosParaBusca(filtros, hoje);
     expect(busca).toBe(
-      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia",
+      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
   });

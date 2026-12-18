@@ -5,11 +5,11 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia"]);
   });
 
   it("restrito só vê o painel e os primeiros passos, e seção sem item some", () => {
@@ -19,7 +19,7 @@ describe("menuPara", () => {
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {
@@ -50,6 +50,12 @@ describe("buscaPara", () => {
     expect(rotulos).toContain("Dashboard");
     expect(rotulos).not.toContain("Painel");
     expect(rotulos).not.toContain("Indicadores");
+  });
+
+  it("a fila do Omie saiu do menu; quem busca por omie acha Contas a pagar (issue 51)", () => {
+    const destinos = buscaPara(["admin"]).flatMap((g) => g.destinos);
+    expect(destinos.map((d) => d.href)).not.toContain("/omie");
+    expect(destinos.find((d) => d.href === "/contas/pagar")?.palavras).toContain("omie");
   });
 
   it("toda tela tem palavras extras para a busca", () => {

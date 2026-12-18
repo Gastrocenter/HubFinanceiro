@@ -139,11 +139,11 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
       <h2 className="mt-4 text-base font-semibold">Apps, departamentos e contas correntes</h2>
       <p className="text-sm text-muted-foreground">
         Cada unidade manda as contas ao app dela, no departamento e na conta corrente escolhidos aqui (o Omie recusa a conta a
-        pagar sem conta corrente; o financeiro troca na baixa, se precisar). Com o envio desligado, a fila{" "}
-        <Link href="/omie" className="underline underline-offset-4">
-          A enviar ao Omie
+        pagar sem conta corrente; o financeiro troca na baixa, se precisar). Com o envio desligado, a coluna Omie de{" "}
+        <Link href="/contas/pagar?aprovacao=aprovada" className="underline underline-offset-4">
+          Contas a pagar e a receber
         </Link>{" "}
-        aparece, mas o botão de enviar não.
+        mostra o estado de cada conta, mas o botão de enviar não.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {apps.map((app) => {
