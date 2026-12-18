@@ -22,6 +22,7 @@ export type RepasseNoOmie = {
   decisao: "aprovado" | "devolvido" | null;
   motivo: string | null;
   decidido_em: string | null;
+  /** O id do usuário que decidiu por último; o nome vem do Auth no servidor. */
   decidido_por: string | null;
 };
 

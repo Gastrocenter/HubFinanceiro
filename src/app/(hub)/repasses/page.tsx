@@ -7,6 +7,7 @@ import { formatarDataHora } from "@/dominio/formatar-data";
 import { temPermissao } from "@/dominio/permissoes";
 import { lerRepasseNoOmie, rotuloDoApp, type RepasseNoOmie } from "@/omie/aprovacao";
 import { carregarSessao, exigirAcesso } from "@/lib/sessao";
+import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
@@ -40,8 +41,8 @@ function EtiquetaDeSituacao({ situacao }: { situacao: SituacaoDoRepasse | "parci
 }
 
 /** O repasse no Omie pronto para a linha: o estado, o valor exato e quem decidiu por último. */
-function naLinha(r: RepasseNoOmie): RepasseNaLinha {
-  const quem = r.decidido_por ?? "alguém";
+function naLinha(r: RepasseNoOmie, nomes: Map<string, string>): RepasseNaLinha {
+  const quem = (r.decidido_por && nomes.get(r.decidido_por)) ?? "alguém";
   const quando = r.decidido_em ? ` em ${formatarDataHora(r.decidido_em)}` : "";
   return {
     chave: r.chave,
@@ -136,6 +137,8 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
   const podeAprovar = temPermissao(perfis, "aprovar_despesa");
   const podeEnviar = temPermissao(perfis, "enviar_omie");
   const comOmie = noOmie.size > 0;
+  // O nome de quem decidiu vem do Auth, e só é lido quando há alguma decisão no mês.
+  const nomes = [...noOmie.values()].some((rs) => rs.some((r) => r.decidido_por)) ? await lerNomesDosUsuarios() : new Map<string, string>();
   const total = linhas.find((l) => l.agrupamento === "total");
   // A ordem (maior valor primeiro) vem do banco, em numeric exato.
   const unidades = linhas.filter((l) => l.agrupamento === "unidade");
@@ -232,7 +235,7 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
                         {l.profissional_id !== null && noOmie.has(l.profissional_id) ? (
                           <EstadoNoOmie
                             nome={l.nome}
-                            repasses={noOmie.get(l.profissional_id)!.map(naLinha)}
+                            repasses={noOmie.get(l.profissional_id)!.map((r) => naLinha(r, nomes))}
                             podeAprovar={podeAprovar}
                             podeEnviar={podeEnviar}
                             variasUnidades={aba === "todas"}
