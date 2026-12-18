@@ -14,7 +14,7 @@ import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Rosca } from "@/components/rosca";
 import { Skeleton } from "@/components/ui/skeleton";
-import { lerContasEmAberto, mesCorrente } from "../../painel/dados";
+import { lerContasEmAberto, mesCorrente } from "../../dashboard/dados";
 
 type Textos = { efetivado: string; aguardando: string };
 export const TEXTOS_DA_VISAO: Record<Natureza, Textos> = {

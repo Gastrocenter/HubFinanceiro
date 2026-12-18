@@ -1,12 +1,10 @@
-import { linkDaConta } from "@/contas/visao-do-mes";
 import type { Resultado } from "@/contas/resultado";
-import type { Aba } from "@/dominio/selecao";
-import { compararValores, somarValores, type ValorExato } from "@/dominio/valor";
-import { COLUNAS, type Cartao, type ContaEmAberto, type Quadro, type TipoDeAcao } from "./acoes";
+import { somarValores, type ValorExato } from "@/dominio/valor";
+import { COLUNAS, type Cartao, type Quadro, type TipoDeAcao } from "./acoes";
 
 /**
- * Peças do painel no formato do dashboard do finora: saudação, receitas e despesas do mês, próximos vencimentos e a
- * caixa "Atenção". Tudo sai das mesmas leituras do resultado e do quadro de ações; nada muda no ProDoctor.
+ * Peças do painel no formato do dashboard do finora: saudação, receitas e despesas do mês e a faixa
+ * "Precisa de atenção". Tudo sai das mesmas leituras do resultado e do quadro de ações; nada muda no ProDoctor.
  */
 
 /** "Bom dia" até 11h, "Boa tarde" até 17h, "Boa noite" no resto (hora de São Paulo, 0–23). */
@@ -19,20 +17,6 @@ export function saudacao(hora: number): string {
 /** Receitas e despesas do mês: o já efetivado mais o que ainda vence nele. O vencido em aberto fica de fora (é risco). */
 export function totaisDoMes(r: Pick<Resultado, "recebido" | "aReceber" | "pago" | "aPagar">): { receitas: ValorExato; despesas: ValorExato } {
   return { receitas: somarValores([r.recebido, r.aReceber]), despesas: somarValores([r.pago, r.aPagar]) };
-}
-
-export type ProximoVencimento = ContaEmAberto & { venceHoje: boolean; href: string };
-
-/**
- * As contas em aberto que vencem de hoje em diante, da mais próxima à mais distante (no mesmo dia, a maior primeiro).
- * O link abre a tela de contas no mês do vencimento, naquele dia, só em aberto e do mesmo fornecedor.
- */
-export function proximosVencimentos(contas: readonly ContaEmAberto[], hoje: string, aba: Aba, quantos = 6): ProximoVencimento[] {
-  return contas
-    .filter((c) => c.vencimento >= hoje)
-    .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || compararValores(b.valor, a.valor) || a.id - b.id)
-    .slice(0, quantos)
-    .map((c) => ({ ...c, venceHoje: c.vencimento === hoje, href: linkDaConta(c, "aberta", aba, hoje) }));
 }
 
 /** Cor do botão na caixa "Atenção", como no finora: a pagar em rosa, a receber em claro, o resto em escuro. */

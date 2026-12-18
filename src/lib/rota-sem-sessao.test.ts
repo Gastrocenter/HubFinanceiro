@@ -25,7 +25,7 @@ describe("ehRotaSemSessao", () => {
   });
 
   it("exige sessão no resto, inclusive na raiz e em rotas que só contêm o nome", () => {
-    for (const caminho of ["/", "/painel", "/admin/login", "/api/x/agendamentos", "/contas"]) {
+    for (const caminho of ["/", "/dashboard", "/admin/login", "/api/x/agendamentos", "/contas"]) {
       expect(ehRotaSemSessao(caminho), caminho).toBe(false);
     }
   });

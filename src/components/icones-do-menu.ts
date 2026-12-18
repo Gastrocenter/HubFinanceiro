@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 const ICONES: Record<string, LucideIcon> = {
-  "/painel": LayoutDashboard,
+  "/dashboard": LayoutDashboard,
   "/receita": TrendingUp,
   "/medicos": Stethoscope,
   "/convenios": Building2,

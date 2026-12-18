@@ -22,7 +22,7 @@ export async function entrar(_anterior: EstadoLogin, formulario: FormData): Prom
   }
 
   await registrarAuditoria({ usuarioId: data.user.id, acao: "login" });
-  redirect("/painel");
+  redirect("/dashboard");
 }
 
 export async function sair(): Promise<void> {

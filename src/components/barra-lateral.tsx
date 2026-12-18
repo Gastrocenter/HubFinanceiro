@@ -63,7 +63,7 @@ function Marca() {
     <SidebarHeader className="relative items-stretch gap-3 pt-10 pb-3 group-data-[collapsible=icon]:pt-4">
       <Recolher />
       <Link
-        href="/painel"
+        href="/dashboard"
         className="rounded-xl text-center font-heading leading-none outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <span className="block text-[1.6rem] font-semibold tracking-[-0.04em] group-data-[collapsible=icon]:hidden">

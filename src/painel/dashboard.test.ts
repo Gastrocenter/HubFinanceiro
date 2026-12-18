@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Resultado } from "@/contas/resultado";
 import type { ContaEmAberto } from "./acoes";
-import { atencaoDoDia, proximosVencimentos, saudacao, totaisDoMes, type ItemDeAtencao } from "./dashboard";
+import { atencaoDoDia, saudacao, totaisDoMes, type ItemDeAtencao } from "./dashboard";
 import { distribuirAcoes } from "./acoes";
 
 const conta = (c: Partial<ContaEmAberto> & Pick<ContaEmAberto, "id" | "vencimento">): ContaEmAberto => ({
@@ -28,47 +28,6 @@ describe("totaisDoMes", () => {
   it("receitas = recebido + a receber no mês; despesas = pago + a pagar; o vencido fica de fora", () => {
     const r = { recebido: "100.10", aReceber: "50.005", pago: "30", aPagar: "0.5", vencidoAReceber: "999", vencidoAPagar: "999" } as Resultado;
     expect(totaisDoMes(r)).toEqual({ receitas: "150.105", despesas: "30.5" });
-  });
-});
-
-describe("proximosVencimentos", () => {
-  const hoje = "2026-11-30";
-
-  it("só o que vence de hoje em diante, do mais próximo ao mais distante; no mesmo dia, o maior primeiro", () => {
-    const lista = proximosVencimentos(
-      [
-        conta({ id: 1, vencimento: "2026-11-29" }), // vencida: fica no "Atenção"
-        conta({ id: 2, vencimento: "2026-12-02", valor: "10" }),
-        conta({ id: 3, vencimento: "2026-11-30", valor: "5" }),
-        conta({ id: 4, vencimento: "2026-12-02", valor: "900" }),
-      ],
-      hoje,
-      "todas",
-    );
-    expect(lista.map((p) => p.id)).toEqual([3, 4, 2]);
-    expect(lista[0].venceHoje).toBe(true);
-    expect(lista[1].venceHoje).toBe(false);
-  });
-
-  it("corta na quantidade pedida", () => {
-    const contas = Array.from({ length: 9 }, (_, i) => conta({ id: i, vencimento: `2026-12-0${i + 1}` }));
-    expect(proximosVencimentos(contas, hoje, "todas", 6)).toHaveLength(6);
-  });
-
-  it("o link abre a tela de contas no mês do vencimento, naquele dia, em aberto, do mesmo fornecedor e aba", () => {
-    const [p] = proximosVencimentos(
-      [conta({ id: 7, natureza: "receber", vencimento: "2026-12-10", fornecedor: "Plano X" })],
-      hoje,
-      "sabin",
-    );
-    const url = new URL(p.href, "https://hub.local");
-    expect(url.pathname).toBe("/contas/receber");
-    expect(url.searchParams.get("mes")).toBe("2026-12");
-    expect(url.searchParams.get("de")).toBe("2026-12-10");
-    expect(url.searchParams.get("ate")).toBe("2026-12-10");
-    expect(url.searchParams.getAll("situacao")).toEqual(["aberta"]);
-    expect(url.searchParams.get("fornecedor")).toBe("Plano X");
-    expect(url.searchParams.get("aba")).toBe("sabin");
   });
 });
 

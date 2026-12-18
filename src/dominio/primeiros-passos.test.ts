@@ -8,7 +8,7 @@ const hrefsDoGuia = (perfis: Perfil[]) => guiaPara(perfis).flatMap((m) => m.pass
 const hrefsDoMenu = (perfis: Perfil[]) => menuPara(perfis).flatMap((s) => s.itens.map((i) => i.href));
 
 describe("guiaPara", () => {
-  it("restrito só tem o passo do painel", () => {
+  it("restrito só tem o passo do Dashboard", () => {
     expect(titulos(["restrito"])).toEqual(["Veja como está o mês"]);
     expect(guiaPara(["restrito"]).map((m) => m.titulo)).toEqual(["Todo dia"]);
   });
@@ -49,7 +49,7 @@ describe("guiaPara", () => {
   });
 
   it("o guia não vaza a permissão: nenhum passo aparece só para quem o menu esconde", () => {
-    expect(hrefsDoGuia(["restrito"]).every((h) => h === "/painel")).toBe(true);
+    expect(hrefsDoGuia(["restrito"]).every((h) => h === "/dashboard")).toBe(true);
   });
 });
 

@@ -104,7 +104,7 @@ export function DefinirSenha({ motivo = "convite" }: { motivo?: MotivoDaSenha })
       return;
     }
     if (motivo === "redefinicao") await registrarSenhaRedefinida().catch(() => undefined);
-    router.replace("/painel");
+    router.replace("/dashboard");
     router.refresh();
   }
 

@@ -5,21 +5,21 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia"]);
   });
 
   it("restrito só vê o painel e os primeiros passos, e seção sem item some", () => {
     const menu = menuPara(["restrito"]);
     expect(menu.map((s) => s.titulo)).toEqual(["Geral"]);
-    expect(hrefs(["restrito"])).toEqual(["/painel", "/primeiros-passos"]);
+    expect(hrefs(["restrito"])).toEqual(["/dashboard", "/primeiros-passos"]);
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/painel", "/indicadores", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/omie", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {
@@ -45,6 +45,13 @@ describe("buscaPara", () => {
     expect(buscaPara(["restrito"]).map((g) => g.titulo)).toEqual(["Geral"]);
   });
 
+  it("acha o Dashboard e não acha mais Painel nem Indicadores (issue 54)", () => {
+    const rotulos = buscaPara(["admin"]).flatMap((g) => g.destinos.map((d) => d.rotulo));
+    expect(rotulos).toContain("Dashboard");
+    expect(rotulos).not.toContain("Painel");
+    expect(rotulos).not.toContain("Indicadores");
+  });
+
   it("toda tela tem palavras extras para a busca", () => {
     for (const d of buscaPara(["admin"]).flatMap((g) => g.destinos)) expect(d.palavras.length).toBeGreaterThan(0);
   });
@@ -55,7 +62,7 @@ describe("estaAtivo", () => {
     expect(estaAtivo("/conferencia", "/conferencia")).toBe(true);
     expect(estaAtivo("/conferencia/123", "/conferencia")).toBe(true);
     expect(estaAtivo("/conferencias", "/conferencia")).toBe(false);
-    expect(estaAtivo("/painel", "/conferencia")).toBe(false);
+    expect(estaAtivo("/dashboard", "/conferencia")).toBe(false);
   });
 });
 
@@ -64,7 +71,7 @@ describe("itemAtivo", () => {
     const hrefs = ["/cadastros", "/cadastros/categorias"];
     expect(itemAtivo("/cadastros/categorias", hrefs)).toBe("/cadastros/categorias");
     expect(itemAtivo("/cadastros", hrefs)).toBe("/cadastros");
-    expect(itemAtivo("/painel", hrefs)).toBeUndefined();
+    expect(itemAtivo("/dashboard", hrefs)).toBeUndefined();
   });
 });
 
@@ -74,9 +81,10 @@ describe("trilhaDe", () => {
     expect(hrefs(["financeiro"])).not.toContain("/cadastros/preparar-omie");
   });
 
-  it("Indicadores fica em Geral, e o restrito não o vê", () => {
-    expect(trilhaDe("/indicadores")).toEqual([{ rotulo: "Geral" }, { rotulo: "Indicadores", href: "/indicadores" }]);
-    expect(hrefs(["restrito"])).not.toContain("/indicadores");
+  it("Dashboard fica no topo de Geral; Painel e Indicadores saíram do menu (issue 54)", () => {
+    expect(trilhaDe("/dashboard")).toEqual([{ rotulo: "Geral" }, { rotulo: "Dashboard", href: "/dashboard" }]);
+    expect(trilhaDe("/painel")).toEqual([]);
+    expect(trilhaDe("/indicadores")).toEqual([]);
   });
 
   it("Categorias fica em Controle, não em Cadastros e de-para", () => {

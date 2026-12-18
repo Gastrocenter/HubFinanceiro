@@ -85,7 +85,7 @@ describe("levarSelecao", () => {
   });
 
   it("sem seleção no endereço atual, o link fica como está", () => {
-    expect(levarSelecao("/painel", "de=2026-11-01")).toBe("/painel");
+    expect(levarSelecao("/dashboard", "de=2026-11-01")).toBe("/dashboard");
   });
 });
 

@@ -8,7 +8,7 @@ import type { ValorExato } from "@/dominio/valor";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Skeleton } from "@/components/ui/skeleton";
-import { lerReceitaDoMes, lerRepasseDoMes, mesCorrente } from "../painel/dados";
+import { lerReceitaDoMes, lerRepasseDoMes, mesCorrente } from "../dashboard/dados";
 
 /**
  * Os quatro blocos da produção (issue 38, como o finora): procedimentos, produzido (bruto), glosado com a taxa e o

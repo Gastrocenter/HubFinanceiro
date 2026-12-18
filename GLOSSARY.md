@@ -126,7 +126,11 @@ Divisão de uma despesa entre centros de custo, registrada já dividida.
 Agrupamento do Hub para os itens do plano de receitas e despesas do ProDoctor (ex.: Imposto, Pessoal, Repasse de honorário médico), ligado ao item sem o sufixo da unidade.
 _Avoid_: Grupo (grupo é a divisão do ProDoctor)
 
-## Painel e resultado
+## Dashboard e resultado
+
+**Dashboard**:
+A tela que analisa o mês: junta o antigo Painel e os Indicadores (issue 54). Mostra e leva para a tela dona; não aprova, não envia, não cadastra.
+_Avoid_: Painel, Indicadores (telas antigas)
 
 **Resultado realizado**:
 Contas a receber recebidas menos contas a pagar pagas no período, sem Transferência, raiz 0 e Transição de sistema. Investimento e Retirada ficam abaixo da linha.
@@ -136,11 +140,11 @@ _Avoid_: Lucro, receita
 Resultado realizado mais o que ainda vence até o fim do período e está em aberto. Não inclui o vencido em aberto.
 
 **Vencido em aberto**:
-Conta em aberto com vencimento antes de hoje (fuso de São Paulo). Fica fora do resultado previsto e aparece como ação no painel.
+Conta em aberto com vencimento antes de hoje (fuso de São Paulo). Fica fora do resultado previsto e aparece na faixa "Precisa de atenção" do Dashboard.
 _Avoid_: Atrasado, inadimplência
 
 **Sobra de caixa**:
-Resultado operacional menos Investimento e Retirada; o último degrau da cascata do painel.
+Resultado operacional menos Investimento e Retirada; o último degrau da cascata do resultado.
 
 **Mês de comparação**:
 Mês contra o qual cada número mostra a variação. Por padrão é o mês anterior ao período; o usuário pode escolher outro.

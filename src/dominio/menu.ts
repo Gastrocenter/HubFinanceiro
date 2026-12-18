@@ -9,9 +9,8 @@ const MENU: readonly SecaoDoMenu[] = [
   {
     titulo: "Geral",
     itens: [
-      { rotulo: "Painel", href: "/painel", acao: "acessar_painel" },
-      // Dashboard executivo: receita, repasse e contas juntos. Só quem vê as três telas.
-      { rotulo: "Indicadores", href: "/indicadores", acao: "ver_contas" },
+      // O Painel e os Indicadores numa tela só (issue 54). Cada bloco confere a permissão da tela dona.
+      { rotulo: "Dashboard", href: "/dashboard", acao: "acessar_painel" },
       // O guia de uso por perfil: todo perfil que entra no Hub o vê.
       { rotulo: "Primeiros passos", href: "/primeiros-passos", acao: "acessar_painel" },
     ],
@@ -64,8 +63,7 @@ export type GrupoDaBusca = { titulo: string; destinos: DestinoDaBusca[] };
 
 /** Outras palavras para achar cada tela: o que a pessoa digita nem sempre é o nome do menu. */
 const PALAVRAS: Record<string, string[]> = {
-  "/painel": ["início", "resumo", "indicadores"],
-  "/indicadores": ["dashboard", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
+  "/dashboard": ["início", "resumo", "painel", "indicadores", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
   "/primeiros-passos": ["ajuda", "como usar", "guia", "tutorial", "começar", "glossário", "dúvida"],
   "/receita": ["faturamento", "procedimentos", "glosa", "competência", "bruto", "líquido"],
   "/medicos": ["produtividade", "ranking", "profissional", "especialidade", "ticket"],

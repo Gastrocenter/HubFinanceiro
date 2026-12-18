@@ -18,7 +18,7 @@ import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-perio
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { lerContasEmAberto } from "../painel/dados";
+import { lerContasEmAberto } from "../dashboard/dados";
 
 const NOMES: Record<Natureza, { atraso: string; maiores: string; pessoa: string; efetivado: string }> = {
   receber: { atraso: "A receber em atraso", maiores: "Maiores clientes", pessoa: "Cliente", efetivado: "Recebido" },

@@ -18,9 +18,9 @@ const GUIA: readonly { titulo: string; passos: readonly PassoComAcao[] }[] = [
         acao: "acessar_painel",
         titulo: "Veja como está o mês",
         descricao:
-          "O Painel mostra o resultado do mês e o que precisa de atenção hoje. Use o seletor de mês no topo para voltar no tempo e as abas Stella Central, Sabin e Todas para trocar de unidade.",
-        href: "/painel",
-        rotuloDoLink: "Abrir o Painel",
+          "O Dashboard mostra o resultado do mês, os indicadores e o que precisa de atenção hoje. Use o seletor de mês no topo para voltar no tempo e as abas Stella Central, Sabin e Todas para trocar de unidade.",
+        href: "/dashboard",
+        rotuloDoLink: "Abrir o Dashboard",
       },
       {
         acao: "ver_contas",
