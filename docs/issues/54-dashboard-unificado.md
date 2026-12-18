@@ -106,3 +106,9 @@ Stella Central  |  Albert Sabin  |  Todas
 - O seletor Caixa × Competência: depende da issue 50, que está em `needs-info`.
 - Os blocos de repasse (devido · pago · a pagar), produção por convênio e por médico (35, 36) e atraso por idade (34): nenhum estava no Painel, e esta issue só reorganiza o que já existe.
 - Carregar os blocos abaixo da dobra só quando chegam perto da tela: hoje cada bloco já carrega sozinho (`Suspense`), mas todos começam juntos.
+
+## Resultado 2026-12-18 — segunda entrega (pedido do Yuri)
+- Saiu a faixa "Precisa de atenção": o Dashboard fica só com análise. O que pede ação continua nas telas donas.
+- Os indicadores viraram **Indicador em foco**: lista dos oito à esquerda (valor e variação) e o escolhido em detalhe — número, comparação, tendência dos últimos 6 meses, "Como calculamos" e o link para a tela dona. A escolha fica no endereço (`?indicador=`).
+- Ficaram oito: faturamento líquido (com bruto e glosa no detalhe), margem de contribuição, EBITDA gerencial (com a margem líquida no detalhe), ponto de equilíbrio, ticket médio, glosa, prazo médio de recebimento e produtividade. Saiu a taxa de ocupação, sempre vazia (o Hub não recebe a agenda). Porcentagem compara em pontos percentuais; prazo, em dias.
+- O "Como calculamos" geral saiu: cada indicador mostra a própria conta.

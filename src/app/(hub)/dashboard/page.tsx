@@ -1,20 +1,19 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { temPermissao } from "@/dominio/permissoes";
-import { PREMISSAS } from "@/dominio/indicadores-financeiros";
 import { exigirAcesso } from "@/lib/sessao";
-import { hojeEmSaoPaulo, levarSelecao, lerSelecao, paraQuery, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, levarSelecao, lerSelecao, paraQuery, valores, type Busca } from "@/dominio/selecao";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { saudacao } from "@/painel/dashboard";
+import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { Skeleton } from "@/components/ui/skeleton";
-import { IndicadoresCarregando, IndicadoresDoMes } from "./indicadores-do-mes";
+import { IndicadorCarregando, IndicadorEmFoco } from "./indicador-em-foco";
 import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
 import { NumerosCarregando, NumerosDoMes } from "./numeros-do-mes";
 import { UnidadesDoMes } from "./unidades-do-mes";
 import { EntradasESaidas } from "./entradas-e-saidas";
 import { ParaOndeVai } from "./para-onde-vai";
-import { FaixaCarregando, FaixaDeAtencao, type PodeVer } from "./faixa-de-atencao";
 
 export const metadata = { title: "Dashboard · Hub Financeiro" };
 
@@ -45,9 +44,9 @@ function Titulo({ id, children, link }: { id: string; children: React.ReactNode;
 }
 
 /**
- * O Dashboard (issue 54): o Painel e os Indicadores numa tela só, que analisa e não executa. Em cinco camadas: o período
- * e a aba; a faixa do que precisa de atenção; os cinco números; a análise (resultado, produção e despesas); e os
- * indicadores com "Como calculamos". Cada bloco só aparece para quem abre a tela dona dele, e leva para ela já filtrada.
+ * O Dashboard (issue 54): o Painel e os Indicadores numa tela só, que analisa e não executa. Em camadas: o período e a
+ * aba; os cinco números; a análise (resultado, produção e despesas); e um indicador em foco por vez, com a tendência e
+ * "Como calculamos". Cada bloco só aparece para quem abre a tela dona dele, e leva para ela já filtrada.
  */
 async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const sessao = await exigirAcesso("acessar_painel");
@@ -57,17 +56,12 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const endereco = await busca;
   const selecao = lerSelecao(endereco, hoje);
   const query = paraQuery(endereco);
-  const podeVer: PodeVer = {
-    contas: pode("ver_contas"),
-    repasse: pode("ver_repasse"),
-    conferencia: pode("ver_conferencia"),
-    categorias: pode("revisar_cadastros"),
-  };
+  const podeVer = { contas: pode("ver_contas"), repasse: pode("ver_repasse") };
   const receita = pode("ver_receita");
   const temNumeros = podeVer.contas || receita || podeVer.repasse;
-  const temAtencao = podeVer.contas || podeVer.repasse || podeVer.conferencia || podeVer.categorias;
   const temIndicadores = podeVer.contas && receita && podeVer.repasse;
   const mes = rotuloDoMes(selecao.mes);
+  const escolhido = lerIndicadorEscolhido(valores(endereco, "indicador")[0]);
 
   return (
     <>
@@ -79,19 +73,11 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         {temNumeros && <ControleDePeriodo hoje={hoje} />}
       </header>
 
-      {!temNumeros && !temAtencao ? (
+      {!temNumeros ? (
         <p className="mt-6 text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
       ) : (
         <>
           {temNumeros && <AbasDeUnidade hoje={hoje} className="mt-4" />}
-
-          {temAtencao && (
-            <div className="mt-4">
-              <Suspense fallback={<FaixaCarregando />}>
-                <FaixaDeAtencao aba={selecao.aba} hoje={hoje} pode={podeVer} />
-              </Suspense>
-            </div>
-          )}
 
           {(podeVer.contas || receita) && (
             <section aria-label={`Números de ${mes}`} className="mt-4">
@@ -140,31 +126,16 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
           {temIndicadores && (
             <section aria-labelledby="indicadores-do-mes" className="mt-10">
-              <Titulo id="indicadores-do-mes" link={{ href: levarSelecao("/dre", query), rotulo: "Abrir o DRE" }}>
+              <Titulo id="indicadores-do-mes">
                 Indicadores de {mes}
               </Titulo>
               <p className="mt-1 text-sm text-muted-foreground">
-                Contra {rotuloDoMes(selecao.comparar)}. O faturamento é de competência; a margem de contribuição, o ponto
-                de equilíbrio e as contas pagas, de caixa. O mês em andamento aparece como parcial.
+                Escolha um indicador para ver a tendência e a conta. Contra {rotuloDoMes(selecao.comparar)}; o faturamento é
+                de competência, a margem de contribuição, o ponto de equilíbrio e as contas pagas, de caixa.
               </p>
-              <Suspense fallback={<IndicadoresCarregando />}>
-                <IndicadoresDoMes selecao={selecao} />
+              <Suspense fallback={<IndicadorCarregando />}>
+                <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} />
               </Suspense>
-              <details className="mt-6 rounded-[20px] bg-card p-4 sm:p-5">
-                <summary className="cursor-pointer font-heading text-lg font-medium">Como calculamos</summary>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Cada número tem uma premissa. Elas ficam aqui, e não escondidas no código, para quem lê poder discordar
-                  da conta.
-                </p>
-                <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {PREMISSAS.map((p) => (
-                    <div key={p.rotulo} className="rounded-lg bg-muted/50 p-3">
-                      <dt className="text-sm font-medium text-foreground">{p.rotulo}</dt>
-                      <dd className="mt-1 text-sm text-muted-foreground">{p.texto}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
             </section>
           )}
         </>
