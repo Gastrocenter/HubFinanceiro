@@ -89,3 +89,16 @@ Cada conta (a pagar, a receber e repasse) tem um estado visível na linha:
 - Conta lançada no Hub nascendo pendente, Aprovar/Devolver nas contas e "ninguém aprova o que lançou": dependem da issue 52 (lançar contas no Hub).
 - "Ver no Omie" na linha: o Hub não tem o endereço do título no Omie.
 - O filtro do Omie não vale para o Exportar, que lê os filtros do banco.
+
+## Resultado 2026-12-21 — a conta a pagar passa por aprovação
+Decidido com o usuário em 21/12/2026, no lugar da proposta "conta do ProDoctor nasce aprovada", que não tinha sido confirmada. O fluxo é: uma pessoa aprova no Hub, a conta vai ao Omie, o financeiro paga lá, e o Hub mostra "Pago no Omie" com o comprovante (issue 28).
+- **Passam por aprovação:** as contas a pagar em aberto no ProDoctor. **Vão sem:** a taxa de cartão, as contas a receber e a conta já paga no ProDoctor (depois do corte, ela vai só para a baixa). A regra fica no banco, em `conta_pede_aprovacao`.
+- **Aprovar e enviar são passos separados**, como no repasse. Aprovar e Devolver (com motivo) são para quem tem `aprovar_despesa`; Enviar continua com `enviar_omie`.
+- **Aprovar várias:** quem aprova marca as contas na tabela e usa "Aprovar selecionadas", que confirma a quantidade e o total. São até 200 de cada vez, com uma leitura da fila só.
+- A aprovação vale para a origem do título (vencimento, valor, unidade, item, fornecedor). Se o ProDoctor mudar a conta, ela volta a esperar aprovação. `titulos_do_omie` põe `sem_aprovacao` ou `devolvido` na conta, e o envio já recusa título bloqueado.
+- `registrar_aprovacoes_omie` aprova ou devolve um lote. Ela relê os títulos, recusa tudo se algum valor não é o que a pessoa viu e audita cada um (`conta_aprovada`, `conta_devolvida`). A `registrar_aprovacao_omie` do repasse passa a chamá-la.
+- `prontidao_omie_das_contas` devolve a aprovação de cada conta para a tabela, com o valor do título e quem decidiu. A origem é montada por `origem_da_conta_no_omie`, a mesma da fila.
+- **Na tela:** os filtros novos "Esperando aprovação" e "Devolvidas" aparecem só em Contas a pagar. "Aprovadas" virou "Prontas para enviar". A conta que não passa por aprovação aparece como "Pronta", e a aprovada como "Aprovada", com quem aprovou e quando. O lote de envio virou "Enviar todas as prontas".
+- Com os dados de 21/12/2026, 353 contas a pagar em aberto ficariam esperando aprovação.
+- Migration `20261221224839_aprovacao_das_contas_a_pagar.sql`. Testes em `supabase/tests/envio_omie.sql`, `supabase/tests/aprovacao_repasse.sql` e `src/omie/estado-da-conta.test.ts`.
+- **Ainda em aberto:** a alçada por valor e o segundo nível (fase de permissões), e se "quem aprovou não envia".

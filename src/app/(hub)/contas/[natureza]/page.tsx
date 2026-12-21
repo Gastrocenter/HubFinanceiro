@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cn } from "cn";
 import { formatarReais } from "@/dominio/formatar-reais";
-import { formatarData } from "@/dominio/formatar-data";
+import { formatarData, formatarDataHora } from "@/dominio/formatar-data";
+import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { exigirAcesso } from "@/lib/sessao";
 import { temPermissao } from "@/dominio/permissoes";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -16,8 +17,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Aguardando, CartoesCarregando, ColunaCarregando, ColunaDoMes, UltimasBaixas } from "./visao-do-mes";
 import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
 import { consultarContas, lerProntidaoParaOmie, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
-import { lerProntidao } from "@/omie/prontidao";
-import { estadoDaContaNoOmie, FILTROS_DO_OMIE, passaNoFiltro, podeIrAoOmie, ROTULO_DO_FILTRO } from "@/omie/estado-da-conta";
+import { lerProntidao, type ProntidaoDoBanco } from "@/omie/prontidao";
+import {
+  estadoDaContaNoOmie,
+  FILTROS_DO_OMIE,
+  passaNoFiltro,
+  podeIrAoOmie,
+  ROTULO_DO_FILTRO,
+  type AprovacaoDaConta,
+} from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
@@ -119,6 +127,21 @@ function MenuDeCategorias({ caminho, filtros, hoje, categorias, efetivado }: {
   );
 }
 
+/** A aprovação da conta a pagar em aberto (21/12/2026), com o nome de quem decidiu. Sem ela, a conta não passa por aprovação. */
+function aprovacaoDa(linha: ProntidaoDoBanco | undefined, nomes: Map<string, string>): AprovacaoDaConta | undefined {
+  if (!linha?.aprovacao || !linha.chave || !linha.valor) return undefined;
+  const quem = (linha.decidido_por && nomes.get(linha.decidido_por)) ?? "alguém";
+  const quando = linha.decidido_em ? ` em ${formatarDataHora(linha.decidido_em)}` : "";
+  return {
+    chave: linha.chave,
+    valor: linha.valor,
+    situacao: linha.aprovacao,
+    motivo: linha.motivo ?? null,
+    decisao:
+      linha.aprovacao === "aprovada" ? `Aprovada por ${quem}${quando}` : linha.aprovacao === "devolvida" ? `Devolvida por ${quem}${quando}` : null,
+  };
+}
+
 /** Uma leitura por página: o menu de categorias (à esquerda) e a tabela (à direita) dividem a mesma consulta. */
 const consultarDoEndereco = cache((natureza: Natureza, busca: string, hoje: string) =>
   consultarContas(criarClienteAdmin(), natureza, lerFiltros(new URLSearchParams(busca), hoje)),
@@ -185,6 +208,9 @@ async function TabelaDoFiltro(props: DaPagina) {
       return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean }[];
     }),
   ]);
+  // O nome de quem aprovou ou devolveu vem do Auth, só quando alguma conta da tabela tem decisão.
+  const nomes = [...prontidao.values()].some((p) => p.decidido_por) ? await lerNomesDosUsuarios() : new Map<string, string>();
+  const podeAprovar = natureza === "pagar" && temPermissao(sessao.perfis, "aprovar_despesa");
   const envio =
     temPermissao(sessao.perfis, "enviar_omie") && apps.some((a) => a.envio_ligado)
       ? {
@@ -212,6 +238,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       lerProntidao(prontidao.get(l.id)),
       envios.get(l.id),
       mudaram.has(envios.get(l.id)?.chave ?? ""),
+      aprovacaoDa(prontidao.get(l.id), nomes),
     ),
   }));
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
@@ -252,7 +279,8 @@ async function TabelaDoFiltro(props: DaPagina) {
       </div>
       <nav aria-label="Estado no Omie" className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="mr-1 font-medium text-muted-foreground">Omie:</span>
-        {[null, ...FILTROS_DO_OMIE].map((f) => (
+        {/* Só a conta a pagar passa por aprovação: na tela de contas a receber, os dois filtros dela somem. */}
+        {[null, ...FILTROS_DO_OMIE.filter((f) => natureza === "pagar" || (f !== "esperando" && f !== "devolvida"))].map((f) => (
           <Link
             key={f ?? "todas"}
             href={comFiltros(caminho, filtros, { aprovacao: f }, hoje)}
@@ -289,6 +317,7 @@ async function TabelaDoFiltro(props: DaPagina) {
         rotuloPessoa={t.pessoa}
         envio={envio}
         loteDoOmie={loteDoOmie}
+        podeAprovar={podeAprovar}
       />
     </section>
   );

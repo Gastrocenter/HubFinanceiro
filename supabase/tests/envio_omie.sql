@@ -10,6 +10,7 @@ declare
   v_aud integer;
   v_pend bigint;
   v_dia date;
+  v_p record;
   v_soma numeric;
 begin
   -- De-para de teste completo para a Stella.
@@ -50,7 +51,54 @@ begin
   v_chave := v_t.chave;
   if v_chave !~ '^PD-[A-Z0-9_]+-[0-9]+-[0-9]+$' then raise exception 'chave fora do formato: %', v_chave; end if;
   if v_t.situacao <> 'nova' or v_t.tipo <> 'conta' or cardinality(v_t.contas) <> 1 then raise exception 'título novo errado: %', row_to_json(v_t); end if;
-  if v_t.bloqueios <> '{}' then raise exception 'conta pronta com bloqueios: %', v_t.bloqueios; end if;
+  -- 21/12/2026: a conta a pagar em aberto espera aprovação no Hub antes de ir ao Omie.
+  if v_t.bloqueios <> '{sem_aprovacao}' then raise exception 'conta a pagar sem aprovação não bloqueou: %', v_t.bloqueios; end if;
+  select * into v_p from public.prontidao_omie_das_contas(array[v_conta]);
+  if v_p.aprovacao <> 'esperando' or v_p.chave <> v_t.chave or v_p.valor <> v_t.valor then
+    raise exception 'tabela de contas não mostra a espera: %', row_to_json(v_p);
+  end if;
+  begin
+    perform public.registrar_aprovacao_omie(v_t.chave, 'aprovado', v_t.valor + 1, null, null);
+    raise exception 'aprovou conta com valor errado';
+  exception when raise_exception then
+    if sqlerrm not like 'O valor mudou%' then raise; end if;
+  end;
+  perform public.registrar_aprovacao_omie(v_t.chave, 'devolvido', v_t.valor, 'Conferir a nota', null);
+  select * into v_t from public.titulos_do_omie() t where v_conta = any (t.contas);
+  select * into v_p from public.prontidao_omie_das_contas(array[v_conta]);
+  if v_t.bloqueios <> '{devolvido}' or v_p.aprovacao <> 'devolvida' or v_p.motivo <> 'Conferir a nota' then
+    raise exception 'conta devolvida: % / %', v_t.bloqueios, row_to_json(v_p);
+  end if;
+  select count(*) into v_aud from public.auditoria where acao = 'conta_aprovada' and entidade_id = v_chave;
+  if public.registrar_aprovacoes_omie(array[v_chave], array[v_t.valor], 'aprovado', null, null) <> 1 then
+    raise exception 'aprovação em lote não gravou';
+  end if;
+  if public.registrar_aprovacoes_omie(array[v_chave], array[v_t.valor], 'aprovado', null, null) <> 0 then
+    raise exception 'aprovou a conta duas vezes';
+  end if;
+  if (select count(*) from public.auditoria where acao = 'conta_aprovada' and entidade_id = v_chave) <> v_aud + 1 then
+    raise exception 'aprovação da conta não auditada';
+  end if;
+  select * into v_t from public.titulos_do_omie() t where v_conta = any (t.contas);
+  select * into v_p from public.prontidao_omie_das_contas(array[v_conta]);
+  if v_t.bloqueios <> '{}' or v_p.aprovacao <> 'aprovada' then raise exception 'conta aprovada: % / %', v_t.bloqueios, row_to_json(v_p); end if;
+
+  -- Conta a receber e conta já paga no ProDoctor não passam por aprovação.
+  begin
+    perform public.registrar_aprovacao_omie(f.chave, 'aprovado', f.valor, null, null)
+       from public.fila_do_omie() f where f.natureza = 'receber' and f.tipo = 'conta' limit 1;
+    if found then raise exception 'aprovou conta a receber'; end if;
+  exception when raise_exception then
+    if sqlerrm not like 'Este título não passa por aprovação%' then raise; end if;
+  end;
+  if exists (select 1 from public.titulos_do_omie() t where t.natureza = 'receber' and t.bloqueios && '{sem_aprovacao,devolvido}') then
+    raise exception 'conta a receber esperando aprovação';
+  end if;
+  if exists (select 1 from public.prontidao_omie_das_contas(array(
+               select r.id from public.contas_do_resultado('todas') r
+                where r.natureza = 'pagar' and not r.fora and not r.aberta limit 50)) p where p.aprovacao is not null) then
+    raise exception 'conta paga no ProDoctor esperando aprovação';
+  end if;
   if v_t.codigo_categoria <> '9.91.01' or v_t.codigo_departamento <> 'D26' or v_t.id_conta_corrente <> '26026' then
     raise exception 'de-para errado no título: %', row_to_json(v_t);
   end if;
@@ -161,7 +209,7 @@ begin
     if v_t.chave is null then raise exception 'taxa do dia sem título'; end if;
     if v_t.tipo <> 'taxa_de_cartao' or cardinality(v_t.contas) < 2 then raise exception 'taxa não agrupou: %', row_to_json(v_t); end if;
     if v_t.valor <> round(v_soma, 2) then raise exception 'taxa com soma errada: % <> %', v_t.valor, v_soma; end if;
-    if v_t.cliente_integracao <> 'HUB-OPERADORA-CARTAO' or 'cliente' = any (v_t.bloqueios) then
+    if v_t.cliente_integracao <> 'HUB-OPERADORA-CARTAO' or 'cliente' = any (v_t.bloqueios) or 'sem_aprovacao' = any (v_t.bloqueios) then
       raise exception 'taxa sem a operadora genérica: %', row_to_json(v_t);
     end if;
   end if;

@@ -87,12 +87,12 @@ begin
   select * into v_m from public.repasses_do_mes_no_omie('2027-01') where chave = v_k;
   if v_m.situacao <> 'enviado' or v_m.bloqueios <> '{}' then raise exception 'enviado: %', row_to_json(v_m); end if;
 
-  -- Conta que não é repasse não passa por aqui.
+  -- Taxa de cartão e conta a receber não passam por aprovação (a conta a pagar em aberto passa: envio_omie.sql).
   begin
-    perform public.registrar_aprovacao_omie((select f.chave from public.fila_do_omie() f where f.tipo <> 'repasse' limit 1), 'aprovado', 1, null, null);
-    raise exception 'aprovou o que não é repasse';
+    perform public.registrar_aprovacao_omie((select f.chave from public.fila_do_omie() f where f.tipo = 'taxa_de_cartao' or f.natureza = 'receber' limit 1), 'aprovado', 1, null, null);
+    raise exception 'aprovou o que não passa por aprovação';
   exception when others then
-    if sqlerrm not like 'Só o repasse%' and sqlerrm not like 'O repasse não está%' then raise; end if;
+    if sqlerrm not like 'Este título não passa por aprovação%' and sqlerrm not like 'Um dos títulos%' then raise; end if;
   end;
 
   raise exception 'TESTE_OK';

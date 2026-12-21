@@ -143,11 +143,18 @@ export async function lerDetalhesDasContas(db: SupabaseClient, ids: readonly num
 export async function lerProntidaoParaOmie(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, ProntidaoDoBanco>> {
   const lotes: number[][] = [];
   for (let i = 0; i < ids.length; i += 1000) lotes.push(ids.slice(i, i + 1000));
-  const respostas = await Promise.all(lotes.map((lote) => db.rpc("prontidao_omie_das_contas", { p_ids: lote })));
+  // O valor do título como texto exato: quem aprova confirma esse valor, e o banco compara (ADR-0004).
+  const respostas = await Promise.all(
+    lotes.map((lote) =>
+      db
+        .rpc("prontidao_omie_das_contas", { p_ids: lote })
+        .select("id, app, fora, faltas, envio, chave, valor:valor::text, aprovacao, motivo, decidido_por, decidido_em"),
+    ),
+  );
   const porId = new Map<number, ProntidaoDoBanco>();
   for (const { data, error } of respostas) {
     if (error) throw new Error(`prontidão para o Omie: ${error.message}`);
-    for (const l of (data ?? []) as ProntidaoDoBanco[]) porId.set(Number(l.id), l);
+    for (const l of (data ?? []) as unknown as ProntidaoDoBanco[]) porId.set(Number(l.id), l);
   }
   return porId;
 }

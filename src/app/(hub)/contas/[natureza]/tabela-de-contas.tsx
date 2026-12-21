@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Filter } from "lucide-react";
 import { cn } from "cn";
@@ -18,9 +18,10 @@ import {
 import { formatarReais } from "@/dominio/formatar-reais";
 import { formatarData } from "@/dominio/formatar-data";
 import { alternar, comFiltros, SITUACOES, type FiltrosDeContas, type SituacaoDoFiltro } from "@/contas/filtros";
-import { rotuloDoEstado, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
+import { podeAprovar as aprovavel, rotuloDoEstado, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
 import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
+import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
 
 export type ContaDaTabela = {
   id: string;
@@ -88,14 +89,25 @@ type Envio = { nomeDoApp: Record<string, string>; appsLigados: string[] };
 /** O envio aceita até 100 títulos de cada vez (`MAXIMO_POR_ENVIO`); uma conta é no máximo um título. */
 const MAXIMO_DO_LOTE = 100;
 
-/** O estado da conta no Omie, o que falta ou o erro, e o botão de enviar quando ela pode ir (issue 51). */
-function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio }) {
+/** A conta que espera aprovação, pronta para os botões de aprovar e devolver. */
+const paraAprovar = (conta: ContaDaTabela): ContaParaAprovar | null =>
+  aprovavel(conta.omie) ? { chave: conta.omie.chave, valor: conta.omie.valor, pessoa: conta.pessoa } : null;
+
+/**
+ * O estado da conta no Omie, o que falta ou o erro, e os botões de quem pode: Aprovar e Devolver para quem aprova (a conta
+ * a pagar em aberto, desde 21/12/2026), Enviar para quem envia (issue 51).
+ */
+function EstadoNoOmie({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envio?: Envio; podeAprovar: boolean }) {
   const e = conta.omie;
   const rotulo = rotuloDoEstado(e);
   if (e.estado === "fora" || e.estado === "desconhecida") return <span className="text-xs text-muted-foreground">{rotulo}</span>;
   const status =
     e.estado === "aprovada" ? (
       <Status tom="sucesso">{rotulo}</Status>
+    ) : e.estado === "esperando" ? (
+      <Status tom="info">{rotulo}</Status>
+    ) : e.estado === "devolvida" ? (
+      <Status tom="erro">{rotulo}</Status>
     ) : e.estado === "enviada" ? (
       <Status tom={e.pagoEm ? "sucesso" : "info"}>{rotulo}</Status>
     ) : e.estado === "erro" ? (
@@ -106,7 +118,13 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
       <Status tom="atencao">{rotulo}</Status>
     );
   const detalhe =
-    e.estado === "bloqueada"
+    e.estado === "esperando"
+      ? e.falta
+      : e.estado === "devolvida"
+        ? [e.motivo ? `Motivo: ${e.motivo}` : null, e.decisao].filter(Boolean).join(" · ") || null
+        : e.estado === "aprovada"
+          ? (e.decisao ?? null)
+          : e.estado === "bloqueada"
       ? e.motivo
       : e.estado === "erro"
         ? e.erro
@@ -117,6 +135,7 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
             : null;
   const ligado = (app: string | null) => Boolean(envio && app && envio.appsLigados.includes(app));
   const enviavel = (e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou") && ligado(e.app);
+  const aprovar = podeAprovar ? paraAprovar(conta) : null;
   return (
     <span className="inline-flex flex-col items-start gap-1">
       {status}
@@ -137,6 +156,12 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
           Comprovante
         </a>
       )}
+      {aprovar && (
+        <span className="flex flex-wrap gap-1.5">
+          <AprovarConta conta={aprovar} />
+          <DevolverConta conta={aprovar} />
+        </span>
+      )}
       {enviavel && envio && (
         <span className="flex flex-wrap gap-1.5">
           <ConfirmarEnvio
@@ -151,7 +176,7 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
   );
 }
 
-export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, loteDoOmie }: {
+export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, loteDoOmie, podeAprovar = false }: {
   contas: ContaDaTabela[];
   caminho: string;
   filtros: FiltrosDeContas;
@@ -162,9 +187,13 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
   rotuloPessoa: string;
   /** Quem tem `enviar_omie`, com algum app ligado, envia da linha ou em lote (issue 51). */
   envio?: Envio;
-  /** As contas que podem ir agora, para o "Enviar todas as aprovadas". */
+  /** As contas que podem ir agora, para o "Enviar todas as prontas". */
   loteDoOmie: number[];
+  /** Quem tem `aprovar_despesa`, na tela de contas a pagar: aprova na linha ou marcando várias (21/12/2026). */
+  podeAprovar?: boolean;
 }) {
+  const [marcadas, setMarcadas] = useState<ContaDaTabela[]>([]);
+  const aprovarMarcadas = podeAprovar ? marcadas.map(paraAprovar).filter((c): c is ContaParaAprovar => c !== null) : [];
   const colunas = useMemo(() => {
     const situacoes: Opcao[] = [
       { slug: "aberta", nome: "Em aberto" },
@@ -250,17 +279,26 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
         id: "omie",
         meta: { rotulo: "Omie" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Omie" />,
-        cell: ({ row }) => <EstadoNoOmie conta={row.original} envio={envio} />,
+        cell: ({ row }) => <EstadoNoOmie conta={row.original} envio={envio} podeAprovar={podeAprovar} />,
       }),
     ]);
-  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio]);
+  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, podeAprovar]);
 
   const lote = loteDoOmie.slice(0, MAXIMO_DO_LOTE);
   return (
     <div className="flex flex-col gap-3">
+    {podeAprovar && (
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        {aprovarMarcadas.length > 0 ? (
+          <AprovarSelecionadas contas={aprovarMarcadas} />
+        ) : (
+          <span className="text-muted-foreground">Marque as contas esperando aprovação para aprovar várias de uma vez.</span>
+        )}
+      </div>
+    )}
     {envio && loteDoOmie.length > 0 && (
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <ConfirmarEnvio escolha={{ contas: lote }} nomeDoApp={envio.nomeDoApp} rotulo={`Enviar todas as aprovadas · ${lote.length}`} />
+        <ConfirmarEnvio escolha={{ contas: lote }} nomeDoApp={envio.nomeDoApp} rotulo={`Enviar todas as prontas · ${lote.length}`} />
         <span className="text-muted-foreground">
           {loteDoOmie.length > lote.length
             ? `Vão as primeiras ${lote.length} de ${loteDoOmie.length}; o resto, no próximo lote.`
@@ -272,6 +310,8 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
       columns={colunas}
       data={contas}
       getRowId={(l) => l.id}
+      selecionavel={podeAprovar}
+      aoMudarSelecao={setMarcadas}
       busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº, item…` }}
       escolherColunas
       tamanhoPagina={50}

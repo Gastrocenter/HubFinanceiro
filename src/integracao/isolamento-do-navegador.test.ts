@@ -127,6 +127,7 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   definir_cadastro_omie: { p_app: "stella", p_tipo: "Fornecedor", p_nome: "x", p_codigo: null, p_usuario: "00000000-0000-0000-0000-000000000000" },
   prontidao_omie: {},
   prontidao_omie_das_contas: { p_ids: [1] },
+  registrar_aprovacoes_omie: { p_chaves: ["PD-X-1-1"], p_valores: [1], p_decisao: "aprovado", p_motivo: null, p_usuario: null },
   conferir_de_para_do_omie: {},
   definir_perfis_do_usuario: {
     p_usuario: "00000000-0000-0000-0000-000000000000",

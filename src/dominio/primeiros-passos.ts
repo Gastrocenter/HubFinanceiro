@@ -108,7 +108,7 @@ const GUIA: readonly { titulo: string; passos: readonly PassoComAcao[] }[] = [
         acao: "enviar_omie",
         titulo: "Envie as contas ao Omie",
         descricao:
-          "Em Contas a pagar e a receber, a coluna Omie mostra o estado de cada conta: aprovada, bloqueada (com o que falta), com erro ou já no Omie. Envie pelo botão da linha ou use “Enviar todas as aprovadas” no topo da tabela. Nada vai sozinho: o envio sempre pede confirmação.",
+          "Em Contas a pagar e a receber, a coluna Omie mostra o estado de cada conta: esperando aprovação, aprovada ou pronta, bloqueada (com o que falta), com erro ou já no Omie. A conta a pagar em aberto só vai depois que alguém aprova, na linha ou marcando várias. Envie pelo botão da linha ou use “Enviar todas as prontas” no topo da tabela. Nada vai sozinho: o envio sempre pede confirmação.",
         href: "/contas/pagar",
         rotuloDoLink: "Abrir Contas a pagar",
       },

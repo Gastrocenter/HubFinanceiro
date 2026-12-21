@@ -15,6 +15,16 @@ export type ProntidaoDoBanco = {
   fora: boolean;
   faltas: readonly string[];
   envio?: string | null;
+  /**
+   * A aprovação da conta a pagar em aberto (21/12/2026): null quando a conta não passa por aprovação. `chave` e `valor`
+   * (texto exato) são os do título, que quem aprova confirma; motivo e quem decidiu só vêm se a decisão ainda vale.
+   */
+  chave?: string | null;
+  valor?: string | null;
+  aprovacao?: "esperando" | "aprovada" | "devolvida" | null;
+  motivo?: string | null;
+  decidido_por?: string | null;
+  decidido_em?: string | null;
 };
 
 export type Prontidao =
