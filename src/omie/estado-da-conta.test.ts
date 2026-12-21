@@ -30,8 +30,16 @@ describe("estadoDaContaNoOmie", () => {
     expect(estadoDaContaNoOmie({ estado: "enviada", app: "stella" }, { chave: "PD-9", estado: "enviado", erro: null })).toEqual({
       estado: "enviada",
       chave: "PD-9",
+      pagoEm: null,
     });
-    expect(rotuloDoEstado({ estado: "enviada", chave: null })).toBe("No Omie");
+    expect(rotuloDoEstado({ estado: "enviada", chave: null, pagoEm: null })).toBe("No Omie");
+  });
+
+  it("enviada e paga no Omie traz a data da baixa (issue 28)", () => {
+    const envio = { chave: "PD-9", estado: "enviado" as const, erro: null, pagoEm: "2027-01-25" };
+    const e = estadoDaContaNoOmie({ estado: "enviada", app: "stella" }, envio);
+    expect(e).toEqual({ estado: "enviada", chave: "PD-9", pagoEm: "2027-01-25" });
+    expect(rotuloDoEstado(e)).toBe("Pago no Omie");
   });
 
   it("enviada com a pendência aberta mudou no ProDoctor", () => {

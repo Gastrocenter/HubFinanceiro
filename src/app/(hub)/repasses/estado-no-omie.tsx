@@ -37,7 +37,8 @@ const TOM: Record<EstadoDoRepasse, Tom> = {
   devolvido: "erro",
   aprovado: "sucesso",
   bloqueado: "atencao",
-  enviado: "sucesso",
+  enviado: "info",
+  pago: "sucesso",
   cancelado: "neutro",
   mudou: "atencao",
 };
@@ -166,6 +167,18 @@ export function EstadoNoOmie({
               </>
             )}
             {podeEnviar && r.leitura.enviavel && <Enviar r={r} nome={nome} />}
+            {/* O comprovante anexado no título no Omie, numa aba nova (issue 28). */}
+            {r.leitura.estado === "pago" && (
+              <a
+                href={`/omie/comprovante?chave=${encodeURIComponent(r.chave)}`}
+                target="_blank"
+                rel="noopener"
+                className="text-xs underline underline-offset-4"
+                aria-label={`Comprovante do Omie do repasse de ${nome} na ${r.unidade}`}
+              >
+                Comprovante
+              </a>
+            )}
           </div>
           {(r.leitura.detalhe || r.decisao) && (
             <p className="max-w-xs text-xs text-muted-foreground">{[r.leitura.detalhe, r.decisao].filter(Boolean).join(" · ")}</p>

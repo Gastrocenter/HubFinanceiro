@@ -81,18 +81,51 @@ export async function lerEnviosDasContas(db: SupabaseClient, ids: readonly numbe
   for (let i = 0; i < ids.length; i += 300) lotes.push(ids.slice(i, i + 300));
   const respostas = await Promise.all(
     lotes.map((lote) =>
-      db.from("omie_envio_contas").select("conta_id, envio:omie_envios!inner(chave, estado, ultimo_erro)").in("conta_id", lote),
+      db
+        .from("omie_envio_contas")
+        .select("conta_id, envio:omie_envios!inner(chave, estado, ultimo_erro, app, natureza, codigo_omie)")
+        .in("conta_id", lote),
     ),
   );
+  type Envio = { chave: string; estado: EnvioDaConta["estado"]; ultimo_erro: string | null; app: string; natureza: string; codigo_omie: string | null };
   const porConta = new Map<number, EnvioDaConta>();
+  const titulo = new Map<number, Envio>();
   for (const { data, error } of respostas) {
     if (error) throw new Error(`envios das contas ao Omie: ${error.message}`);
-    for (const l of (data ?? []) as unknown as { conta_id: number; envio: { chave: string; estado: EnvioDaConta["estado"]; ultimo_erro: string | null } }[]) {
+    for (const l of (data ?? []) as unknown as { conta_id: number; envio: Envio }[]) {
       // A conta pode ter um título cancelado e um novo: vale o enviado, depois o pendente, por último o cancelado.
       const atual = porConta.get(Number(l.conta_id));
       if (atual && PESO[atual.estado] >= PESO[l.envio.estado]) continue;
       porConta.set(Number(l.conta_id), { chave: l.envio.chave, estado: l.envio.estado, erro: l.envio.ultimo_erro });
+      titulo.set(Number(l.conta_id), l.envio);
     }
   }
+  // A data da baixa dos títulos enviados (issue 28). São poucos: só o que foi ao Omie.
+  const pagos = await lerBaixas(db, [...titulo.values()].filter((e) => e.estado === "enviado" && e.codigo_omie));
+  for (const [id, e] of titulo) {
+    const pagoEm = pagos.get(`${e.app}:${e.natureza}:${e.codigo_omie}`);
+    if (pagoEm) porConta.set(id, { ...porConta.get(id)!, pagoEm });
+  }
   return porConta;
+}
+
+/** A data da baixa no Omie de cada título pago, por "app:natureza:código". Título em aberto não entra. */
+export async function lerBaixas(
+  db: SupabaseClient,
+  titulos: readonly { app: string | null; natureza: string; codigo_omie: string | null }[],
+): Promise<Map<string, string>> {
+  const codigos = [...new Set(titulos.map((t) => t.codigo_omie).filter((c): c is string => Boolean(c)))];
+  const pagos = new Map<string, string>();
+  for (let i = 0; i < codigos.length; i += 300) {
+    const { data, error } = await db
+      .from("omie_baixas")
+      .select("app, natureza, codigo_titulo, data_baixa")
+      .in("codigo_titulo", codigos.slice(i, i + 300))
+      .gt("valor_pago", 0);
+    if (error) throw new Error(`baixas do Omie: ${error.message}`);
+    for (const b of (data ?? []) as { app: string; natureza: string; codigo_titulo: string; data_baixa: string | null }[]) {
+      if (b.data_baixa) pagos.set(`${b.app}:${b.natureza}:${b.codigo_titulo}`, b.data_baixa);
+    }
+  }
+  return pagos;
 }

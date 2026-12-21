@@ -5,6 +5,7 @@
  */
 import { textoDosBloqueios, type Situacao } from "./envio";
 import type { ValorExato } from "@/dominio/valor";
+import { formatarData } from "@/dominio/formatar-data";
 
 /** Uma linha de `repasses_do_mes_no_omie`: um médico numa unidade no mês. */
 export type RepasseNoOmie = {
@@ -24,9 +25,11 @@ export type RepasseNoOmie = {
   decidido_em: string | null;
   /** O id do usuário que decidiu por último; o nome vem do Auth no servidor. */
   decidido_por: string | null;
+  /** A data da baixa no Omie ("AAAA-MM-DD"), de `omie_baixas`, quando o título já foi pago lá (issue 28). */
+  pago_em?: string | null;
 };
 
-export type EstadoDoRepasse = "pendente" | "devolvido" | "aprovado" | "bloqueado" | "enviado" | "cancelado" | "mudou";
+export type EstadoDoRepasse = "pendente" | "devolvido" | "aprovado" | "bloqueado" | "enviado" | "pago" | "cancelado" | "mudou";
 
 export type LeituraDoRepasse = {
   estado: EstadoDoRepasse;
@@ -42,6 +45,9 @@ export type LeituraDoRepasse = {
 const DA_APROVACAO = new Set(["sem_aprovacao", "devolvido"]);
 
 export function lerRepasseNoOmie(r: RepasseNoOmie): LeituraDoRepasse {
+  if (r.situacao === "enviado" && r.pago_em) {
+    return { estado: "pago", rotulo: "Pago no Omie", detalhe: `em ${formatarData(r.pago_em)}`, aprovavel: false, enviavel: false };
+  }
   if (r.situacao === "enviado") return { estado: "enviado", rotulo: "No Omie", detalhe: null, aprovavel: false, enviavel: false };
   if (r.situacao === "cancelado") return { estado: "cancelado", rotulo: "Cancelado no Omie", detalhe: null, aprovavel: false, enviavel: false };
   if (r.situacao === "mudou_com_baixa") {

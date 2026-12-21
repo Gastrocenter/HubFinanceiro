@@ -23,8 +23,8 @@ export function lerFiltroDoOmie(valor: string | undefined): FiltroDoOmie | null 
   return FILTROS_DO_OMIE.includes(valor as FiltroDoOmie) ? (valor as FiltroDoOmie) : null;
 }
 
-/** O último envio do título que contém a conta. */
-export type EnvioDaConta = { chave: string; estado: "pendente" | "enviado" | "cancelado"; erro: string | null };
+/** O último envio do título que contém a conta, e a data da baixa no Omie (`omie_baixas`), se já foi paga lá. */
+export type EnvioDaConta = { chave: string; estado: "pendente" | "enviado" | "cancelado"; erro: string | null; pagoEm?: string | null };
 
 export type EstadoDaContaNoOmie =
   /** Não vai ao Omie (transferência, caixa, fora do período). */
@@ -39,8 +39,8 @@ export type EstadoDaContaNoOmie =
   | { estado: "erro"; app: string; erro: string }
   /** Está no Omie e mudou no ProDoctor depois (pendência aberta na Conferência): enviar de novo ou cancelar. */
   | { estado: "mudou"; app: string | null; chave: string }
-  /** Está no Omie, em aberto (a baixa vem de lá, issue 28). */
-  | { estado: "enviada"; chave: string | null };
+  /** Está no Omie (issue 28): em aberto, ou paga lá em `pagoEm` ("AAAA-MM-DD"), com o comprovante anexado no título. */
+  | { estado: "enviada"; chave: string | null; pagoEm: string | null };
 
 /** `mudou`: o título da conta tem a pendência "mudou no ProDoctor" aberta (`titulo_do_omie_mudou`). */
 export function estadoDaContaNoOmie(p: Prontidao, envio?: EnvioDaConta, mudou = false): EstadoDaContaNoOmie {
@@ -48,7 +48,7 @@ export function estadoDaContaNoOmie(p: Prontidao, envio?: EnvioDaConta, mudou = 
   if (p.estado === "desconhecida") return { estado: "desconhecida" };
   if (p.estado === "enviada" || envio?.estado === "enviado") {
     if (mudou && envio) return { estado: "mudou", app: p.estado === "enviada" ? p.app : null, chave: envio.chave };
-    return { estado: "enviada", chave: envio?.chave ?? null };
+    return { estado: "enviada", chave: envio?.chave ?? null, pagoEm: envio?.pagoEm ?? null };
   }
   // Bloqueada vence o erro: enquanto falta algo, reenviar daria o mesmo erro.
   if (p.estado === "falta") return { estado: "bloqueada", motivo: textoDaProntidao(p) };
@@ -71,7 +71,7 @@ export function rotuloDoEstado(e: EstadoDaContaNoOmie): string {
     case "mudou":
       return "Mudou no ProDoctor";
     case "enviada":
-      return "No Omie";
+      return e.pagoEm ? "Pago no Omie" : "No Omie";
   }
 }
 

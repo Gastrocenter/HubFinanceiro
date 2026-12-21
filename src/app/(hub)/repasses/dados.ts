@@ -15,6 +15,7 @@ import {
 } from "@/repasses/situacao";
 import type { LinhaDoDemonstrativo } from "@/repasses/extrato";
 import type { RepasseNoOmie } from "@/omie/aprovacao";
+import { lerBaixas } from "@/omie/repositorio-do-envio";
 
 /** Linha de `resumo_repasses`. */
 export type LinhaDoResumoDeRepasses = {
@@ -200,8 +201,13 @@ export const lerRepassesNoOmie = cache(async (mes: Mes, aba: Aba): Promise<Map<n
     )
     .order("chave");
   if (error) throw new Error(`repasses de ${mes} no Omie: ${error.message}`);
+  const linhas = (data ?? []) as unknown as RepasseNoOmie[];
+  // A data da baixa no Omie dos repasses enviados (issue 28): o repasse é sempre conta a pagar.
+  const enviados = linhas.filter((r) => r.situacao === "enviado" && r.app && r.codigo_omie);
+  const pagos = await lerBaixas(criarClienteAdmin(), enviados.map((r) => ({ app: r.app, natureza: "pagar", codigo_omie: r.codigo_omie })));
   const porMedico = new Map<number, RepasseNoOmie[]>();
-  for (const r of (data ?? []) as unknown as RepasseNoOmie[]) {
+  for (const l of linhas) {
+    const r = { ...l, pago_em: pagos.get(`${l.app}:pagar:${l.codigo_omie}`) ?? null };
     if (r.profissional_id === null || (aba !== "todas" && r.unidade !== aba)) continue;
     porMedico.set(r.profissional_id, [...(porMedico.get(r.profissional_id) ?? []), r]);
   }

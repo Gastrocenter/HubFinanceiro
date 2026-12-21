@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatarReais } from "@/dominio/formatar-reais";
+import { formatarData } from "@/dominio/formatar-data";
 import { alternar, comFiltros, SITUACOES, type FiltrosDeContas, type SituacaoDoFiltro } from "@/contas/filtros";
 import { rotuloDoEstado, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
 import { ConfirmarEnvio } from "../../omie/confirmar-envio";
@@ -96,7 +97,7 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
     e.estado === "aprovada" ? (
       <Status tom="sucesso">{rotulo}</Status>
     ) : e.estado === "enviada" ? (
-      <Status tom="info">{rotulo}</Status>
+      <Status tom={e.pagoEm ? "sucesso" : "info"}>{rotulo}</Status>
     ) : e.estado === "erro" ? (
       <Status tom="erro">{rotulo}</Status>
     ) : e.estado === "mudou" ? (
@@ -111,7 +112,9 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
         ? e.erro
         : e.estado === "mudou"
           ? "Envie de novo para atualizar o Omie, ou cancele lá."
-          : null;
+          : e.estado === "enviada" && e.pagoEm
+            ? `em ${formatarData(e.pagoEm)}`
+            : null;
   const ligado = (app: string | null) => Boolean(envio && app && envio.appsLigados.includes(app));
   const enviavel = (e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou") && ligado(e.app);
   return (
@@ -121,6 +124,18 @@ function EstadoNoOmie({ conta, envio }: { conta: ContaDaTabela; envio?: Envio })
         <span className="line-clamp-2 max-w-56 text-xs whitespace-normal text-muted-foreground" title={detalhe}>
           {detalhe}
         </span>
+      )}
+      {/* O comprovante anexado no título no Omie, numa aba nova (issue 28). */}
+      {e.estado === "enviada" && e.chave && e.pagoEm && (
+        <a
+          href={`/omie/comprovante?chave=${encodeURIComponent(e.chave)}`}
+          target="_blank"
+          rel="noopener"
+          className="text-xs underline underline-offset-4"
+          aria-label={`Comprovante do Omie de ${conta.pessoa}, ${formatarReais(conta.valor)}`}
+        >
+          Comprovante
+        </a>
       )}
       {enviavel && envio && (
         <span className="flex flex-wrap gap-1.5">

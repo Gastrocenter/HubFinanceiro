@@ -54,6 +54,10 @@ describe("estado do repasse no Omie (issue 51)", () => {
     expect(l).toMatchObject({ estado: "aprovado", enviavel: true, detalhe: "O Omie recusou: Cliente não encontrado" });
   });
 
+  it("enviado e pago no Omie mostra a data da baixa (issue 28)", () => {
+    expect(com({ situacao: "enviado", pago_em: "2027-01-25" })).toMatchObject({ estado: "pago", rotulo: "Pago no Omie", detalhe: "em 25/01/2027", enviavel: false });
+  });
+
   it("enviado não tem botão, mesmo que o banco ainda diga sem aprovação", () => {
     expect(com({ situacao: "enviado", bloqueios: ["sem_aprovacao"] })).toMatchObject({ estado: "enviado", aprovavel: false, enviavel: false });
   });

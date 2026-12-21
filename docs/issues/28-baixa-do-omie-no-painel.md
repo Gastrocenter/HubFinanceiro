@@ -44,3 +44,15 @@ O Omie faz a baixa e a conciliação com o banco, e o resultado volta para o Hub
 ## Falta para fechar
 1. O admin definir a data de corte de cada app em Cadastros → Omie.
 2. Conferir com o primeiro título baixado de verdade no Omie (data e valor em `omie_baixas`).
+
+## Resultado 2026-12-21 — "pago em" e comprovante na linha (item 4.6 do plano pós-reunião)
+- **Na linha:** conta e repasse enviados que já têm baixa no Omie mostram **Pago no Omie, em dd/mm/aaaa** (data de `omie_baixas`) e o link **Comprovante**. Em aberto, continua "No Omie".
+- **Comprovante:** a rota `/omie/comprovante?chave=` lista os anexos do título no Omie (`geral/anexo`, `ListarAnexo`, tabela `conta-pagar` ou `conta-receber`), pega o mais recente e redireciona para o link de download (`ObterAnexo`, `cLinkDownload`). Fonte: documentação da API do Omie, `app.omie.com.br/api/v1/geral/anexo/`, lida em 21/12/2026.
+  - O Hub não guarda o arquivo nem o link: o link do Omie expira (`dDtExpiracao`), então é pedido a cada clique. Por isso não há payload bruto gravado; a abertura vai para a auditoria (`comprovante_aberto`).
+  - Só título que o Hub enviou (`omie_envios`, estado enviado), com a permissão da tela dona: `ver_repasse` para `HUB-RPM-…`, `ver_contas` para os outros.
+  - Título sem anexo mostra "O título ainda não tem comprovante anexado no Omie."
+- **Código:** `src/omie/comprovante.ts` (regras puras, testadas), `src/app/(hub)/omie/comprovante/route.ts`, `lerBaixas` em `src/omie/repositorio-do-envio.ts`.
+
+**A confirmar com o primeiro título pago de verdade (janeiro de 2027):**
+- se o `nId` do anexo é o código do título (`codigo_lancamento_omie`), como o Hub usa; a documentação não diz;
+- se o financeiro anexa o comprovante no título do Omie, ou se o Omie Cash anexa sozinho.
