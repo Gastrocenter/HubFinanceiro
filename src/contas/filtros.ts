@@ -29,6 +29,8 @@ export type FiltrosDeContas = Selecao & {
   fornecedor: string | null;
   /** Estado no Omie (issue 51): aprovadas, bloqueadas, com erro ou enviadas. Null = todas. */
   aprovacao: FiltroDoOmie | null;
+  /** Mostra os gráficos e resumos acima da tabela (`?resumo=1`). Padrão: só a tabela. Não é filtro. */
+  resumo: boolean;
 };
 
 const umDe = <T extends string>(opcoes: readonly T[], valor: string | undefined, padrao: T): T =>
@@ -61,6 +63,7 @@ export function lerFiltros(busca: Busca, hoje: string): FiltrosDeContas {
     categorias: [...new Set(valores(busca, "categoria").map((c) => c.trim()).filter(Boolean))],
     fornecedor: fornecedor ? fornecedor : null,
     aprovacao: lerFiltroDoOmie(primeiro(busca, "aprovacao")),
+    resumo: primeiro(busca, "resumo") === "1",
   };
 }
 
@@ -83,6 +86,7 @@ export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   for (const c of f.categorias) busca.append("categoria", c);
   if (f.fornecedor) busca.set("fornecedor", f.fornecedor);
   if (f.aprovacao) busca.set("aprovacao", f.aprovacao);
+  if (f.resumo) busca.set("resumo", "1");
   return busca.toString();
 }
 

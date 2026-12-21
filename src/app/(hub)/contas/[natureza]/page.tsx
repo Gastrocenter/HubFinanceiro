@@ -10,7 +10,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { comFiltros, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "@/contas/filtros";
 import { PILULAS, linkDaPilula, pilulaAtiva, situacaoDaLinha, type ChaveDaPilula } from "@/contas/visao-do-mes";
-import { Download } from "lucide-react";
+import { ChartColumn, Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Aguardando, CartoesCarregando, ColunaCarregando, ColunaDoMes, UltimasBaixas } from "./visao-do-mes";
@@ -317,6 +317,15 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ControleDePeriodo hoje={hoje} />
+          {/* Os gráficos e resumos são opcionais: a tela abre só com a tabela, onde estão as operações. */}
+          <Link
+            href={comFiltros(`/contas/${natureza}`, filtros, { resumo: !filtros.resumo }, hoje)}
+            aria-pressed={filtros.resumo}
+            className={buttonVariants({ variant: filtros.resumo ? "secondary" : "outline" })}
+          >
+            <ChartColumn aria-hidden />
+            {filtros.resumo ? "Ocultar resumo" : "Mostrar resumo"}
+          </Link>
           {/* Um download comum: a rota confere o acesso e lê os mesmos filtros do endereço. */}
           <a href={`/contas/${natureza}/exportar${busca ? `?${busca}` : ""}`} className={buttonVariants({ variant: "outline" })} download>
             <Download aria-hidden />
@@ -327,27 +336,33 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
 
       <AbasDeUnidade hoje={hoje} />
 
-      <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Suspense fallback={<ColunaCarregando />}>
-            <ColunaDoMes {...props} />
-          </Suspense>
-          <Suspense fallback={<Skeleton className="h-48 rounded-[20px]" />}>
-            <Categorias {...props} />
-          </Suspense>
+      {filtros.resumo ? (
+        <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Suspense fallback={<ColunaCarregando />}>
+              <ColunaDoMes {...props} />
+            </Suspense>
+            <Suspense fallback={<Skeleton className="h-48 rounded-[20px]" />}>
+              <Categorias {...props} />
+            </Suspense>
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            <Suspense fallback={<CartoesCarregando />}>
+              <Aguardando {...props} />
+            </Suspense>
+            <Suspense fallback={<CartoesCarregando />}>
+              <UltimasBaixas {...props} />
+            </Suspense>
+            <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+              <TabelaDoFiltro {...props} />
+            </Suspense>
+          </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <Suspense fallback={<CartoesCarregando />}>
-            <Aguardando {...props} />
-          </Suspense>
-          <Suspense fallback={<CartoesCarregando />}>
-            <UltimasBaixas {...props} />
-          </Suspense>
-          <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
-            <TabelaDoFiltro {...props} />
-          </Suspense>
-        </div>
-      </div>
+      ) : (
+        <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+          <TabelaDoFiltro {...props} />
+        </Suspense>
+      )}
     </div>
   );
 }

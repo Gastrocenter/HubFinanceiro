@@ -13,6 +13,7 @@ const padrao: FiltrosDeContas = {
   categorias: [],
   fornecedor: null,
   aprovacao: null,
+  resumo: false,
 };
 
 describe("lerFiltros", () => {
@@ -34,6 +35,7 @@ describe("lerFiltros", () => {
           categoria: ["imposto", "taxa-de-cartao"],
           fornecedor: "Unimed",
           aprovacao: "erro",
+          resumo: "1",
         },
         hoje,
       ),
@@ -48,11 +50,12 @@ describe("lerFiltros", () => {
       categorias: ["imposto", "taxa-de-cartao"],
       fornecedor: "Unimed",
       aprovacao: "erro",
+      resumo: true,
     });
   });
 
   it("valor inválido cai no padrão, campo a campo", () => {
-    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   " }, hoje)).toEqual(padrao);
+    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   ", resumo: "sim" }, hoje)).toEqual(padrao);
   });
 
   it("um dia só: de e até iguais", () => {
@@ -160,10 +163,11 @@ describe("filtrosParaBusca", () => {
       categorias: ["repasse-tni"],
       fornecedor: "Fornecedor & Cia",
       aprovacao: "bloqueada",
+      resumo: true,
     };
     const busca = filtrosParaBusca(filtros, hoje);
     expect(busca).toBe(
-      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada",
+      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada&resumo=1",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
   });
@@ -172,6 +176,10 @@ describe("filtrosParaBusca", () => {
 describe("filtrosLigados", () => {
   it("sem nada fora do padrão, zero", () => {
     expect(filtrosLigados(padrao)).toBe(0);
+  });
+
+  it("mostrar o resumo não conta como filtro", () => {
+    expect(filtrosLigados({ ...padrao, resumo: true })).toBe(0);
   });
 
   it("conta cada filtro do painel fora do padrão, uma vez cada", () => {
