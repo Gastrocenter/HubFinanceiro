@@ -8,12 +8,12 @@ import { temPermissao } from "@/dominio/permissoes";
 import { lerRepasseNoOmie, rotuloDoApp, type RepasseNoOmie } from "@/omie/aprovacao";
 import { carregarSessao, exigirAcesso } from "@/lib/sessao";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
-import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, primeiro, type Aba, type Busca } from "@/dominio/selecao";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { AlertTriangle, CalendarClock, CircleCheck, CircleMinus, Download, FileText, HandCoins } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChartColumn, CircleCheck, CircleMinus, Download, FileText, HandCoins } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { totalAnterior, totalAPagar, totalParaOProximo } from "@/repasses/saldo";
@@ -65,6 +65,11 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const endereco = await busca;
   const { mes: pedido, aba } = lerSelecao(endereco, hoje);
   const query = paraQuery(endereco);
+  // Os blocos do mês e a tabela por unidade são opcionais (`?resumo=1`): a tela abre só com a tabela dos médicos.
+  const resumo = primeiro(endereco, "resumo") === "1";
+  const alternarResumo = new URLSearchParams(query);
+  if (resumo) alternarResumo.delete("resumo");
+  else alternarResumo.set("resumo", "1");
   const db = criarClienteAdmin();
   const { data: meses, error: e1 } = await db.rpc("meses_com_repasse");
   if (e1) throw new Error(e1.message);
@@ -79,12 +84,23 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <div>
           <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Repasse médico</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Lotes do ProDoctor pela data do repasse, com o valor calculado pelo ProDoctor. Numa aba de unidade, entram só os
-            convênios dela. Na Unimed o honorário vai direto ao médico, então o lote entra como desconto: é a parte da clínica.
+            Lotes do ProDoctor pela data do repasse, com o valor calculado pelo ProDoctor.
+            {resumo &&
+              " Numa aba de unidade, entram só os convênios dela. Na Unimed o honorário vai direto ao médico, então o lote entra como desconto: é a parte da clínica."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ControleDePeriodo hoje={hoje} />
+          {mes && (
+            <Link
+              href={`/repasses${alternarResumo.size ? `?${alternarResumo}` : ""}`}
+              aria-pressed={resumo}
+              className={buttonVariants({ variant: resumo ? "secondary" : "outline" })}
+            >
+              <ChartColumn aria-hidden />
+              {resumo ? "Ocultar resumo" : "Mostrar resumo"}
+            </Link>
+          )}
           {mes && (
             <a href={`/repasses/exportar${query ? `?${query}` : ""}`} className={buttonVariants({ variant: "outline" })} download>
               <Download aria-hidden />
@@ -99,8 +115,8 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       </div>
 
       {mes ? (
-        <Suspense fallback={<EsqueletoDeTela indicadores={4} tabelas={2} />}>
-          <RepasseDoMes mes={mes} aba={aba} />
+        <Suspense fallback={<EsqueletoDeTela indicadores={resumo ? 4 : 0} tabelas={1} />}>
+          <RepasseDoMes mes={mes} aba={aba} resumo={resumo} />
         </Suspense>
       ) : ultimo ? (
         <MesSemDados
@@ -122,7 +138,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
  * débito entre meses por unidade (issues 44 e 27) e a situação; e, em Todas, por unidade. O nome e o botão Extrato abrem
  * o extrato da clínica numa aba nova; PDF abre o do médico, pronto para salvar (issue 49).
  */
-async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
+async function RepasseDoMes({ mes, aba, resumo }: { mes: string; aba: Aba; resumo: boolean }) {
   const [linhas, titulos, profissionais, saldos, noOmie, sessao] = await Promise.all([
     lerResumoDeRepasses(mes, aba),
     lerTitulosComSituacao(mes, aba),
@@ -148,27 +164,40 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <BlocoDoMes fundo="escuro" titulo="Líquido do mês" Icone={HandCoins} valor={formatarCentavos(situacoes.liquido)}>
-          {total?.titulos ?? 0} títulos · {total?.linhas ?? 0} procedimentos
-        </BlocoDoMes>
-        <BlocoDoMes fundo="rosa" titulo="Pago" Icone={CircleCheck} valor={formatarCentavos(situacoes.pago)}>
-          Lotes com todas as contas a pagar baixadas
-        </BlocoDoMes>
-        <BlocoDoMes fundo="azul" titulo="A pagar" Icone={CalendarClock} valor={formatarCentavos(situacoes.a_pagar)}>
-          Lotes com conta a pagar em aberto
-        </BlocoDoMes>
-        <BlocoDoMes fundo="amarelo" titulo="Sem conta" Icone={AlertTriangle} valor={formatarCentavos(situacoes.sem_conta)}>
-          Lotes sem conta a pagar ligada no ProDoctor
-        </BlocoDoMes>
-        <BlocoDoMes fundo="oliva" titulo="Desconto Unimed" Icone={CircleMinus} valor={formatarCentavos(situacoes.desconto)}>
-          Parte da clínica no que o médico recebeu direto do convênio
-        </BlocoDoMes>
-      </div>
-      {semLigacao && (
-        <p className="-mt-2 text-sm text-muted-foreground">
-          Nenhuma conta a pagar do ProDoctor traz o número do lote, então todo título aparece como sem conta. O pago e o a
-          pagar passam a aparecer sozinhos quando o ProDoctor preencher esse número, ou quando o repasse for enviado ao Omie.
+      {resumo ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <BlocoDoMes fundo="escuro" titulo="Líquido do mês" Icone={HandCoins} valor={formatarCentavos(situacoes.liquido)}>
+              {total?.titulos ?? 0} títulos · {total?.linhas ?? 0} procedimentos
+            </BlocoDoMes>
+            <BlocoDoMes fundo="rosa" titulo="Pago" Icone={CircleCheck} valor={formatarCentavos(situacoes.pago)}>
+              Lotes com todas as contas a pagar baixadas
+            </BlocoDoMes>
+            <BlocoDoMes fundo="azul" titulo="A pagar" Icone={CalendarClock} valor={formatarCentavos(situacoes.a_pagar)}>
+              Lotes com conta a pagar em aberto
+            </BlocoDoMes>
+            <BlocoDoMes fundo="amarelo" titulo="Sem conta" Icone={AlertTriangle} valor={formatarCentavos(situacoes.sem_conta)}>
+              Lotes sem conta a pagar ligada no ProDoctor
+            </BlocoDoMes>
+            <BlocoDoMes fundo="oliva" titulo="Desconto Unimed" Icone={CircleMinus} valor={formatarCentavos(situacoes.desconto)}>
+              Parte da clínica no que o médico recebeu direto do convênio
+            </BlocoDoMes>
+          </div>
+          {semLigacao && (
+            <p className="-mt-2 text-sm text-muted-foreground">
+              Nenhuma conta a pagar do ProDoctor traz o número do lote, então todo título aparece como sem conta. O pago e o a
+              pagar passam a aparecer sozinhos quando o ProDoctor preencher esse número, ou quando o repasse for enviado ao Omie.
+            </p>
+          )}
+        </>
+      ) : (
+        // Sem o resumo, os totais do mês numa linha só, acima da tabela.
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {total?.titulos ?? 0} títulos · líquido <b className="text-foreground">{formatarCentavos(situacoes.liquido)}</b> · pago{" "}
+          <b className="text-foreground">{formatarCentavos(situacoes.pago)}</b> · a pagar{" "}
+          <b className="text-foreground">{formatarCentavos(situacoes.a_pagar)}</b> · sem conta{" "}
+          <b className="text-foreground">{formatarCentavos(situacoes.sem_conta)}</b> · desconto Unimed{" "}
+          <b className="text-foreground">{formatarCentavos(situacoes.desconto)}</b>
         </p>
       )}
 
@@ -292,18 +321,20 @@ async function RepasseDoMes({ mes, aba }: { mes: string; aba: Aba }) {
             )}
           </Table>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          O nome ou o botão Extrato abre o extrato da clínica, com cada procedimento; PDF abre o do médico, pronto para salvar.{" "}
-          {comOmie &&
-            "Na coluna Omie, cada repasse do médico numa unidade vai como uma conta a pagar, só depois de aprovado; se o valor mudar no ProDoctor, ele volta a esperar aprovação. "}
-          {saldos
-            ? "Quando o desconto da Unimed passa do que o médico tem a receber numa unidade, o débito fica para os meses seguintes, naquela unidade: Stella e Sabin são empresas diferentes, e o débito de uma não abate o repasse da outra. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
-            : "O débito que passa de um mês para o outro aparece na aba Todas, com a unidade de cada um."}
-        </p>
+        {resumo && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            O nome ou o botão Extrato abre o extrato da clínica, com cada procedimento; PDF abre o do médico, pronto para salvar.{" "}
+            {comOmie &&
+              "Na coluna Omie, cada repasse do médico numa unidade vai como uma conta a pagar, só depois de aprovado; se o valor mudar no ProDoctor, ele volta a esperar aprovação. "}
+            {saldos
+              ? "Quando o desconto da Unimed passa do que o médico tem a receber numa unidade, o débito fica para os meses seguintes, naquela unidade: Stella e Sabin são empresas diferentes, e o débito de uma não abate o repasse da outra. O débito é contado desde o primeiro mês de repasse do Hub; um acerto feito por fora não aparece aqui."
+              : "O débito que passa de um mês para o outro aparece na aba Todas, com a unidade de cada um."}
+          </p>
+        )}
       </section>
 
       {/* Só em Todas (o banco só devolve aí): numa aba de unidade seria uma linha só. */}
-      {unidades.length > 0 && (
+      {resumo && unidades.length > 0 && (
         <section aria-labelledby="titulo-por-unidade">
           <h2 id="titulo-por-unidade" className="font-heading text-lg font-semibold">Por unidade do convênio</h2>
           <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
