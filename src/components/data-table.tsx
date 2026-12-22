@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import {
   columnFilteringFeature,
   columnVisibilityFeature,
@@ -109,9 +109,24 @@ export interface DataTableProps<TData extends RowData> {
   tamanhoPagina?: number | false;
   /** Coluna de checkbox à esquerda. */
   selecionavel?: boolean;
+  /** Só as linhas que passam aqui ganham checkbox (as outras ficam sem). Padrão: todas. */
+  podeSelecionar?: (linha: TData) => boolean;
+  /** Recebe as linhas selecionadas que estão à vista: a busca esconde, e o que está escondido nunca vai junto. */
   aoMudarSelecao?: (linhas: TData[]) => void;
+  /** Barra acima da tabela com as linhas selecionadas à vista e o que fazer com elas; `limpar` desmarca tudo. */
+  barraDeSelecao?: (linhas: TData[], limpar: () => void) => React.ReactNode;
   /** Menu para esconder e mostrar colunas. */
   escolherColunas?: boolean;
+  /** Colunas (ids) escondidas até a pessoa escolher mostrar. */
+  colunasOcultas?: string[];
+  /** Guarda no navegador as colunas que a pessoa escolheu, com esta chave. */
+  guardarColunasEm?: string;
+  /** O cabeçalho fica à vista ao rolar: a tabela rola dentro de uma caixa da altura da tela. */
+  cabecalhoFixo?: boolean;
+  /** Atalhos: "/" vai para a busca e Esc desmarca a seleção. */
+  atalhos?: boolean;
+  /** Em tela estreita (abaixo de `sm`), cada linha vira este cartão em vez da tabela. */
+  cartao?: (linha: TData) => React.ReactNode;
   densidade?: "normal" | "compacta";
   carregando?: boolean;
   /** O que mostrar sem nenhuma linha (ou nenhuma que passe na busca). */
@@ -122,32 +137,58 @@ export interface DataTableProps<TData extends RowData> {
 }
 
 const auxiliarGenerico = colunasDe<Record<string, unknown>>();
+
+/** A marcação com Shift: o clique marca (ou desmarca) da última linha clicada até esta, na ordem que está na tela. */
+type Marcar = (id: string, marcar: boolean, intervalo: boolean) => void;
+const MarcarLinha = createContext<Marcar>(() => {});
+
+/** O checkbox de uma linha. Usa `onClick` para saber do Shift; a barra de espaço também chega como clique. */
+function CaixaDaLinha({ id, marcada, rotulo, className }: { id: string; marcada: boolean; rotulo: string; className?: string }) {
+  const marcar = useContext(MarcarLinha);
+  return (
+    <Checkbox
+      className={className}
+      checked={marcada}
+      onClick={(e) => {
+        e.preventDefault();
+        marcar(id, !marcada, e.shiftKey);
+      }}
+      aria-label={rotulo}
+    />
+  );
+}
+
+/**
+ * A coluna de checkbox. O cabeçalho marca todas as linhas do filtro que podem ser marcadas (não só as da página), e diz
+ * quantas são.
+ */
 const colunaDeSelecao = auxiliarGenerico.display({
-  id: "_selecao",
-  header: ({ table }) => (
-    <Checkbox
-      checked={
-        table.getIsAllPageRowsSelected()
-          ? true
-          : table.getIsSomePageRowsSelected()
-            ? "indeterminate"
-            : false
-      }
-      onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
-      aria-label="Selecionar todas as linhas da página"
-    />
-  ),
-  cell: ({ row }) => (
-    <Checkbox
-      checked={row.getIsSelected()}
-      onCheckedChange={(v) => row.toggleSelected(!!v)}
-      aria-label="Selecionar linha"
-    />
-  ),
-  enableSorting: false,
-  enableHiding: false,
-  enableGlobalFilter: false,
-});
+    id: "_selecao",
+    header: ({ table }) => {
+      const podem = table.getFilteredRowModel().rows.filter((r) => r.getCanSelect());
+      const marcadas = podem.filter((r) => r.getIsSelected()).length;
+      return (
+        <Checkbox
+          checked={podem.length > 0 && marcadas === podem.length ? true : marcadas > 0 ? "indeterminate" : false}
+          disabled={podem.length === 0}
+          onCheckedChange={(v) =>
+            table.setRowSelection(v === true ? Object.fromEntries(podem.map((r) => [r.id, true])) : {})
+          }
+          aria-label={`Selecionar as ${podem.length} linhas do filtro`}
+          title={`Selecionar as ${podem.length} linhas do filtro`}
+        />
+      );
+    },
+    cell: ({ row }) =>
+      row.getCanSelect() ? <CaixaDaLinha id={row.id} marcada={row.getIsSelected()} rotulo="Selecionar linha" /> : null,
+    enableSorting: false,
+    enableHiding: false,
+    enableGlobalFilter: false,
+  });
+
+/** Foco num campo de texto: os atalhos de uma tecla só não disparam enquanto a pessoa escreve. */
+const escrevendo = (alvo: EventTarget | null) =>
+  alvo instanceof HTMLElement && (alvo.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName));
 
 export function DataTable<TData extends RowData>({
   columns,
@@ -156,8 +197,15 @@ export function DataTable<TData extends RowData>({
   busca,
   tamanhoPagina = 10,
   selecionavel = false,
+  podeSelecionar,
   aoMudarSelecao,
+  barraDeSelecao,
   escolherColunas = false,
+  colunasOcultas,
+  guardarColunasEm,
+  cabecalhoFixo = false,
+  atalhos = false,
+  cartao,
   densidade = "normal",
   carregando = false,
   vazio = "Nenhum registro.",
@@ -174,29 +222,97 @@ export function DataTable<TData extends RowData>({
     data,
     columns: todasAsColunas,
     getRowId,
-    enableRowSelection: selecionavel,
+    enableRowSelection: selecionavel ? (podeSelecionar ? (r) => podeSelecionar(r.original) : true) : false,
     manualPagination: tamanhoPagina === false,
-    initialState: { pagination: { pageIndex: 0, pageSize: tamanhoPagina === false ? 10 : tamanhoPagina } },
+    initialState: {
+      pagination: { pageIndex: 0, pageSize: tamanhoPagina === false ? 10 : tamanhoPagina },
+      columnVisibility: Object.fromEntries((colunasOcultas ?? []).map((id) => [id, false])),
+    },
   });
 
-  // Avisa quem usa a tabela quando a seleção (ou os dados) muda. O ref guarda o callback e a tabela porque os dois são
-  // novos a cada render: `useTable` devolve outro objeto sempre. Depender deles repetia o aviso a cada render, e quem
-  // guarda a seleção em estado entrava num laço sem fim que travava as transições da tela (issue 48).
   const atual = useRef({ aoMudarSelecao, table });
   useEffect(() => {
     atual.current = { aoMudarSelecao, table };
   });
-  const selecao = table.state.rowSelection;
+
+  // Shift+clique: da última linha clicada até esta, na ordem da tela (busca e ordenação valem; páginas não importam).
+  const ultima = useRef<string | null>(null);
+  const marcar = useCallback<Marcar>((id, valor, intervalo) => {
+    const table = atual.current.table;
+    const ordem = table.getPrePaginatedRowModel().rows.filter((r) => r.getCanSelect()).map((r) => r.id);
+    const ate = ordem.indexOf(id);
+    const de = intervalo && ultima.current ? ordem.indexOf(ultima.current) : -1;
+    const ids = de >= 0 && ate >= 0 ? ordem.slice(Math.min(de, ate), Math.max(de, ate) + 1) : [id];
+    table.setRowSelection((antes) => {
+      const proxima = { ...antes };
+      for (const i of ids) {
+        if (valor) proxima[i] = true;
+        else delete proxima[i];
+      }
+      return proxima;
+    });
+    ultima.current = id;
+  }, []);
+
+  // As colunas escolhidas ficam no navegador. Lidas depois de montar, para o HTML do servidor ser o mesmo do primeiro render.
+  const visiveis = table.state.columnVisibility;
+  const leuColunas = useRef(false);
   useEffect(() => {
-    atual.current.aoMudarSelecao?.(atual.current.table.getSelectedRowModel().rows.map((r) => r.original));
-  }, [selecao, data]);
+    if (!guardarColunasEm) return;
+    if (!leuColunas.current) {
+      leuColunas.current = true;
+      try {
+        const guardadas = JSON.parse(localStorage.getItem(guardarColunasEm) ?? "null");
+        if (guardadas && typeof guardadas === "object") {
+          atual.current.table.setColumnVisibility((antes) => ({ ...antes, ...guardadas }));
+        }
+      } catch {
+        // Valor estragado: fica o padrão.
+      }
+      return;
+    }
+    localStorage.setItem(guardarColunasEm, JSON.stringify(visiveis));
+  }, [guardarColunasEm, visiveis]);
+
+  // Avisa quem usa a tabela quando a seleção (ou os dados) muda. O ref guarda o callback e a tabela porque os dois são
+  // novos a cada render: `useTable` devolve outro objeto sempre. Depender deles repetia o aviso a cada render, e quem
+  // guarda a seleção em estado entrava num laço sem fim que travava as transições da tela (issue 48).
+  const selecao = table.state.rowSelection;
+  const busca_ = table.state.globalFilter;
+  // Só as marcadas que estão à vista e ainda podem ser marcadas: uma linha escondida pela busca, ou que mudou de estado
+  // depois de marcada, nunca vai junto numa ação em lote.
+  const marcadasAVista = () =>
+    table.getFilteredSelectedRowModel().rows.filter((r) => r.getCanSelect()).map((r) => r.original);
+  useEffect(() => {
+    const t = atual.current.table;
+    atual.current.aoMudarSelecao?.(t.getFilteredSelectedRowModel().rows.filter((r) => r.getCanSelect()).map((r) => r.original));
+  }, [selecao, data, busca_]);
+
+  const campoDeBusca = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!atalhos) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "/" && !escrevendo(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        campoDeBusca.current?.focus();
+      }
+      // Esc com um diálogo ou menu aberto fecha o diálogo, não a seleção.
+      if (e.key === "Escape" && !escrevendo(e.target) && !document.querySelector('[role="dialog"], [role="menu"]')) {
+        atual.current.table.resetRowSelection();
+      }
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [atalhos]);
 
   const celula = densidade === "compacta" ? "py-1.5" : "py-2.5";
   const linhas = table.getRowModel().rows;
   const totalColunas = table.getVisibleLeafColumns().length;
-  const selecionadas = table.getFilteredSelectedRowModel().rows.length;
+  const selecionadas = marcadasAVista();
+  const podemSerMarcadas = table.getFilteredRowModel().rows.filter((r) => r.getCanSelect()).length;
 
   return (
+    <MarcarLinha.Provider value={marcar}>
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       {(busca || escolherColunas) && (
         <div className="flex items-center gap-2">
@@ -205,10 +321,12 @@ export function DataTable<TData extends RowData>({
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
+                ref={campoDeBusca}
                 value={String(table.state.globalFilter ?? "")}
                 onChange={(e) => table.setGlobalFilter(e.target.value)}
                 placeholder={busca.placeholder ?? "Buscar…"}
                 aria-label={busca.placeholder ?? "Buscar na tabela"}
+                aria-keyshortcuts={atalhos ? "/" : undefined}
                 className="pl-9"
               />
             </div>
@@ -243,9 +361,35 @@ export function DataTable<TData extends RowData>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-[20px] bg-card px-1">
-        <Table aria-busy={carregando || undefined}>
-          <TableHeader>
+      {barraDeSelecao?.(selecionadas, () => table.resetRowSelection())}
+
+      {cartao && (
+        <ul className="flex flex-col gap-2 sm:hidden" aria-busy={carregando || undefined}>
+          {linhas.length ? (
+            linhas.map((linha) => (
+              <li
+                key={linha.id}
+                data-state={linha.getIsSelected() ? "selected" : undefined}
+                className="flex gap-3 rounded-2xl bg-card p-3 data-[state=selected]:bg-accent"
+              >
+                {selecionavel && linha.getCanSelect() && (
+                  <CaixaDaLinha className="mt-0.5" id={linha.id} marcada={linha.getIsSelected()} rotulo="Selecionar" />
+                )}
+                <div className="min-w-0 flex-1">{cartao(linha.original)}</div>
+              </li>
+            ))
+          ) : (
+            <li className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground">{vazio}</li>
+          )}
+        </ul>
+      )}
+
+      <div className={cn("overflow-hidden rounded-[20px] bg-card px-1", cartao && "hidden sm:block")}>
+        <Table
+          aria-busy={carregando || undefined}
+          containerClassName={cabecalhoFixo ? "max-h-[calc(100dvh-10rem)] overflow-auto" : undefined}
+        >
+          <TableHeader className={cn(cabecalhoFixo && "sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]")}>
             {table.getHeaderGroups().map((grupo) => (
               <TableRow key={grupo.id} className="hover:bg-transparent">
                 {grupo.headers.map((h) => {
@@ -328,7 +472,7 @@ export function DataTable<TData extends RowData>({
         <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
           <span aria-live="polite">
             {selecionavel
-              ? `${selecionadas} de ${table.getFilteredRowModel().rows.length} selecionada(s)`
+              ? `${selecionadas.length} de ${podemSerMarcadas} selecionada(s) · ${table.getFilteredRowModel().rows.length} registro(s)`
               : `${table.getFilteredRowModel().rows.length} registro(s)`}
           </span>
           {tamanhoPagina !== false && (
@@ -359,6 +503,7 @@ export function DataTable<TData extends RowData>({
         </div>
       )}
     </div>
+    </MarcarLinha.Provider>
   );
 }
 

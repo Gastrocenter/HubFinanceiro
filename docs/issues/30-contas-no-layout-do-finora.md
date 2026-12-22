@@ -39,3 +39,26 @@ Nas duas telas (`/contas/pagar` e `/contas/receber`), no mês e na aba escolhido
 ## Falta (manual)
 - Abrir o CSV no Excel e conferir o número de linhas com a tabela.
 - Conferir o layout no celular e no computador (quebras de 1200px e 820px).
+
+## Resultado 2026-12-22 — fila de trabalho no lugar do resumo
+Decidido com o usuário em 22/12/2026, depois da revisão de design da tela de contas a pagar.
+- **Abertura:** a tela abre no mês inteiro, com a fila de trabalho no topo. Ela substitui as pílulas de situação, os chips do Omie e a frase de totais.
+  - **Prazo:** Mês inteiro, Vencidas (todos os meses), Vencem em 7 dias e Pagas no mês. Os números vêm do banco (`totais_contas_filtradas`).
+  - **Etapa:** Esperando aprovação, Prontas, Com erro e No Omie. Devolvidas, Bloqueadas e Mudaram só aparecem quando têm conta. A contagem é sobre as contas do prazo escolhido.
+  - Os dois grupos se combinam (`src/contas/fila-de-trabalho.ts`).
+- **Vencidas de todos os meses** (`?fila=vencidas`): a tabela sai do "um mês por vez" da issue 12 só nesse recorte, que vai até ontem. Mudar o período ou a situação sai do recorte.
+- **Resumo removido:** saem a rosca, os blocos, Aguardando e Últimas baixas, junto com o `?resumo=1`. Quem analisa é o Dashboard (issue 54).
+- **Tabela:**
+  - Etapa (`src/contas/etapa.ts`) é uma coluna só, ordenada pelo fluxo, que junta a situação e o Omie.
+  - O vencimento mostra o prazo ("venceu há 5 dias", "vence amanhã"; `src/contas/prazo.ts`).
+  - A coluna Ação tem o próximo passo (Aprovar, Enviar ou Comprovante) e um menu ⋯ com Devolver e Excluir ou cancelar no Omie.
+  - Entrada, Pagamento, Nº e Item ficam escondidas por padrão. As colunas escolhidas ficam guardadas no navegador.
+  - O cabeçalho fica fixo.
+  - No celular, cada linha vira um cartão.
+- **Seleção:**
+  - O envio passa a ser só pelas contas marcadas: sai o "Enviar todas as prontas", que mandava até 100 títulos fora da tela.
+  - A barra das marcadas mostra a quantidade e o total, com Aprovar, Enviar e Limpar.
+  - A seleção só considera as linhas à vista: antes, as escondidas pela busca iam junto.
+  - O cabeçalho marca todas as do filtro. Shift+clique marca um intervalo, Esc desmarca e "/" vai para a busca.
+- **Filtros ligados:** viram chips com ✕ e "Limpar tudo". A tabela vazia tem "Limpar filtros".
+- **Totais:** são sempre do que está na tabela. Com uma etapa escolhida, a soma é a da etapa (exceção registrada em CODING_STANDARDS.md).

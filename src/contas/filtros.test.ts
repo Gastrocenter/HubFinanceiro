@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternar, comFiltros, comPeriodo, filtrosLigados, filtrosParaBusca, lerFiltros, type FiltrosDeContas } from "./filtros";
+import { alternar, comFiltros, comPeriodo, filtrosAtivos, filtrosLigados, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "./filtros";
 
 const hoje = "2026-11-26";
 const padrao: FiltrosDeContas = {
@@ -13,7 +13,7 @@ const padrao: FiltrosDeContas = {
   categorias: [],
   fornecedor: null,
   aprovacao: null,
-  resumo: false,
+  fila: null,
 };
 
 describe("lerFiltros", () => {
@@ -35,7 +35,6 @@ describe("lerFiltros", () => {
           categoria: ["imposto", "taxa-de-cartao"],
           fornecedor: "Unimed",
           aprovacao: "erro",
-          resumo: "1",
         },
         hoje,
       ),
@@ -50,12 +49,12 @@ describe("lerFiltros", () => {
       categorias: ["imposto", "taxa-de-cartao"],
       fornecedor: "Unimed",
       aprovacao: "erro",
-      resumo: true,
+      fila: null,
     });
   });
 
   it("valor inválido cai no padrão, campo a campo", () => {
-    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   ", resumo: "sim" }, hoje)).toEqual(padrao);
+    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   ", fila: "todas" }, hoje)).toEqual(padrao);
   });
 
   it("um dia só: de e até iguais", () => {
@@ -163,11 +162,11 @@ describe("filtrosParaBusca", () => {
       categorias: ["repasse-tni"],
       fornecedor: "Fornecedor & Cia",
       aprovacao: "bloqueada",
-      resumo: true,
+      fila: null,
     };
     const busca = filtrosParaBusca(filtros, hoje);
     expect(busca).toBe(
-      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada&resumo=1",
+      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
   });
@@ -178,8 +177,8 @@ describe("filtrosLigados", () => {
     expect(filtrosLigados(padrao)).toBe(0);
   });
 
-  it("mostrar o resumo não conta como filtro", () => {
-    expect(filtrosLigados({ ...padrao, resumo: true })).toBe(0);
+  it("o recorte da fila não conta como filtro do painel", () => {
+    expect(filtrosLigados(lerFiltros({ fila: "vencidas" }, hoje))).toBe(0);
   });
 
   it("conta cada filtro do painel fora do padrão, uma vez cada", () => {
@@ -228,5 +227,69 @@ describe("comPeriodo: atalho ou datas do painel dentro de um mês (issue 12)", (
   it("uma comparação escolhida fica, menos quando vira o próprio mês", () => {
     expect(comPeriodo({ ...padrao, comparar: "2026-03" }, { de: "2026-10-01", ate: "2026-10-31" }).comparar).toBe("2026-03");
     expect(comPeriodo({ ...padrao, comparar: "2026-03" }, { de: "2026-03-01", ate: "2026-03-31" }).comparar).toBe("2026-02");
+  });
+});
+
+describe("fila de trabalho: vencidas de todos os meses e as que vencem em 7 dias (22/12/2026)", () => {
+  const hoje = "2026-12-22";
+
+  it("vencidas: de sempre até ontem, por vencimento, só as vencidas; o resto do endereço some", () => {
+    expect(lerFiltros({ fila: "vencidas", de: "2026-12-05", ate: "2026-12-06", situacao: "efetivada", data: "entrada" }, hoje)).toMatchObject({
+      fila: "vencidas",
+      de: "2000-01-01",
+      ate: "2026-12-21",
+      tipoDeData: "vencimento",
+      situacoes: ["vencida"],
+    });
+  });
+
+  it("vencem: de hoje a hoje + 7, só as a vencer, mesmo virando o mês", () => {
+    expect(lerFiltros({ fila: "vencem" }, "2026-12-28")).toMatchObject({ de: "2026-12-28", ate: "2027-01-04", situacoes: ["aberta"] });
+  });
+
+  it("no endereço vai só o recorte, com categoria, fornecedor e Omie; ida e volta", () => {
+    const f = lerFiltros({ fila: "vencidas", categoria: "imposto", fornecedor: "Unimed", aprovacao: "esperando" }, hoje);
+    const busca = filtrosParaBusca(f, hoje);
+    expect(busca).toBe("fila=vencidas&categoria=imposto&fornecedor=Unimed&aprovacao=esperando");
+    expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(f);
+  });
+
+  it("mudar a situação ou o período sai do recorte e volta ao mês inteiro, menos o que foi pedido", () => {
+    const f = lerFiltros({ fila: "vencidas", fornecedor: "Unimed" }, hoje);
+    expect(comFiltros("/contas/pagar", f, { situacoes: ["efetivada"] }, hoje)).toBe("/contas/pagar?situacao=efetivada&fornecedor=Unimed");
+    expect(comFiltros("/contas/pagar", f, { fila: null }, hoje)).toBe("/contas/pagar?fornecedor=Unimed");
+    expect(comFiltros("/contas/pagar", f, { categorias: ["imposto"] }, hoje)).toBe("/contas/pagar?fila=vencidas&categoria=imposto&fornecedor=Unimed");
+  });
+
+  it("entrar no recorte a partir de um período estreito", () => {
+    const f = lerFiltros({ de: "2026-12-05", ate: "2026-12-06" }, hoje);
+    expect(comFiltros("/contas/pagar", f, { fila: "vencem" }, hoje)).toBe("/contas/pagar?fila=vencem");
+  });
+});
+
+describe("filtrosAtivos e semFiltros: os chips acima da tabela", () => {
+  const hoje = "2026-11-26";
+  const textos = { efetivada: "Paga", efetivacao: "Pagamento", pessoa: "Fornecedor", nomeDaCategoria: (s: string) => (s === "imposto" ? "Imposto" : s) };
+
+  it("sem filtro, nenhum chip", () => {
+    expect(filtrosAtivos(padrao, textos)).toEqual([]);
+  });
+
+  it("um chip por filtro ligado, cada um com a mudança que o desliga", () => {
+    const f = lerFiltros({ de: "2026-11-05", ate: "2026-11-09", data: "efetivacao", situacao: ["aberta", "efetivada"], categoria: "imposto", fornecedor: "Unimed" }, hoje);
+    const chips = filtrosAtivos(f, textos);
+    expect(chips.map((c) => c.rotulo)).toEqual(["De 05/11/2026 a 09/11/2026", "Por pagamento", "A vencer", "Paga", "Imposto", "Fornecedor: Unimed"]);
+    expect(chips[0].mudanca).toEqual({ de: "2026-11-01", ate: "2026-11-30" });
+    expect(chips[2].mudanca).toEqual({ situacoes: ["efetivada"] });
+    expect(chips[5].mudanca).toEqual({ fornecedor: null });
+  });
+
+  it("no recorte da fila, período e situação não viram chip (são do recorte)", () => {
+    expect(filtrosAtivos(lerFiltros({ fila: "vencidas", fornecedor: "Unimed" }, hoje), textos).map((c) => c.chave)).toEqual(["fornecedor"]);
+  });
+
+  it("semFiltros volta ao mês inteiro, mantendo a seleção comum", () => {
+    const f = lerFiltros({ mes: "2026-10", aba: "sabin", fila: "vencidas", categoria: "imposto", aprovacao: "erro" }, hoje);
+    expect(comFiltros("/contas/pagar", f, semFiltros(f), hoje)).toBe("/contas/pagar?mes=2026-10&aba=sabin");
   });
 });

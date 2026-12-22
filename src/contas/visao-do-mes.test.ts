@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lerFiltros, type FiltrosDeContas } from "./filtros";
-import { filtroDoBloco, linkDaConta, linkDaPilula, linkDoBloco, pilulaAtiva, situacaoDaLinha, vencidosPorMes } from "./visao-do-mes";
+import { filtroDoBloco, linkDaConta, linkDoBloco, situacaoDaLinha, vencidosPorMes } from "./visao-do-mes";
 
 const hoje = "2026-11-26";
 const comFiltrosLigados: FiltrosDeContas = {
@@ -39,28 +39,6 @@ describe("filtroDoBloco", () => {
     expect(q.getAll("situacao")).toEqual(["aberta"]);
     expect(q.get("aba")).toBe("todas");
     expect(q.has("de") || q.has("categoria") || q.has("fornecedor") || q.has("data")).toBe(false);
-  });
-});
-
-describe("pílulas", () => {
-  it("reconhece cada pílula pela situação e nenhuma quando a combinação não é de pílula", () => {
-    expect(pilulaAtiva([])).toBe("todos");
-    expect(pilulaAtiva(["aberta"])).toBe("a-vencer");
-    expect(pilulaAtiva(["vencida"])).toBe("vencidos");
-    expect(pilulaAtiva(["efetivada"])).toBe("efetivados");
-    expect(pilulaAtiva(["aberta", "vencida"])).toBeNull();
-  });
-
-  it("troca só a situação e mantém os outros filtros", () => {
-    const q = busca(linkDaPilula("/contas/receber", comFiltrosLigados, "vencidos", hoje));
-    expect(q.getAll("situacao")).toEqual(["vencida"]);
-    expect(q.get("fornecedor")).toBe("Cemig");
-    expect(q.getAll("categoria")).toEqual(["aluguel"]);
-    expect(q.get("de")).toBe("2026-11-10");
-  });
-
-  it("Todos tira o filtro de situação", () => {
-    expect(busca(linkDaPilula("/contas/receber", comFiltrosLigados, "todos", hoje)).has("situacao")).toBe(false);
   });
 });
 

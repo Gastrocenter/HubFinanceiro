@@ -72,25 +72,11 @@ export async function consultarContas(db: SupabaseClient, natureza: Natureza, f:
   };
 }
 
-/** Só os totais de um filtro: os blocos do topo (issue 30) somam pela mesma função da tabela. */
+/** Só os totais de um filtro: os prazos da fila de trabalho somam pela mesma função da tabela. */
 export async function lerTotais(db: SupabaseClient, natureza: Natureza, f: FiltrosDeContas): Promise<TotaisDeContas> {
   const { data, error } = await db.rpc("totais_contas_filtradas", parametros(natureza, f)).single();
   if (error) throw new Error(`totais de contas a ${natureza}: ${error.message}`);
   return data as TotaisDeContas;
-}
-
-/** As primeiras linhas de um filtro numa ordem (os cartões "Aguardando" e "Últimas baixas"). */
-export async function lerPrimeiras(
-  db: SupabaseClient,
-  natureza: Natureza,
-  f: FiltrosDeContas,
-  ordem: { por: "vencimento" | "efetivacao"; decrescente: boolean; quantas: number },
-): Promise<LinhaDeConta[]> {
-  const { data, error } = await db
-    .rpc("listar_contas", { ...parametros(natureza, f), p_ordem: ordem.por, p_decrescente: ordem.decrescente })
-    .range(0, ordem.quantas - 1);
-  if (error) throw new Error(`contas a ${natureza}: ${error.message}`);
-  return (data ?? []) as LinhaDeConta[];
 }
 
 /** Todas as linhas de um filtro, na ordem da tabela. Página a página: o PostgREST corta uma resposta em 1000 linhas. */

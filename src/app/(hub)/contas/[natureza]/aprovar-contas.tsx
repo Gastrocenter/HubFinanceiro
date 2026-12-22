@@ -49,8 +49,8 @@ export function AprovarConta({ conta }: { conta: ContaParaAprovar }) {
   );
 }
 
-export function DevolverConta({ conta }: { conta: ContaParaAprovar }) {
-  const [aberto, setAberto] = useState(false);
+/** Devolver com o motivo. Abre pelo menu "⋯" da linha. */
+export function DevolverConta({ conta, aberto, setAberto }: { conta: ContaParaAprovar; aberto: boolean; setAberto: (v: boolean) => void }) {
   // Controlado: o React limpa campos não controlados depois da action, e o texto se perderia num erro.
   const [motivo, setMotivo] = useState("");
   const id = `motivo-${conta.chave}`;
@@ -62,11 +62,6 @@ export function DevolverConta({ conta }: { conta: ContaParaAprovar }) {
         if (!v) setMotivo("");
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Devolver a conta de ${conta.pessoa}`}>
-          Devolver
-        </Button>
-      </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <FormularioDeAcao acao={devolverConta} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
           <DialogHeader>
@@ -95,8 +90,11 @@ export function DevolverConta({ conta }: { conta: ContaParaAprovar }) {
   );
 }
 
-/** Aprovar as contas marcadas na tabela, com a quantidade e o total antes de confirmar. */
-export function AprovarSelecionadas({ contas }: { contas: ContaParaAprovar[] }) {
+/**
+ * Aprovar as contas marcadas na tabela, com a quantidade e o total antes de confirmar. O total soma por `somarValores` os
+ * valores que o banco devolveu para cada título (exceção de CODING_STANDARDS.md, como o resumo do envio).
+ */
+export function AprovarSelecionadas({ contas, aoConcluir }: { contas: ContaParaAprovar[]; aoConcluir?: () => void }) {
   const [aberto, setAberto] = useState(false);
   const lote = contas.slice(0, MAXIMO_POR_APROVACAO);
   const total = somarValores(lote.map((c) => c.valor));
@@ -104,10 +102,17 @@ export function AprovarSelecionadas({ contas }: { contas: ContaParaAprovar[] }) 
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
-        <Button size="sm">Aprovar selecionadas · {lote.length}</Button>
+        <Button size="sm">Aprovar · {lote.length}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
-        <FormularioDeAcao acao={aprovarContas} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
+        <FormularioDeAcao
+          acao={aprovarContas}
+          aoConcluir={() => {
+            setAberto(false);
+            aoConcluir?.();
+          }}
+          className="flex flex-col gap-5"
+        >
           <DialogHeader>
             <DialogTitle>Aprovar {nome}</DialogTitle>
             <DialogDescription>

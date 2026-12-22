@@ -1,24 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Filter } from "lucide-react";
+import { Filter, MoreHorizontal, X } from "lucide-react";
 import { cn } from "cn";
 import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
 import { Status } from "@/components/status";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatarReais } from "@/dominio/formatar-reais";
-import { formatarData } from "@/dominio/formatar-data";
-import { alternar, comFiltros, SITUACOES, type FiltrosDeContas, type SituacaoDoFiltro } from "@/contas/filtros";
-import { podeAprovar as aprovavel, rotuloDoEstado, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
+import { somarValores } from "@/dominio/valor";
+import { alternar, comFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import type { Etapa } from "@/contas/etapa";
+import type { PrazoDaConta } from "@/contas/prazo";
+import { podeAprovar as aprovavel, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
 import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
 import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
@@ -38,11 +42,12 @@ export type ContaDaTabela = {
   item: string;
   /** Texto exato (ADR-0004). */
   valor: string;
-  situacao: SituacaoDoFiltro;
-  /** De onde vem a baixa: do Omie (conta enviada, depois do corte) ou do ProDoctor (issue 28). */
-  baixaPeloOmie: boolean;
   natureza: "pagar" | "receber";
-  /** Aprovada, bloqueada (e o que falta), com erro, mudou ou no Omie (issue 51). */
+  /** Situação e Omie numa coluna só (`etapaDaConta`), ordenada pelo fluxo. */
+  etapa: Etapa;
+  /** "venceu há 5 dias", "vence amanhã": só em aberto e perto do vencimento (`prazoDoVencimento`). */
+  prazo: PrazoDaConta | null;
+  /** O estado no Omie, para as ações da linha (issue 51). */
   omie: EstadoDaContaNoOmie;
 };
 
@@ -87,120 +92,182 @@ const c = colunasDe<ContaDaTabela>();
 type Envio = { nomeDoApp: Record<string, string>; appsLigados: string[] };
 
 /** O envio aceita até 100 títulos de cada vez (`MAXIMO_POR_ENVIO`); uma conta é no máximo um título. */
-const MAXIMO_DO_LOTE = 100;
+const MAXIMO_POR_ENVIO = 100;
 
 /** A conta que espera aprovação, pronta para os botões de aprovar e devolver. */
 const paraAprovar = (conta: ContaDaTabela): ContaParaAprovar | null =>
   aprovavel(conta.omie) ? { chave: conta.omie.chave, valor: conta.omie.valor, pessoa: conta.pessoa } : null;
 
-/**
- * O estado da conta no Omie, o que falta ou o erro, e os botões de quem pode: Aprovar e Devolver para quem aprova (a conta
- * a pagar em aberto, desde 21/12/2026), Enviar para quem envia (issue 51).
- */
-function EstadoNoOmie({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envio?: Envio; podeAprovar: boolean }) {
+/** A conta pode ir ao Omie agora: pronta, com erro ou mudou, de um app com o envio ligado. */
+function enviavel(conta: ContaDaTabela, envio: Envio | undefined): boolean {
   const e = conta.omie;
-  const rotulo = rotuloDoEstado(e);
-  if (e.estado === "fora" || e.estado === "desconhecida") return <span className="text-xs text-muted-foreground">{rotulo}</span>;
-  const status =
-    e.estado === "aprovada" ? (
-      <Status tom="sucesso">{rotulo}</Status>
-    ) : e.estado === "esperando" ? (
-      <Status tom="info">{rotulo}</Status>
-    ) : e.estado === "devolvida" ? (
-      <Status tom="erro">{rotulo}</Status>
-    ) : e.estado === "enviada" ? (
-      <Status tom={e.pagoEm ? "sucesso" : "info"}>{rotulo}</Status>
-    ) : e.estado === "erro" ? (
-      <Status tom="erro">{rotulo}</Status>
-    ) : e.estado === "mudou" ? (
-      <Status tom="atencao">{rotulo}</Status>
-    ) : (
-      <Status tom="atencao">{rotulo}</Status>
-    );
-  const detalhe =
-    e.estado === "esperando"
-      ? e.falta
-      : e.estado === "devolvida"
-        ? [e.motivo ? `Motivo: ${e.motivo}` : null, e.decisao].filter(Boolean).join(" · ") || null
-        : e.estado === "aprovada"
-          ? (e.decisao ?? null)
-          : e.estado === "bloqueada"
-      ? e.motivo
-      : e.estado === "erro"
-        ? e.erro
-        : e.estado === "mudou"
-          ? "Envie de novo para atualizar o Omie, ou cancele lá."
-          : e.estado === "enviada" && e.pagoEm
-            ? `em ${formatarData(e.pagoEm)}`
-            : null;
-  const ligado = (app: string | null) => Boolean(envio && app && envio.appsLigados.includes(app));
-  const enviavel = (e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou") && ligado(e.app);
-  const aprovar = podeAprovar ? paraAprovar(conta) : null;
+  const app = e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou" ? e.app : null;
+  return Boolean(envio && app && envio.appsLigados.includes(app));
+}
+
+/** O selo da etapa e o detalhe numa linha (o texto inteiro fica no title). */
+function EtapaDaConta({ etapa }: { etapa: Etapa }) {
   return (
-    <span className="inline-flex flex-col items-start gap-1">
-      {status}
-      {detalhe && (
-        <span className="line-clamp-2 max-w-56 text-xs whitespace-normal text-muted-foreground" title={detalhe}>
-          {detalhe}
-        </span>
-      )}
-      {/* O comprovante anexado no título no Omie, numa aba nova (issue 28). */}
-      {e.estado === "enviada" && e.chave && e.pagoEm && (
-        <a
-          href={`/omie/comprovante?chave=${encodeURIComponent(e.chave)}`}
-          target="_blank"
-          rel="noopener"
-          className="text-xs underline underline-offset-4"
-          aria-label={`Comprovante do Omie de ${conta.pessoa}, ${formatarReais(conta.valor)}`}
-        >
-          Comprovante
-        </a>
-      )}
-      {aprovar && (
-        <span className="flex flex-wrap gap-1.5">
-          <AprovarConta conta={aprovar} />
-          <DevolverConta conta={aprovar} />
-        </span>
-      )}
-      {enviavel && envio && (
-        <span className="flex flex-wrap gap-1.5">
-          <ConfirmarEnvio
-            escolha={{ contas: [Number(conta.id)] }}
-            nomeDoApp={envio.nomeDoApp}
-            rotulo={e.estado === "aprovada" ? "Enviar" : "Enviar de novo"}
-          />
-          {e.estado === "mudou" && <CancelarNoOmie chave={e.chave} natureza={conta.natureza} pessoa={conta.pessoa} valor={conta.valor} />}
+    <span className="inline-flex max-w-64 flex-col items-start gap-0.5">
+      <Status tom={etapa.tom}>{etapa.rotulo}</Status>
+      {etapa.detalhe && (
+        <span className="max-w-full truncate text-xs text-muted-foreground" title={etapa.detalhe}>
+          {etapa.detalhe}
         </span>
       )}
     </span>
   );
 }
 
-export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, loteDoOmie, podeAprovar = false }: {
+/**
+ * A ação da linha: um botão com o próximo passo da etapa (Aprovar, Enviar ou Comprovante), conforme a permissão de quem
+ * olha, e o menu "⋯" com o resto (Devolver, Excluir ou cancelar no Omie). Nada aparece só no hover: teclado e toque usam
+ * os mesmos botões.
+ */
+function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envio?: Envio; podeAprovar: boolean }) {
+  const [dialogo, setDialogo] = useState<"devolver" | "cancelar" | null>(null);
+  const e = conta.omie;
+  const aprovar = podeAprovar ? paraAprovar(conta) : null;
+  const enviar = enviavel(conta, envio);
+  const comprovante = e.estado === "enviada" && e.chave && e.pagoEm ? e.chave : null;
+  const devolver = aprovar && e.estado === "esperando" ? aprovar : null;
+  const cancelar = enviar && e.estado === "mudou" ? e.chave : null;
+  const descricao = `${conta.pessoa}, ${formatarReais(conta.valor)}`;
+
+  const principal = aprovar ? (
+    <AprovarConta conta={aprovar} />
+  ) : enviar && envio ? (
+    <ConfirmarEnvio
+      escolha={{ contas: [Number(conta.id)] }}
+      nomeDoApp={envio.nomeDoApp}
+      rotulo={e.estado === "aprovada" ? "Enviar" : "Enviar de novo"}
+    />
+  ) : comprovante ? (
+    // O comprovante anexado no título no Omie, numa aba nova (issue 28).
+    <a
+      href={`/omie/comprovante?chave=${encodeURIComponent(comprovante)}`}
+      target="_blank"
+      rel="noopener"
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+      aria-label={`Comprovante do Omie de ${descricao}`}
+    >
+      Comprovante
+    </a>
+  ) : null;
+
+  if (!principal && !devolver && !cancelar) return null;
+  return (
+    <span className="flex items-center justify-end gap-1">
+      {principal}
+      {(devolver || cancelar) && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-8" aria-label={`Mais ações para ${descricao}`}>
+              <MoreHorizontal aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {devolver && <DropdownMenuItem onSelect={() => setDialogo("devolver")}>Devolver…</DropdownMenuItem>}
+            {cancelar && (
+              <DropdownMenuItem variant="destructive" onSelect={() => setDialogo("cancelar")}>
+                {conta.natureza === "pagar" ? "Excluir" : "Cancelar"} no Omie…
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {devolver && <DevolverConta conta={devolver} aberto={dialogo === "devolver"} setAberto={(v) => setDialogo(v ? "devolver" : null)} />}
+      {cancelar && (
+        <CancelarNoOmie
+          chave={cancelar}
+          natureza={conta.natureza}
+          pessoa={conta.pessoa}
+          valor={conta.valor}
+          aberto={dialogo === "cancelar"}
+          setAberto={(v) => setDialogo(v ? "cancelar" : null)}
+        />
+      )}
+    </span>
+  );
+}
+
+/** A data de vencimento e, embaixo, o prazo em cor só quando está perto ou passou. */
+function Vencimento({ conta }: { conta: ContaDaTabela }) {
+  return (
+    <span className="inline-flex flex-col">
+      <span className="tabular-nums">{conta.vencimentoTexto}</span>
+      {conta.prazo && (
+        <span
+          className={cn(
+            "text-xs font-medium",
+            conta.prazo.tom === "erro" ? "text-[color-mix(in_srgb,var(--destructive)_75%,var(--foreground))]" : "text-foreground",
+          )}
+        >
+          {conta.prazo.texto}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A barra das linhas marcadas: quantas, o total e o que dá para fazer com elas (aprovar, enviar), cada botão com quantas
+ * vão. O total soma por `somarValores` os valores que o banco devolveu (exceção de CODING_STANDARDS.md).
+ */
+function BarraDeSelecao({ linhas, limpar, podeAprovar, envio }: {
+  linhas: ContaDaTabela[]; limpar: () => void; podeAprovar: boolean; envio?: Envio;
+}) {
+  if (linhas.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Marque contas para {podeAprovar && envio ? "aprovar ou enviar" : podeAprovar ? "aprovar" : "enviar"} várias de uma vez.
+        Shift+clique marca um intervalo; Esc desmarca.
+      </p>
+    );
+  }
+  const aprovar = podeAprovar ? linhas.map(paraAprovar).filter((x): x is ContaParaAprovar => x !== null) : [];
+  const enviar = envio ? linhas.filter((l) => enviavel(l, envio)).map((l) => Number(l.id)) : [];
+  const lote = enviar.slice(0, MAXIMO_POR_ENVIO);
+  return (
+    <div role="region" aria-label="Contas marcadas" className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent px-4 py-2 text-sm">
+      <span className="font-medium tabular-nums" aria-live="polite">
+        {linhas.length} {linhas.length === 1 ? "marcada" : "marcadas"} · {formatarReais(somarValores(linhas.map((l) => l.valor)))}
+      </span>
+      <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        {aprovar.length > 0 && <AprovarSelecionadas contas={aprovar} aoConcluir={limpar} />}
+        {envio && lote.length > 0 && (
+          <ConfirmarEnvio escolha={{ contas: lote }} nomeDoApp={envio.nomeDoApp} rotulo={`Enviar · ${lote.length}`} aoConcluir={limpar} />
+        )}
+        {enviar.length > lote.length && (
+          <span className="text-muted-foreground">Vão as primeiras {lote.length} de {enviar.length}.</span>
+        )}
+        <Button variant="ghost" size="sm" onClick={limpar}>
+          <X data-icon="inline-start" aria-hidden />
+          Limpar
+        </Button>
+      </span>
+    </div>
+  );
+}
+
+export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar = false, limparFiltros }: {
   contas: ContaDaTabela[];
+  natureza: "pagar" | "receber";
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
   categorias: Opcao[];
   rotuloEfetivacao: string;
-  rotuloEfetivada: string;
   rotuloPessoa: string;
-  /** Quem tem `enviar_omie`, com algum app ligado, envia da linha ou em lote (issue 51). */
+  /** Quem tem `enviar_omie`, com algum app ligado, envia da linha ou marcando várias (issue 51). */
   envio?: Envio;
-  /** As contas que podem ir agora, para o "Enviar todas as prontas". */
-  loteDoOmie: number[];
   /** Quem tem `aprovar_despesa`, na tela de contas a pagar: aprova na linha ou marcando várias (21/12/2026). */
   podeAprovar?: boolean;
+  /** O link sem nenhum filtro, para a tabela vazia; null quando já não há filtro. */
+  limparFiltros: string | null;
 }) {
-  const [marcadas, setMarcadas] = useState<ContaDaTabela[]>([]);
-  const aprovarMarcadas = podeAprovar ? marcadas.map(paraAprovar).filter((c): c is ContaParaAprovar => c !== null) : [];
   const colunas = useMemo(() => {
-    const situacoes: Opcao[] = [
-      { slug: "aberta", nome: "Em aberto" },
-      { slug: "vencida", nome: "Vencida" },
-      { slug: "efetivada", nome: rotuloEfetivada },
-    ];
-    const data = (id: "entrada" | "vencimento" | "efetivacao", titulo: string) =>
+    const data = (id: "entrada" | "efetivacao", titulo: string) =>
       c.accessor(id, {
         meta: { rotulo: titulo },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo={titulo} />,
@@ -209,8 +276,14 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
         enableGlobalFilter: false,
       });
     return c.columns([
+      c.accessor("vencimento", {
+        meta: { rotulo: "Vencimento" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Vencimento" />,
+        cell: ({ row }) => <Vencimento conta={row.original} />,
+        sortFn: "text",
+        enableGlobalFilter: false,
+      }),
       data("entrada", "Entrada"),
-      data("vencimento", "Vencimento"),
       data("efetivacao", rotuloEfetivacao),
       c.accessor("numero", {
         meta: { rotulo: "Nº" },
@@ -221,9 +294,10 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
       c.accessor("pessoa", {
         meta: { rotulo: rotuloPessoa },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo={rotuloPessoa} />,
+        cell: ({ getValue }) => <span className="line-clamp-2 max-w-64 whitespace-normal">{getValue()}</span>,
       }),
       c.accessor("categoria", {
-        meta: { rotulo: "Categoria" },
+        meta: { rotulo: "Categoria e item" },
         header: () => (
           <FiltroNoCabecalho
             titulo="Categoria"
@@ -232,9 +306,15 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
             hrefDe={(proximas) => comFiltros(caminho, filtros, { categorias: proximas }, hoje)}
           />
         ),
+        cell: ({ row }) => (
+          <span className="inline-flex max-w-56 flex-col">
+            <span className="truncate" title={row.original.categoria}>{row.original.categoria}</span>
+            <span className="truncate text-xs text-muted-foreground" title={row.original.item}>{row.original.item}</span>
+          </span>
+        ),
       }),
       c.accessor("item", {
-        meta: { rotulo: "Item" },
+        meta: { rotulo: "Item (coluna própria)" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Item" />,
       }),
       c.accessor("valor", {
@@ -244,80 +324,81 @@ export function TabelaDeContas({ contas, caminho, filtros, hoje, categorias, rot
         sortFn: "valorExato",
         enableGlobalFilter: false,
       }),
-      c.accessor("situacao", {
-        meta: { rotulo: "Situação" },
-        header: () => (
-          <FiltroNoCabecalho
-            titulo="Situação"
-            opcoes={situacoes}
-            marcadas={filtros.situacoes}
-            hrefDe={(proximas) =>
-              comFiltros(caminho, filtros, { situacoes: SITUACOES.filter((s) => proximas.includes(s)) }, hoje)
-            }
-          />
-        ),
-        cell: ({ row }) => {
-          const origem = row.original.baixaPeloOmie ? "Omie" : "ProDoctor";
-          const status =
-            row.original.situacao === "efetivada" ? (
-              <Status tom="sucesso">{rotuloEfetivada} em {row.original.efetivacaoTexto}</Status>
-            ) : row.original.situacao === "vencida" ? (
-              <Status tom="erro">Vencida</Status>
-            ) : (
-              <Status tom="neutro">Em aberto</Status>
-            );
-          return (
-            <span className="inline-flex flex-col items-start gap-0.5" title={`Baixa pelo ${origem}`}>
-              {status}
-              <span className="text-xs text-muted-foreground">pelo {origem}</span>
-            </span>
-          );
-        },
+      c.accessor((l) => l.etapa.ordem, {
+        id: "etapa",
+        meta: { rotulo: "Etapa" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Etapa" />,
+        cell: ({ row }) => <EtapaDaConta etapa={row.original.etapa} />,
+        sortFn: "basic",
         enableGlobalFilter: false,
       }),
-      c.accessor((l) => rotuloDoEstado(l.omie), {
-        id: "omie",
-        meta: { rotulo: "Omie" },
-        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Omie" />,
-        cell: ({ row }) => <EstadoNoOmie conta={row.original} envio={envio} podeAprovar={podeAprovar} />,
+      c.display({
+        id: "acao",
+        meta: { rotulo: "Ação", alinhar: "direita" },
+        header: () => <span className="sr-only">Ação</span>,
+        cell: ({ row }) => <AcaoDaConta conta={row.original} envio={envio} podeAprovar={podeAprovar} />,
+        enableHiding: false,
       }),
     ]);
-  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, podeAprovar]);
+  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar]);
 
-  const lote = loteDoOmie.slice(0, MAXIMO_DO_LOTE);
+  const selecionavel = podeAprovar || Boolean(envio);
   return (
-    <div className="flex flex-col gap-3">
-    {podeAprovar && (
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        {aprovarMarcadas.length > 0 ? (
-          <AprovarSelecionadas contas={aprovarMarcadas} />
-        ) : (
-          <span className="text-muted-foreground">Marque as contas esperando aprovação para aprovar várias de uma vez.</span>
-        )}
-      </div>
-    )}
-    {envio && loteDoOmie.length > 0 && (
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <ConfirmarEnvio escolha={{ contas: lote }} nomeDoApp={envio.nomeDoApp} rotulo={`Enviar todas as prontas · ${lote.length}`} />
-        <span className="text-muted-foreground">
-          {loteDoOmie.length > lote.length
-            ? `Vão as primeiras ${lote.length} de ${loteDoOmie.length}; o resto, no próximo lote.`
-            : "Ou envie uma a uma pelo botão da linha."}
-        </span>
-      </div>
-    )}
     <DataTable
       columns={colunas}
       data={contas}
       getRowId={(l) => l.id}
-      selecionavel={podeAprovar}
-      aoMudarSelecao={setMarcadas}
-      busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº, item…` }}
+      selecionavel={selecionavel}
+      podeSelecionar={(l) => (podeAprovar && aprovavel(l.omie)) || enviavel(l, envio)}
+      barraDeSelecao={
+        selecionavel
+          ? (linhas, limpar) => <BarraDeSelecao linhas={linhas} limpar={limpar} podeAprovar={podeAprovar} envio={envio} />
+          : undefined
+      }
+      busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº, item… (tecla /)` }}
       escolherColunas
+      colunasOcultas={["entrada", "efetivacao", "numero", "item"]}
+      guardarColunasEm={`colunas-das-contas-a-${natureza}`}
+      cabecalhoFixo
+      atalhos
       tamanhoPagina={50}
       densidade="compacta"
-      vazio="Nenhuma conta com esses filtros."
+      cartao={(l) => (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <span className="font-medium">{l.pessoa}</span>
+            <span className="shrink-0 font-medium tabular-nums">{formatarReais(l.valor)}</span>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {l.categoria} · {l.item}
+          </span>
+          <span className="text-xs">
+            Vence {l.vencimentoTexto}
+            {l.prazo && (
+              <b className={cn("ml-1", l.prazo.tom === "erro" && "text-[color-mix(in_srgb,var(--destructive)_75%,var(--foreground))]")}>
+                · {l.prazo.texto}
+              </b>
+            )}
+          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <EtapaDaConta etapa={l.etapa} />
+            <AcaoDaConta conta={l} envio={envio} podeAprovar={podeAprovar} />
+          </div>
+        </div>
+      )}
+      vazio={
+        <span>
+          Nenhuma conta com esses filtros.
+          {limparFiltros && (
+            <>
+              {" "}
+              <Link href={limparFiltros} className="underline underline-offset-4">
+                Limpar filtros
+              </Link>
+            </>
+          )}
+        </span>
+      }
     />
-    </div>
   );
 }

@@ -5,9 +5,9 @@ import { periodoDoMes } from "./periodo";
 import type { Natureza } from "./consultar-contas";
 
 /**
- * As peças do topo das telas de contas no layout do finora (issue 30): blocos e rosca do mês, pílulas de situação,
- * vencidos por mês e o link de uma conta. Cada número sai de um filtro da tela de contas e o link abre esse mesmo
- * filtro, então o bloco e a tabela somam igual.
+ * Peças que levam à tela de contas (issue 30): o filtro de um bloco do mês, os vencidos por mês (relatórios) e o link
+ * de uma conta. Cada número sai de um filtro da tela de contas e o link abre esse mesmo filtro, então o número e a tabela
+ * somam igual. A tela de contas abre na fila de trabalho (`fila-de-trabalho.ts`), sem os blocos (22/12/2026).
  */
 
 /** O filtro de um bloco: o mês inteiro pelo vencimento, numa situação, sem categoria nem fornecedor. */
@@ -26,25 +26,6 @@ export function filtroDoBloco(f: FiltrosDeContas, situacoes: SituacaoDoFiltro[],
 
 /** O link da tabela com exatamente o filtro do bloco. */
 export const linkDoBloco = (caminho: string, filtro: FiltrosDeContas, hoje: string) => comFiltros(caminho, filtro, {}, hoje);
-
-/** As pílulas de situação, como no finora. Só trocam a situação: o resto dos filtros fica. */
-export const PILULAS = [
-  { chave: "todos", situacoes: [] },
-  { chave: "a-vencer", situacoes: ["aberta"] },
-  { chave: "vencidos", situacoes: ["vencida"] },
-  { chave: "efetivados", situacoes: ["efetivada"] },
-] as const satisfies readonly { chave: string; situacoes: readonly SituacaoDoFiltro[] }[];
-
-export type ChaveDaPilula = (typeof PILULAS)[number]["chave"];
-
-/** A pílula que corresponde às situações marcadas, ou nenhuma (ex.: "aberta" e "vencida" juntas, pelo painel). */
-export function pilulaAtiva(situacoes: readonly SituacaoDoFiltro[]): ChaveDaPilula | null {
-  const igual = (a: readonly string[]) => a.length === situacoes.length && a.every((s) => situacoes.includes(s as SituacaoDoFiltro));
-  return PILULAS.find((p) => igual(p.situacoes))?.chave ?? null;
-}
-
-export const linkDaPilula = (caminho: string, f: FiltrosDeContas, chave: ChaveDaPilula, hoje: string) =>
-  comFiltros(caminho, f, { situacoes: [...PILULAS.find((p) => p.chave === chave)!.situacoes] }, hoje);
 
 export type ContaComVencimento = { natureza: Natureza; vencimento: string; valor: ValorExato };
 export type VencidosDoMes = { mes: Mes; contas: number; total: ValorExato };
@@ -67,7 +48,7 @@ export function vencidosPorMes(contas: readonly ContaComVencimento[], natureza: 
 
 /**
  * O link de uma conta: a tela de contas no mês do vencimento, naquele dia, na situação dela e do mesmo fornecedor. É o
- * link dos próximos vencimentos do painel, dos cartões "Aguardando" e da agenda.
+ * link dos próximos vencimentos do painel, do DRE, dos convênios e da agenda.
  */
 export function linkDaConta(
   c: { natureza: Natureza; vencimento: string; fornecedor: string | null },
