@@ -34,17 +34,18 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
         </Suspense>
         {/* min-w-0 aqui e w-full min-w-0 no container de cada tela: tabela larga rola dentro dela, nunca a página. */}
         <SidebarInset className="min-w-0 bg-background">
-          <header className="flex shrink-0 items-center gap-3 px-4 pt-5 pb-1 md:px-8 print:hidden">
-            <SidebarTrigger className="size-10 bg-primary text-primary-foreground md:hidden" aria-label="Mostrar ou esconder o menu" />
+          <header className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-0 md:px-8 print:hidden">
+            <SidebarTrigger className="size-9 bg-primary text-primary-foreground md:hidden" aria-label="Mostrar ou esconder o menu" />
+            {/* Uma linha só (22/12/2026): a trilha à esquerda; busca, conferência e cadastros como ícones à direita. */}
+            <div className="min-w-0 flex-1">
+              <Suspense>
+                <Trilha />
+              </Suspense>
+            </div>
             <Suspense>
               <BuscaComSessao />
             </Suspense>
           </header>
-          <div className="px-4 pt-2 md:px-8 print:hidden">
-            <Suspense>
-              <Trilha />
-            </Suspense>
-          </div>
           {children}
         </SidebarInset>
       </SidebarProvider>

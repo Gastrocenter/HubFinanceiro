@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, Building2, FileText, LayoutDashboard, Loader2, LogOut, Search, Settings, Stethoscope, Users } from "lucide-react";
 import { buscarNoHub } from "@/app/(hub)/acoes-da-busca";
 import { textoDaBusca, type GrupoDeAchados } from "@/dominio/busca-no-hub";
 import { sair } from "@/app/login/acoes";
-import { itemAtivo, type GrupoDaBusca } from "@/dominio/menu";
-import { cn } from "cn";
+import type { GrupoDaBusca } from "@/dominio/menu";
 import { levarSelecao } from "@/dominio/selecao";
 import { iconeDe } from "@/components/icones-do-menu";
 import {
@@ -28,15 +27,7 @@ function useEhMac() {
   return useSyncExternalStore(nada, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => true);
 }
 
-/** Telas que viram atalho dentro da barra de busca ("Em:"). */
-const ESCOPOS = [
-  { href: "/contas/pagar", rotulo: "A pagar" },
-  { href: "/contas/receber", rotulo: "A receber" },
-  { href: "/receita", rotulo: "Receita" },
-  { href: "/repasses", rotulo: "Repasses" },
-];
-
-/** Botões redondos do topo. */
+/** Ícones do topo, à direita da busca. */
 const REDONDOS = [
   { href: "/conferencia", rotulo: "Conferência e pendências", Icone: Bell },
   { href: "/cadastros", rotulo: "Cadastros", Icone: Settings },
@@ -63,12 +54,9 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
   const router = useRouter();
   const atual = useSearchParams().toString();
   const ehMac = useEhMac();
-  const caminho = usePathname();
-  // Atalhos do topo só para as telas que o perfil já recebeu na busca.
+  // Ícones do topo só para as telas que o perfil já recebeu na busca.
   const permitidas = new Set(grupos.flatMap((g) => g.destinos.map((d) => d.href)));
-  const escopos = ESCOPOS.filter((e) => permitidas.has(e.href));
   const redondos = REDONDOS.filter((r) => permitidas.has(r.href));
-  const ativo = itemAtivo(caminho, escopos.map((e) => e.href));
   const [texto, setTexto] = useState("");
   const [achados, setAchados] = useState<GrupoDeAchados[]>([]);
   const [buscando, setBuscando] = useState(false);
@@ -126,54 +114,34 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
 
   return (
     <>
-      <span className="hidden size-11 shrink-0 place-items-center rounded-full bg-brand-300 text-tile-foreground sm:grid" aria-hidden>
-        <Search className="size-4.5" />
-      </span>
-      <div className="flex h-11 min-w-0 max-w-3xl flex-1 items-center gap-2 rounded-full border-[1.5px] border-foreground/60 pr-2 focus-within:ring-3 focus-within:ring-brand-300">
+      {/* Topo discreto (22/12/2026): busca, conferência e cadastros como ícones pequenos à direita. A busca se abre
+          num campo ao passar o mouse ou focar, e o clique abre a janela de busca. */}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <button
           type="button"
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pl-4 text-left text-sm text-muted-foreground outline-none"
           onClick={() => setAberta(true)}
+          aria-label="Buscar no Hub"
           aria-keyshortcuts={ehMac ? "Meta+K" : "Control+K"}
+          className="group flex h-9 w-9 items-center gap-2 overflow-hidden rounded-full border border-transparent px-2.5 text-sm text-muted-foreground outline-none transition-[width,background-color,border-color] duration-200 hover:w-60 hover:border-border hover:bg-card focus-visible:w-60 focus-visible:border-border focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-brand-300"
         >
-          <Search className="size-4 shrink-0 sm:hidden" aria-hidden />
-          <span className="truncate">Buscar no Hub…</span>
-          <KbdGroup className="ml-auto hidden sm:inline-flex" aria-hidden>
+          <Search className="size-4 shrink-0 text-foreground" aria-hidden />
+          <span className="truncate whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            Buscar no Hub…
+          </span>
+          <KbdGroup className="ml-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden>
             <Kbd>{ehMac ? "⌘" : "Ctrl"}</Kbd>
             <Kbd>K</Kbd>
           </KbdGroup>
         </button>
-        {escopos.length > 0 && (
-          <nav className="hidden items-center gap-1.5 xl:flex" aria-label="Atalhos">
-            <span className="text-sm font-semibold" aria-hidden>
-              Em:
-            </span>
-            {escopos.map((e) => (
-              <Link
-                key={e.href}
-                href={levarSelecao(e.href, atual)}
-                aria-current={e.href === ativo ? "page" : undefined}
-                className={cn(
-                  "rounded-full border border-dashed border-foreground/40 px-3 py-0.5 text-xs font-semibold whitespace-nowrap hover:bg-card",
-                  e.href === ativo && "border-solid border-primary bg-primary text-primary-foreground hover:bg-primary",
-                )}
-              >
-                {e.rotulo}
-              </Link>
-            ))}
-          </nav>
-        )}
-      </div>
-      <div className="ml-auto flex shrink-0 gap-0.5">
         {redondos.map(({ href, rotulo, Icone }) => (
           <Link
             key={href}
             href={levarSelecao(href, atual)}
             aria-label={rotulo}
             title={rotulo}
-            className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground outline-none hover:bg-primary/80 focus-visible:ring-3 focus-visible:ring-brand-300"
+            className="grid size-9 place-items-center rounded-full text-foreground outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-brand-300"
           >
-            <Icone className="size-4.5" aria-hidden />
+            <Icone className="size-4" aria-hidden />
           </Link>
         ))}
       </div>
