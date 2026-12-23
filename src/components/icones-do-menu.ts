@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Bot,
   Building2,
   ClipboardCheck,
   FileSpreadsheet,
@@ -17,6 +18,7 @@ import {
 
 const ICONES: Record<string, LucideIcon> = {
   "/dashboard": LayoutDashboard,
+  "/assistente": Bot,
   "/receita": TrendingUp,
   "/medicos": Stethoscope,
   "/convenios": Building2,

@@ -5,7 +5,10 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BuscaRapida } from "@/components/busca-rapida";
+import { PainelDoAssistente } from "@/components/assistente/painel-do-assistente";
+import { ProvedorDoAssistente } from "@/components/assistente/provedor-do-assistente";
 import { buscaPara, menuPara } from "@/dominio/menu";
+import { temPermissao } from "@/dominio/permissoes";
 import { carregarSessao } from "@/lib/sessao";
 
 /** Lê a sessão (a mesma leitura da página, por `cache`) só para montar o menu; o acesso continua na página. */
@@ -25,30 +28,42 @@ async function BuscaComSessao() {
   return sessao ? <BuscaRapida grupos={buscaPara(sessao.perfis)} /> : null;
 }
 
+/** O ícone e o painel do assistente só para quem pode usá-lo (issue 43); a rota confere de novo a cada pergunta. */
+async function AssistenteComSessao() {
+  const sessao = await carregarSessao();
+  return sessao && temPermissao(sessao.perfis, "usar_assistente") ? <PainelDoAssistente nome={sessao.nome} /> : null;
+}
+
 export default function HubLayout({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider>
-      <SidebarProvider>
-        <Suspense fallback={<BarraLateralCarregando />}>
-          <BarraComSessao />
-        </Suspense>
-        {/* min-w-0 aqui e w-full min-w-0 no container de cada tela: tabela larga rola dentro dela, nunca a página. */}
-        <SidebarInset className="min-w-0 bg-background">
-          <header className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-0 md:px-8 print:hidden">
-            <SidebarTrigger className="size-9 bg-primary text-primary-foreground md:hidden" aria-label="Mostrar ou esconder o menu" />
-            {/* Uma linha só (22/12/2026): a trilha à esquerda; busca, conferência e cadastros como ícones à direita. */}
-            <div className="min-w-0 flex-1">
+      {/* A conversa com o assistente sobrevive à troca de tela: o painel e a página /assistente leem a mesma. */}
+      <ProvedorDoAssistente>
+        <SidebarProvider>
+          <Suspense fallback={<BarraLateralCarregando />}>
+            <BarraComSessao />
+          </Suspense>
+          {/* min-w-0 aqui e w-full min-w-0 no container de cada tela: tabela larga rola dentro dela, nunca a página. */}
+          <SidebarInset className="min-w-0 bg-background">
+            <header className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-0 md:px-8 print:hidden">
+              <SidebarTrigger className="size-9 bg-primary text-primary-foreground md:hidden" aria-label="Mostrar ou esconder o menu" />
+              {/* Uma linha só (22/12/2026): a trilha à esquerda; busca, conferência e cadastros como ícones à direita. */}
+              <div className="min-w-0 flex-1">
+                <Suspense>
+                  <Trilha />
+                </Suspense>
+              </div>
               <Suspense>
-                <Trilha />
+                <BuscaComSessao />
               </Suspense>
-            </div>
-            <Suspense>
-              <BuscaComSessao />
-            </Suspense>
-          </header>
-          {children}
-        </SidebarInset>
-      </SidebarProvider>
+              <Suspense>
+                <AssistenteComSessao />
+              </Suspense>
+            </header>
+            {children}
+          </SidebarInset>
+        </SidebarProvider>
+      </ProvedorDoAssistente>
       <Toaster position="bottom-right" />
     </TooltipProvider>
   );

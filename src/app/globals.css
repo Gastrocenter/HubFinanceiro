@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Classes usadas pelo Streamdown nas respostas do assistente (issue 43). */
+@source "../../node_modules/streamdown/dist/*.js";
 
 /* O tema escuro vale para quem estiver dentro de um elemento .dark (o styleguide alterna num wrapper). */
 @custom-variant dark (&:is(.dark *));
@@ -299,4 +301,10 @@
   body {
     background: white;
   }
+}
+
+/* O brilho que corre no "Pensando…" do assistente (components/ai-elements/shimmer.tsx). */
+@keyframes brilho-do-texto {
+  from { background-position: 100% center; }
+  to { background-position: 0% center; }
 }

@@ -11,6 +11,8 @@ const MENU: readonly SecaoDoMenu[] = [
     itens: [
       // O Painel e os Indicadores numa tela só (issue 54). Cada bloco confere a permissão da tela dona.
       { rotulo: "Dashboard", href: "/dashboard", acao: "acessar_painel" },
+      // Chat de leitura sobre os dados do Hub (issue 43). A página revalida cada permissão por ferramenta.
+      { rotulo: "Assistente", href: "/assistente", acao: "usar_assistente" },
     ],
   },
   {
@@ -60,6 +62,7 @@ export type GrupoDaBusca = { titulo: string; destinos: DestinoDaBusca[] };
 /** Outras palavras para achar cada tela: o que a pessoa digita nem sempre é o nome do menu. */
 const PALAVRAS: Record<string, string[]> = {
   "/dashboard": ["início", "resumo", "painel", "indicadores", "kpi", "margem", "ebitda", "resultado", "ticket", "glosa"],
+  "/assistente": ["ia", "inteligência artificial", "chat", "perguntar", "o que fazer", "hoje", "ajuda"],
   "/receita": ["faturamento", "procedimentos", "glosa", "competência", "bruto", "líquido"],
   "/medicos": ["produtividade", "ranking", "profissional", "especialidade", "ticket"],
   "/convenios": ["glosa", "operadora", "plano", "faturamento", "a receber"],

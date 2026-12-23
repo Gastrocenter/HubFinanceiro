@@ -93,4 +93,11 @@ describe("temPermissao", () => {
       expect(temPermissao([perfil], "ver_folha_individual")).toBe(false);
     }
   });
+
+  it("admin, financeiro e aprovador usam o assistente; restrito não (issue 43)", () => {
+    for (const perfil of ["admin", "financeiro", "aprovador"] as const) {
+      expect(temPermissao([perfil], "usar_assistente"), perfil).toBe(true);
+    }
+    expect(temPermissao(["restrito"], "usar_assistente")).toBe(false);
+  });
 });
