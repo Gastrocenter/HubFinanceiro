@@ -8,6 +8,7 @@ import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Secao } from "./bloco";
+import { FalhaDoBloco } from "./falha-do-bloco";
 import { IndicadorCarregando, IndicadorEmFoco } from "./indicador-em-foco";
 import { NumerosCarregando, NumerosDoTopo } from "./numeros-do-topo";
 import { Producao } from "./producao";
@@ -22,9 +23,13 @@ function horaEmSaoPaulo(): number {
   return Number(hora);
 }
 
-/** Cada bloco carrega sozinho: uma leitura lenta não segura os outros. */
-function Caixa({ children, altura = "h-80" }: { children: React.ReactNode; altura?: string }) {
-  return <Suspense fallback={<Skeleton className={`${altura} rounded-2xl`} />}>{children}</Suspense>;
+/** Cada bloco carrega e falha sozinho: uma leitura lenta não segura os outros, e um erro não derruba a tela. */
+function Caixa({ children, titulo, altura = "h-80" }: { children: React.ReactNode; titulo: string; altura?: string }) {
+  return (
+    <FalhaDoBloco titulo={titulo}>
+      <Suspense fallback={<Skeleton className={`${altura} rounded-2xl`} />}>{children}</Suspense>
+    </FalhaDoBloco>
+  );
 }
 
 /**
@@ -76,9 +81,11 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <div className="mt-6 flex flex-col gap-10">
           {(contas || receita) && (
             <section aria-label={`Números de ${mes}`}>
-              <Suspense fallback={<NumerosCarregando />}>
-                <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} pode={{ receita, contas, indicadores: temIndicadores }} />
-              </Suspense>
+              <FalhaDoBloco titulo="os números do mês">
+                <Suspense fallback={<NumerosCarregando />}>
+                  <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} pode={{ receita, contas, indicadores: temIndicadores }} />
+                </Suspense>
+              </FalhaDoBloco>
             </section>
           )}
 
@@ -90,7 +97,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
               link={{ href: levarSelecao("/dre", query), rotulo: "Abrir o DRE" }}
               className="scroll-mt-20"
             >
-              <Caixa altura="h-[28rem]">
+              <Caixa titulo="as entradas e saídas" altura="h-[28rem]">
                 <EntradasESaidas selecao={selecao} hoje={hoje} />
               </Caixa>
             </Secao>
@@ -100,7 +107,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
             <div className="grid items-stretch gap-x-4 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               {contas && (
                 <Secao id="despesas" titulo="Despesas por categoria" descricao="As maiores do mês, pelo pago.">
-                  <Caixa>
+                  <Caixa titulo="as despesas">
                     <ParaOndeVai selecao={selecao} hoje={hoje} />
                   </Caixa>
                 </Secao>
@@ -112,7 +119,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
                   descricao="Por unidade e por profissional."
                   link={receita ? { href: levarSelecao("/receita", query), rotulo: "Ver a receita" } : undefined}
                 >
-                  <Caixa altura="h-72">
+                  <Caixa titulo="a produção" altura="h-72">
                     <Producao selecao={selecao} colunas={{ receita, repasse, contas }} />
                   </Caixa>
                 </Secao>
@@ -127,9 +134,11 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
               descricao={`Escolha um para ver a tendência e a conta. Comparado com ${rotuloDoMes(selecao.comparar)}.`}
               className="scroll-mt-20"
             >
-              <Suspense fallback={<IndicadorCarregando />}>
-                <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} />
-              </Suspense>
+              <FalhaDoBloco titulo="os indicadores">
+                <Suspense fallback={<IndicadorCarregando />}>
+                  <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} />
+                </Suspense>
+              </FalhaDoBloco>
             </Secao>
           )}
         </div>

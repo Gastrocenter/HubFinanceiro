@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
-import { hojeEmSaoPaulo, mesDe, type Aba } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, mesDe, somarMeses, type Aba, type Mes } from "@/dominio/selecao";
 import { arredondarParaCentavos } from "@/dominio/formatar-reais";
 import { montarIndicadores, type IndicadoresDoMes, type TempoDeRecebimento } from "@/dominio/indicadores-financeiros";
 import { somarValores } from "@/dominio/valor";
@@ -11,10 +11,11 @@ import type { RealizadoDoMes } from "@/contas/entradas-e-saidas";
 import type { CategoriaRealizada } from "@/contas/cascata";
 import type { LinhaDeConta } from "@/contas/consultar-contas";
 import type { ContaEmAberto } from "@/painel/acoes";
-import { INICIO_DO_DRE } from "@/dre/dre";
+import { INICIO_DO_DRE, type Dre } from "@/dre/dre";
 import { lerTudo } from "@/lib/ler-tudo";
 import { totaisDaReceita, type LinhaDoResumoDeReceita, type TotaisDaReceita } from "@/receita/totais-da-receita";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { FONTES_DO_INDICADOR, type ChaveDoIndicador } from "@/painel/indicador-em-foco";
 import { lerDre } from "../dre/dados";
 
 /** "2026-11": o mês de hoje no fuso da clínica, para marcar o mês que ainda está em andamento. */
@@ -182,23 +183,36 @@ export const lerPrazosDoMes = cache(async (mes: string, aba: Aba): Promise<Tempo
   });
 });
 
+/** Os meses de `de` a `ate`, inclusive, em ordem. */
+function mesesEntre(de: Mes, ate: Mes): Mes[] {
+  const meses: Mes[] = [];
+  for (let m = de; m <= ate; m = somarMeses(m, 1)) meses.push(m);
+  return meses;
+}
+
+/** O DRE de um intervalo numa leitura só, guardado por requisição (a chave é texto: uma lista não serviria ao `cache`). */
+const lerDreDoIntervalo = cache((aba: Aba, de: Mes, ate: Mes): Promise<Dre> => lerDre(aba, mesesEntre(de, ate)));
+
+/** O que ler além da receita. `dre` é a leitura já começada (vários meses dividem uma), ou `null` para não ler. */
+type Fontes = { dre: Promise<Dre> | null; categorias: boolean; prazos: boolean };
+
 /**
  * Os indicadores do mês e da aba, juntando as fontes que o Hub já tem: receita (competência), DRE
  * gerencial (caixa, para a margem de contribuição e o ponto de equilíbrio), contas pagas (caixa, sem investimento e
- * retirada) e recebimentos (para o prazo médio). O que não tem fonte — a
- * ocupação — chega como `null` em vez de estimativa.
+ * retirada) e recebimentos (para o prazo médio). O que não tem fonte — a ocupação — chega como `null` em vez de
+ * estimativa. Fonte que não foi lida também chega como `null`: só a tendência faz isso, e ela só mostra um indicador.
  */
-export const lerIndicadoresDoMes = cache(async (mes: string, aba: Aba): Promise<IndicadoresDoMes> => {
+async function montarIndicadoresDoMes(mes: Mes, aba: Aba, fontes: Fontes): Promise<IndicadoresDoMes> {
   const [receita, dre, categorias, prazos, profissionais] = await Promise.all([
     lerReceitaDoMes(mes, aba),
-    mes < INICIO_DO_DRE ? null : lerDre(aba, [mes]),
-    lerRealizadoPorCategoria(mes, aba),
-    lerPrazosDoMes(mes, aba),
+    mes < INICIO_DO_DRE ? null : fontes.dre,
+    fontes.categorias ? lerRealizadoPorCategoria(mes, aba) : null,
+    fontes.prazos ? lerPrazosDoMes(mes, aba) : null,
     lerProfissionaisDoMes(mes, aba),
   ]);
 
   // Custo operacional pago no mês: tudo que é despesa do resultado, sem investimento e retirada (abaixo da linha).
-  const custos = categorias.filter((c) => c.natureza === "pagar" && !c.abaixoDaLinha).map((c) => c.total);
+  const custos = (categorias ?? []).filter((c) => c.natureza === "pagar" && !c.abaixoDaLinha).map((c) => c.total);
 
   return montarIndicadores({
     mes,
@@ -216,4 +230,32 @@ export const lerIndicadoresDoMes = cache(async (mes: string, aba: Aba): Promise<
     prazos,
     profissionaisAtivos: profissionais === 0 ? null : profissionais,
   });
+}
+
+/** Todos os indicadores de um mês: o Dashboard lê assim o mês escolhido e o comparado, e o assistente, mês a mês. */
+export const lerIndicadoresDoMes = cache(
+  async (mes: Mes, aba: Aba): Promise<IndicadoresDoMes> =>
+    montarIndicadoresDoMes(mes, aba, {
+      dre: mes < INICIO_DO_DRE ? null : lerDreDoIntervalo(aba, mes, mes),
+      categorias: true,
+      prazos: true,
+    }),
+);
+
+/** Quantos meses a tendência dos indicadores mostra, terminando no mês escolhido. */
+export const MESES_DA_TENDENCIA = 6;
+
+/**
+ * A tendência de um indicador: os últimos meses até o escolhido, lendo só as fontes dele (`FONTES_DO_INDICADOR`), com
+ * um DRE para o intervalo todo. Antes o Dashboard lia tudo de oito meses de uma vez e, num banco frio, passou do
+ * limite de 8 s (23/12/2026). Só serve para `INDICADORES[chave]`: os outros campos podem chegar vazios.
+ */
+export const lerTendencia = cache(async (mes: Mes, aba: Aba, chave: ChaveDoIndicador): Promise<{ mes: Mes; indicadores: IndicadoresDoMes }[]> => {
+  const meses = mesesEntre(somarMeses(mes, 1 - MESES_DA_TENDENCIA), mes);
+  const usa = FONTES_DO_INDICADOR[chave];
+  const comDre = meses.filter((m) => m >= INICIO_DO_DRE);
+  const dre = usa.includes("dre") && comDre.length > 0 ? lerDreDoIntervalo(aba, comDre[0], comDre.at(-1)!) : null;
+  const fontes: Fontes = { dre, categorias: usa.includes("categorias"), prazos: usa.includes("prazos") };
+  const lidos = await Promise.all(meses.map((m) => montarIndicadoresDoMes(m, aba, fontes)));
+  return meses.map((m, n) => ({ mes: m, indicadores: lidos[n] }));
 });

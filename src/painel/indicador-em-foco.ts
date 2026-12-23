@@ -17,6 +17,24 @@ export const CHAVES_DA_LISTA: readonly ChaveDoIndicador[] = ["equilibrio", "tick
 export const INDICADOR_PADRAO: ChaveDoIndicador = "equilibrio";
 
 /** O indicador do endereço (`?indicador=`); qualquer outra coisa volta ao padrão. */
+/** O que um indicador lê além da receita do mês, que todos usam (e que diz se o mês tem produção). */
+export type FonteDoIndicador = "dre" | "categorias" | "prazos";
+
+/**
+ * As fontes de cada indicador, pelas fórmulas de `montarIndicadores`: a tendência lê só estas, mês a mês, em vez de tudo.
+ * Margem e ponto de equilíbrio vêm do DRE; o EBITDA, das contas pagas por categoria; o prazo médio, dos recebimentos.
+ */
+export const FONTES_DO_INDICADOR: Record<ChaveDoIndicador, readonly FonteDoIndicador[]> = {
+  faturamento: [],
+  margem: ["dre"],
+  ebitda: ["categorias"],
+  equilibrio: ["dre"],
+  ticket: [],
+  glosa: [],
+  prazo: ["prazos"],
+  produtividade: [],
+};
+
 export function lerIndicadorEscolhido(valor: string | undefined): ChaveDoIndicador {
   return CHAVES_DOS_INDICADORES.includes(valor as ChaveDoIndicador) ? (valor as ChaveDoIndicador) : INDICADOR_PADRAO;
 }

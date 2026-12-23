@@ -121,3 +121,9 @@ Auditoria antes de mudar: o resultado aparecia duas vezes (cartão e "Resultado 
 - **Indicadores:** faturamento e margem estão no topo; o cartão abre o detalhe deles no indicador em foco, e a lista mostra os outros seis, começando pelo ponto de equilíbrio. O EBITDA vai por último, com o aviso da issue 55. No celular, a lista vira uma faixa que rola de lado.
 - **Visual:** superfície neutra só no Dashboard (`.dashboard-neutro` em `globals.css`): fundo `#f6f5f2`, cartões brancos com borda fina, sem cartões coloridos. Oliva para entrada e rosa para saída, amarelo para "sem categoria" e para o aviso, verde e vermelho só na variação.
 - **Código:** `painel/dashboard.ts` ganhou `janelaDoGrafico`, `despesasComOutras` e `producaoPorProfissional`, testados; `lerResumoDaReceita` lê o `resumo_receita` uma vez por mês e aba e serve a receita, a contagem de profissionais e a tabela. Nenhuma fórmula mudou; o banco não mudou.
+
+## Resultado 2026-12-23 — tela fora do ar após o deploy
+Na primeira abertura do dia, a Dashboard virou a tela de erro: consultas passaram do limite de 8 s do banco (a DRE de dezembro entre elas). Sozinhas, levam ~50 ms; o problema era o volume — cerca de 45 consultas pesadas de uma vez, quase todas dos indicadores (8 meses × receita, DRE, categorias e recebimentos). A Dashboard antiga fazia o mesmo.
+
+- **Cada bloco falha sozinho:** `falha-do-bloco.tsx` (`catchError` do Next) mostra o aviso e "Tentar de novo" no lugar do bloco; o resto da tela continua.
+- **Indicadores leem só o mês e o comparado.** A tendência de 6 meses virou um pedaço à parte, que carrega depois, lê só as fontes do indicador escolhido (`FONTES_DO_INDICADOR`, testado: cada indicador dá o mesmo valor só com as fontes dele) e um DRE para o intervalo todo. Nenhuma fórmula mudou.

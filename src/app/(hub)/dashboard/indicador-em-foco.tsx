@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarOff, Minus, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
-import { levarSelecao, ROTULO_DA_ABA, somarMeses, type Selecao } from "@/dominio/selecao";
+import { levarSelecao, ROTULO_DA_ABA, type Selecao } from "@/dominio/selecao";
 import {
   CHAVES_DA_LISTA,
   INDICADORES,
@@ -15,11 +16,9 @@ import {
 import { avisoDoMes } from "@/components/linha-de-variacao";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { lerIndicadoresDoMes, mesCorrente } from "./dados";
+import { lerIndicadoresDoMes, lerTendencia, mesCorrente, MESES_DA_TENDENCIA } from "./dados";
+import { FalhaDoBloco } from "./falha-do-bloco";
 import { GraficoDoIndicador, type PontoDoIndicador } from "./grafico-do-indicador";
-
-/** Quantos meses a tendência mostra, terminando no mês escolhido. */
-const MESES_DA_TENDENCIA = 6;
 
 export function IndicadorCarregando() {
   return (
@@ -62,11 +61,10 @@ function comIndicador(query: string, chave: ChaveDoIndicador): string {
  * do topo (23/12/2026): o cartão abre o detalhe deles aqui, mas a lista não os repete.
  */
 export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: Selecao; query: string; escolhido: ChaveDoIndicador }) {
-  const meses = Array.from({ length: MESES_DA_TENDENCIA }, (_, n) => somarMeses(selecao.mes, n - MESES_DA_TENDENCIA + 1));
-  const [atual, anterior, ...tendencia] = await Promise.all([
+  // Só o mês e o comparado: a tendência vem à parte, depois, e só com o que o indicador escolhido usa.
+  const [atual, anterior] = await Promise.all([
     lerIndicadoresDoMes(selecao.mes, selecao.aba),
     lerIndicadoresDoMes(selecao.comparar, selecao.aba),
-    ...meses.map((m) => lerIndicadoresDoMes(m, selecao.aba)),
   ]);
 
   if (atual.procedimentos === 0) {
@@ -91,12 +89,6 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
   const indicador = INDICADORES[escolhido];
   const leitura = indicador.ler(atual);
   const comparacao = indicador.comparar(atual, anterior);
-  const pontos: PontoDoIndicador[] = tendencia.map((i, n) => {
-    const l = indicador.ler(i);
-    // Mês sem produção não tem indicador: buraco na linha, não zero.
-    const semDado = i.procedimentos === 0;
-    return { mes: meses[n], rotulo: rotuloDoMes(meses[n]), numero: semDado ? null : l.numero, valor: semDado ? "—" : l.valor, escolhido: meses[n] === selecao.mes };
-  });
 
   return (
     <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
@@ -174,22 +166,11 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
           </p>
         )}
 
-        <section aria-label={`Tendência dos últimos ${MESES_DA_TENDENCIA} meses`}>
-          <GraficoDoIndicador pontos={pontos} unidade={indicador.unidade} rotulo={indicador.rotulo} />
-          <table className="sr-only">
-            <caption>
-              {indicador.rotulo} nos últimos {MESES_DA_TENDENCIA} meses
-            </caption>
-            <tbody>
-              {pontos.map((p) => (
-                <tr key={p.mes}>
-                  <th scope="row">{p.rotulo}</th>
-                  <td>{p.valor}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <FalhaDoBloco titulo="a tendência">
+          <Suspense fallback={<Skeleton className="h-56 rounded-xl" />}>
+            <Tendencia selecao={selecao} escolhido={escolhido} />
+          </Suspense>
+        </FalhaDoBloco>
 
         <div className="rounded-xl bg-muted/60 p-4">
           <h4 className="text-sm font-medium">Como calculamos</h4>
@@ -197,5 +178,39 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
         </div>
       </article>
     </div>
+  );
+}
+
+/**
+ * A tendência do indicador escolhido nos últimos meses. Carrega depois do resto do bloco e lê só as fontes dele
+ * (`lerTendencia`): se demorar ou falhar, a lista e o número do mês já estão na tela.
+ */
+async function Tendencia({ selecao, escolhido }: { selecao: Selecao; escolhido: ChaveDoIndicador }) {
+  const indicador = INDICADORES[escolhido];
+  const tendencia = await lerTendencia(selecao.mes, selecao.aba, escolhido);
+  const pontos: PontoDoIndicador[] = tendencia.map(({ mes, indicadores }) => {
+    const l = indicador.ler(indicadores);
+    // Mês sem produção não tem indicador: buraco na linha, não zero.
+    const semDado = indicadores.procedimentos === 0;
+    return { mes, rotulo: rotuloDoMes(mes), numero: semDado ? null : l.numero, valor: semDado ? "—" : l.valor, escolhido: mes === selecao.mes };
+  });
+
+  return (
+    <section aria-label={`Tendência dos últimos ${MESES_DA_TENDENCIA} meses`}>
+      <GraficoDoIndicador pontos={pontos} unidade={indicador.unidade} rotulo={indicador.rotulo} />
+      <table className="sr-only">
+        <caption>
+          {indicador.rotulo} nos últimos {MESES_DA_TENDENCIA} meses
+        </caption>
+        <tbody>
+          {pontos.map((p) => (
+            <tr key={p.mes}>
+              <th scope="row">{p.rotulo}</th>
+              <td>{p.valor}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }

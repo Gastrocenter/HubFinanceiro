@@ -3,6 +3,7 @@ import { montarIndicadores, type BaseDoMes } from "@/dominio/indicadores-finance
 import {
   CHAVES_DA_LISTA,
   CHAVES_DOS_INDICADORES,
+  FONTES_DO_INDICADOR,
   INDICADOR_PADRAO,
   INDICADORES_DO_TOPO,
   INDICADORES,
@@ -109,6 +110,23 @@ describe("INDICADORES", () => {
     for (const chave of CHAVES_DOS_INDICADORES) {
       expect(INDICADORES[chave].premissa.length).toBeGreaterThan(20);
       expect(INDICADORES[chave].dona.caminho).toMatch(/^\//);
+    }
+  });
+});
+
+describe("FONTES_DO_INDICADOR", () => {
+  it("cada indicador dá o mesmo valor lendo só as fontes dele", () => {
+    const completa = base({ prazos: [{ dias: 12, valor: 100000n }, { dias: 30, valor: 50000n }] });
+    const cheio = montarIndicadores(completa);
+    for (const chave of CHAVES_DOS_INDICADORES) {
+      const fontes = FONTES_DO_INDICADOR[chave];
+      const so = montarIndicadores({
+        ...completa,
+        dre: fontes.includes("dre") ? completa.dre : null,
+        custos: fontes.includes("categorias") ? completa.custos : null,
+        prazos: fontes.includes("prazos") ? completa.prazos : null,
+      });
+      expect(INDICADORES[chave].ler(so), chave).toEqual(INDICADORES[chave].ler(cheio));
     }
   });
 });
