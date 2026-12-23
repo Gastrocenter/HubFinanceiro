@@ -308,3 +308,32 @@
   from { background-position: 100% center; }
   to { background-position: 0% center; }
 }
+
+/*
+ * Superfície neutra só da Dashboard (decidido com o usuário em 23/12/2026): fundo cinza-claro levemente quente,
+ * cartões brancos com borda fina e o mesmo texto do Hub. As outras telas e o menu escuro seguem o tema creme.
+ * O `:has` pinta o fundo da área inteira (inclusive a faixa do topo) só enquanto a Dashboard está aberta.
+ */
+.dashboard-neutro {
+  --background: #f6f5f2;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --border: #e7e4dd;
+  --input: #ddd9d0;
+  --muted: #efede8;
+  --accent: #efede8;
+  --accent-foreground: var(--neutral-900);
+}
+[data-slot="sidebar-inset"]:has(.dashboard-neutro) {
+  background: #f6f5f2;
+}
+.dark .dashboard-neutro {
+  --background: #141311;
+  --card: #1c1b19;
+  --popover: #1c1b19;
+  --border: #2c2a27;
+  --muted: #24221e;
+}
+.dark [data-slot="sidebar-inset"]:has(.dashboard-neutro) {
+  background: #141311;
+}

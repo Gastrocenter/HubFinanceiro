@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarOff, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarOff, Minus, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { levarSelecao, ROTULO_DA_ABA, somarMeses, type Selecao } from "@/dominio/selecao";
 import {
-  CHAVES_DOS_INDICADORES,
+  CHAVES_DA_LISTA,
   INDICADORES,
+  INDICADORES_DO_TOPO,
   tomDaComparacao,
   type ChaveDoIndicador,
   type Comparacao,
@@ -22,9 +23,9 @@ const MESES_DA_TENDENCIA = 6;
 
 export function IndicadorCarregando() {
   return (
-    <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-      <Skeleton className="h-[30rem] rounded-[20px]" />
-      <Skeleton className="h-[30rem] rounded-[20px]" />
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+      <Skeleton className="h-[26rem] rounded-2xl" />
+      <Skeleton className="h-[26rem] rounded-2xl" />
     </div>
   );
 }
@@ -55,9 +56,10 @@ function comIndicador(query: string, chave: ChaveDoIndicador): string {
 }
 
 /**
- * Indicador em foco (issue 54): os oito indicadores numa lista, com valor e variação, e o escolhido em detalhe ao lado —
- * número, comparação, tendência dos últimos meses, como a conta é feita e o link para a tela dona. A escolha fica no
- * endereço (`?indicador=`), então o link compartilhado abre no mesmo indicador.
+ * Indicador em foco (issue 54): os indicadores gerenciais numa lista, com valor e variação, e o escolhido em detalhe ao
+ * lado — número, comparação, tendência dos últimos meses, como a conta é feita e o link para a tela dona. A escolha fica
+ * no endereço (`?indicador=`), então o link compartilhado abre no mesmo indicador. Faturamento e margem já são números
+ * do topo (23/12/2026): o cartão abre o detalhe deles aqui, mas a lista não os repete.
  */
 export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: Selecao; query: string; escolhido: ChaveDoIndicador }) {
   const meses = Array.from({ length: MESES_DA_TENDENCIA }, (_, n) => somarMeses(selecao.mes, n - MESES_DA_TENDENCIA + 1));
@@ -69,7 +71,7 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
 
   if (atual.procedimentos === 0) {
     return (
-      <Empty className="mt-4 rounded-[20px] bg-card">
+      <Empty className="rounded-2xl border bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarOff />
@@ -97,32 +99,44 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
   });
 
   return (
-    <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-      <nav aria-label="Escolher o indicador" className="rounded-[20px] bg-card p-2">
-        <ul className="flex flex-col">
-          {CHAVES_DOS_INDICADORES.map((chave) => {
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+      {/* No celular, a lista vira uma faixa que rola de lado: o detalhe fica logo abaixo, sem rolar oito linhas. */}
+      <nav aria-label="Escolher o indicador" className="min-w-0 rounded-2xl border bg-card p-1.5">
+        <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          {INDICADORES_DO_TOPO.includes(escolhido) && (
+            <li className="shrink-0 lg:shrink">
+              <span
+                aria-current="true"
+                className="flex items-center justify-between gap-3 rounded-xl bg-foreground px-3 py-2.5 text-background"
+              >
+                <span className="text-sm font-medium whitespace-nowrap">{indicador.rotulo}</span>
+                <span className="text-xs opacity-75">do topo</span>
+              </span>
+            </li>
+          )}
+          {CHAVES_DA_LISTA.map((chave) => {
             const ind = INDICADORES[chave];
             const ativo = chave === escolhido;
             return (
-              <li key={chave}>
+              <li key={chave} className="shrink-0 lg:shrink">
                 <Link
                   href={comIndicador(query, chave)}
                   scroll={false}
                   aria-current={ativo ? "true" : undefined}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-                    ativo ? "bg-sidebar text-sidebar-foreground" : "hover:bg-muted",
+                    "flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                    ativo ? "bg-foreground text-background" : "hover:bg-muted",
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{ind.rotulo}</span>
+                    <span className="block text-sm font-medium whitespace-nowrap lg:truncate">{ind.rotulo}</span>
                     <Variacao
                       c={ind.comparar(atual, anterior)}
                       polaridade={ind.polaridade}
-                      className={ativo ? "text-sidebar-foreground/80" : undefined}
+                      className={ativo ? "text-background/80" : undefined}
                     />
                   </span>
-                  <span className="shrink-0 font-heading text-sm font-semibold tabular-nums">{ind.ler(atual).valor}</span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">{ind.ler(atual).valor}</span>
                 </Link>
               </li>
             );
@@ -130,13 +144,13 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
         </ul>
       </nav>
 
-      <article aria-labelledby="indicador-escolhido" className="flex min-w-0 flex-col gap-4 rounded-[20px] bg-card p-4 sm:p-6">
+      <article aria-labelledby="indicador-escolhido" className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-6">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 id="indicador-escolhido" className="text-base font-medium text-muted-foreground">
               {indicador.rotulo} · {rotuloDoMes(selecao.mes)}
             </h3>
-            <p className="mt-1 font-heading text-4xl font-semibold tracking-tight tabular-nums">{leitura.valor}</p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{leitura.valor}</p>
             <p className="mt-2 flex flex-wrap items-center gap-2">
               <Variacao c={comparacao} polaridade={indicador.polaridade} contra={contra} className="text-sm" />
               {aviso && comparacao && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{aviso}</span>}
@@ -152,6 +166,13 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
         </header>
 
         <p className="text-sm text-muted-foreground">{leitura.detalhe}</p>
+
+        {indicador.aviso && (
+          <p className="flex gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            {indicador.aviso}
+          </p>
+        )}
 
         <section aria-label={`Tendência dos últimos ${MESES_DA_TENDENCIA} meses`}>
           <GraficoDoIndicador pontos={pontos} unidade={indicador.unidade} rotulo={indicador.rotulo} />
@@ -170,7 +191,7 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
           </table>
         </section>
 
-        <div className="rounded-2xl bg-muted/50 p-4">
+        <div className="rounded-xl bg-muted/60 p-4">
           <h4 className="text-sm font-medium">Como calculamos</h4>
           <p className="mt-1 text-sm text-muted-foreground">{indicador.premissa}</p>
         </div>

@@ -137,10 +137,14 @@ Contas a receber recebidas menos contas a pagar pagas no período, sem Transfer�
 _Avoid_: Lucro, receita
 
 **Resultado previsto**:
-Resultado realizado mais o que ainda vence até o fim do período e está em aberto. Não inclui o vencido em aberto.
+Resultado realizado mais o que ainda vence até o fim do período e está em aberto. Não inclui o vencido em aberto. No Dashboard aparece como **Posição financeira** (decidido em 23/12/2026): o Hub não lê saldo bancário, então a posição é o previsto do mês, não o saldo das contas correntes.
+
+**Posição financeira**:
+O nome do resultado previsto no topo do Dashboard. Não é saldo bancário.
+_Avoid_: Saldo, caixa disponível
 
 **Vencido em aberto**:
-Conta em aberto com vencimento antes de hoje (fuso de São Paulo). Fica fora do resultado previsto e aparece na faixa "Precisa de atenção" do Dashboard.
+Conta em aberto com vencimento antes de hoje (fuso de São Paulo), de qualquer mês até o fim do período. Fica fora do resultado previsto; no Dashboard aparece só como risco, dentro da posição financeira, com link para as vencidas em Contas.
 _Avoid_: Atrasado, inadimplência
 
 **Sobra de caixa**:

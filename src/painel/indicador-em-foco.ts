@@ -8,7 +8,13 @@ import { variacao } from "@/dominio/variacao";
  */
 export const CHAVES_DOS_INDICADORES = ["faturamento", "margem", "ebitda", "equilibrio", "ticket", "glosa", "prazo", "produtividade"] as const;
 export type ChaveDoIndicador = (typeof CHAVES_DOS_INDICADORES)[number];
-export const INDICADOR_PADRAO: ChaveDoIndicador = "faturamento";
+/**
+ * Os que já são números do topo do Dashboard (redesenho de 23/12/2026): o cartão abre o detalhe deles aqui, mas a lista
+ * não os repete. A lista mostra os outros seis, com o EBITDA por último enquanto a fórmula está em revisão (issue 55).
+ */
+export const INDICADORES_DO_TOPO: readonly ChaveDoIndicador[] = ["faturamento", "margem"];
+export const CHAVES_DA_LISTA: readonly ChaveDoIndicador[] = ["equilibrio", "ticket", "glosa", "prazo", "produtividade", "ebitda"];
+export const INDICADOR_PADRAO: ChaveDoIndicador = "equilibrio";
 
 /** O indicador do endereço (`?indicador=`); qualquer outra coisa volta ao padrão. */
 export function lerIndicadorEscolhido(valor: string | undefined): ChaveDoIndicador {
@@ -41,6 +47,8 @@ export type Indicador = {
   premissa: string;
   /** A tela dona do número. */
   dona: { caminho: string; rotulo: string };
+  /** Um aviso que acompanha o número enquanto a conta não está validada. */
+  aviso?: string;
   ler(i: IndicadoresDoMes): LeituraDoIndicador;
   comparar(atual: IndicadoresDoMes, anterior: IndicadoresDoMes): Comparacao | null;
 };
@@ -128,6 +136,8 @@ export const INDICADORES: Record<ChaveDoIndicador, Indicador> = {
     polaridade: "positiva",
     premissa: `${premissa("EBITDA gerencial")} Margem líquida: ${premissa("Margem líquida")}`,
     dona: { caminho: "/dre", rotulo: "Abrir o DRE" },
+    aviso:
+      "Em revisão (issue 55): a conta junta o faturamento por competência com as contas pagas por caixa, que incluem o repasse de meses anteriores. Use com cuidado até a fórmula ser validada.",
     ler: (i) => ({
       valor: reais(i.ebitda),
       numero: emReais(i.ebitda),

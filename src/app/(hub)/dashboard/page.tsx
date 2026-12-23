@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { temPermissao } from "@/dominio/permissoes";
 import { exigirAcesso } from "@/lib/sessao";
 import { hojeEmSaoPaulo, levarSelecao, lerSelecao, paraQuery, valores, type Busca } from "@/dominio/selecao";
@@ -8,10 +7,10 @@ import { saudacao } from "@/painel/dashboard";
 import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Secao } from "./bloco";
 import { IndicadorCarregando, IndicadorEmFoco } from "./indicador-em-foco";
-import { ResultadoCarregando, ResultadoDoMes } from "./resultado-do-mes";
-import { NumerosCarregando, NumerosDoMes } from "./numeros-do-mes";
-import { UnidadesDoMes } from "./unidades-do-mes";
+import { NumerosCarregando, NumerosDoTopo } from "./numeros-do-topo";
+import { Producao } from "./producao";
 import { EntradasESaidas } from "./entradas-e-saidas";
 import { ParaOndeVai } from "./para-onde-vai";
 
@@ -23,30 +22,21 @@ function horaEmSaoPaulo(): number {
   return Number(hora);
 }
 
-/** Cada caixa carrega sozinha: uma leitura lenta não segura as outras. */
+/** Cada bloco carrega sozinho: uma leitura lenta não segura os outros. */
 function Caixa({ children, altura = "h-80" }: { children: React.ReactNode; altura?: string }) {
-  return <Suspense fallback={<Skeleton className={`${altura} rounded-[20px]`} />}>{children}</Suspense>;
-}
-
-function Titulo({ id, children, link }: { id: string; children: React.ReactNode; link?: { href: string; rotulo: string } }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id={id} className="font-heading text-xl font-medium">
-        {children}
-      </h2>
-      {link && (
-        <Link href={link.href} className="text-sm font-medium underline-offset-4 hover:underline">
-          {link.rotulo}
-        </Link>
-      )}
-    </div>
-  );
+  return <Suspense fallback={<Skeleton className={`${altura} rounded-2xl`} />}>{children}</Suspense>;
 }
 
 /**
- * O Dashboard (issue 54): o Painel e os Indicadores numa tela só, que analisa e não executa. Em camadas: o período e a
- * aba; os cinco números; a análise (resultado, produção e despesas); e um indicador em foco por vez, com a tendência e
- * "Como calculamos". Cada bloco só aparece para quem abre a tela dona dele, e leva para ela já filtrada.
+ * O Dashboard executivo (issue 54, redesenho de 23/12/2026): analisa e não executa. Em ordem:
+ * 1. cabeçalho com unidade, período e comparação, valendo para a tela inteira;
+ * 2. quatro números do mesmo tamanho — faturamento líquido, resultado do mês, margem de contribuição, posição financeira;
+ * 3. entradas e saídas: o caixa do mês numa linha e os 12 meses até ele;
+ * 4. despesas por categoria;
+ * 5. produção por unidade e por profissional;
+ * 6. os indicadores gerenciais, um em foco por vez.
+ * Vencimentos não voltam (decisão de 18/12/2026, mantida em 23/12): o vencido aparece só como risco, na posição
+ * financeira, e leva para Contas. Cada bloco só aparece para quem abre a tela dona dele. Superfície neutra só aqui.
  */
 async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const sessao = await exigirAcesso("acessar_painel");
@@ -56,89 +46,93 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const endereco = await busca;
   const selecao = lerSelecao(endereco, hoje);
   const query = paraQuery(endereco);
-  const podeVer = { contas: pode("ver_contas"), repasse: pode("ver_repasse") };
+  const contas = pode("ver_contas");
+  const repasse = pode("ver_repasse");
   const receita = pode("ver_receita");
-  const temNumeros = podeVer.contas || receita || podeVer.repasse;
-  const temIndicadores = podeVer.contas && receita && podeVer.repasse;
+  const temNumeros = contas || receita || repasse;
+  const temIndicadores = contas && receita && repasse;
   const mes = rotuloDoMes(selecao.mes);
   const escolhido = lerIndicadorEscolhido(valores(endereco, "indicador")[0]);
+  const temProducao = receita || (selecao.aba === "todas" && (contas || repasse));
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-[1.7rem] leading-tight font-medium md:text-[2.125rem]">Dashboard</h1>
-          <p className="mt-0.5 text-muted-foreground">{saudacao(horaEmSaoPaulo())}. Veja como está o financeiro da clínica.</p>
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight md:text-[1.75rem]">Dashboard</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{saudacao(horaEmSaoPaulo())}. Este é o financeiro da clínica em {mes}.</p>
         </div>
-        {temNumeros && <ControleDePeriodo hoje={hoje} comparar />}
+        {temNumeros && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+            <AbasDeUnidade hoje={hoje} />
+            <ControleDePeriodo hoje={hoje} comparar />
+          </div>
+        )}
       </header>
 
       {!temNumeros ? (
         <p className="mt-6 text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
       ) : (
-        <>
-          {temNumeros && <AbasDeUnidade hoje={hoje} className="mt-4" />}
-
-          {(podeVer.contas || receita) && (
-            <section aria-label={`Números de ${mes}`} className="mt-4">
+        <div className="mt-6 flex flex-col gap-10">
+          {(contas || receita) && (
+            <section aria-label={`Números de ${mes}`}>
               <Suspense fallback={<NumerosCarregando />}>
-                <NumerosDoMes selecao={selecao} query={query} hoje={hoje} pode={{ receita, contas: podeVer.contas, indicadores: temIndicadores }} />
+                <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} pode={{ receita, contas, indicadores: temIndicadores }} />
               </Suspense>
             </section>
           )}
 
-          {podeVer.contas && (
-            <section aria-labelledby="resultado-do-mes" className="mt-10 flex flex-col gap-4">
-              <Titulo id="resultado-do-mes" link={{ href: levarSelecao("/dre", query), rotulo: "Abrir o DRE" }}>
-                Resultado de {mes}
-              </Titulo>
-              <Suspense fallback={<ResultadoCarregando />}>
-                <ResultadoDoMes selecao={selecao} />
-              </Suspense>
-              <Caixa>
+          {contas && (
+            <Secao
+              id="entradas-e-saidas"
+              titulo="Entradas e saídas"
+              descricao={`O caixa de ${mes} e dos 12 meses até ele.`}
+              link={{ href: levarSelecao("/dre", query), rotulo: "Abrir o DRE" }}
+              className="scroll-mt-20"
+            >
+              <Caixa altura="h-[28rem]">
                 <EntradasESaidas selecao={selecao} hoje={hoje} />
               </Caixa>
-            </section>
+            </Secao>
           )}
 
-          <div className="mt-10 grid items-start gap-x-4 gap-y-10 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            {temNumeros && (
-              <section aria-labelledby="producao-do-mes" className="flex min-w-0 flex-col gap-4">
-                <Titulo id="producao-do-mes" link={receita ? { href: levarSelecao("/receita", query), rotulo: "Ver a receita" } : undefined}>
-                  Produção
-                </Titulo>
-                <Caixa altura="h-44">
-                  <UnidadesDoMes selecao={selecao} colunas={{ receita, repasse: podeVer.repasse, contas: podeVer.contas }} />
-                </Caixa>
-              </section>
-            )}
-            {podeVer.contas && (
-              <section aria-labelledby="despesas-do-mes" className="flex min-w-0 flex-col gap-4">
-                <Titulo id="despesas-do-mes" link={{ href: levarSelecao("/contas/pagar", query), rotulo: "Ver contas a pagar" }}>
-                  Despesas
-                </Titulo>
-                <Caixa>
-                  <ParaOndeVai selecao={selecao} hoje={hoje} />
-                </Caixa>
-              </section>
-            )}
-          </div>
+          {(contas || temProducao) && (
+            <div className="grid items-stretch gap-x-4 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              {contas && (
+                <Secao id="despesas" titulo="Despesas por categoria" descricao="As maiores do mês, pelo pago.">
+                  <Caixa>
+                    <ParaOndeVai selecao={selecao} hoje={hoje} />
+                  </Caixa>
+                </Secao>
+              )}
+              {temProducao && (
+                <Secao
+                  id="producao"
+                  titulo="Produção"
+                  descricao="Por unidade e por profissional."
+                  link={receita ? { href: levarSelecao("/receita", query), rotulo: "Ver a receita" } : undefined}
+                >
+                  <Caixa altura="h-72">
+                    <Producao selecao={selecao} colunas={{ receita, repasse, contas }} />
+                  </Caixa>
+                </Secao>
+              )}
+            </div>
+          )}
 
           {temIndicadores && (
-            <section aria-labelledby="indicadores-do-mes" className="mt-10">
-              <Titulo id="indicadores-do-mes">
-                Indicadores de {mes}
-              </Titulo>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Escolha um indicador para ver a tendência e a conta. Contra {rotuloDoMes(selecao.comparar)}; o faturamento é
-                de competência, a margem de contribuição, o ponto de equilíbrio e as contas pagas, de caixa.
-              </p>
+            <Secao
+              id="indicadores"
+              titulo="Indicadores gerenciais"
+              descricao={`Escolha um para ver a tendência e a conta. Comparado com ${rotuloDoMes(selecao.comparar)}.`}
+              className="scroll-mt-20"
+            >
               <Suspense fallback={<IndicadorCarregando />}>
                 <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} />
               </Suspense>
-            </section>
+            </Secao>
           )}
-        </>
+        </div>
       )}
     </>
   );
@@ -146,7 +140,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
 export default function Dashboard({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+    <div className="dashboard-neutro mx-auto w-full min-w-0 max-w-7xl bg-background p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <Suspense
         fallback={
           <div className="flex flex-col gap-4">

@@ -4,20 +4,18 @@ import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import type { Selecao } from "@/dominio/selecao";
 import { variacao } from "@/dominio/variacao";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { despesasDoMes } from "@/contas/cascata";
 import { SLUG_SEM_CATEGORIA } from "@/contas/categorias";
+import { despesasComOutras } from "@/painel/dashboard";
+import { LinkDaTela, Superficie } from "./bloco";
 import { lerRealizadoPorCategoria, lerResultado, mesCorrente } from "./dados";
 import { linkDoRealizado } from "./links";
 
-/** As cores das barras, na ordem do dashboard do finora: tinta, rosa, azul, amarelo, oliva. */
-const CORES = ["bg-foreground", "bg-chart-2", "bg-chart-5", "bg-chart-3", "bg-chart-4"];
-
 /**
- * "Maiores despesas" (issue 17, no formato do dashboard do finora): as maiores categorias de despesa paga no mês e na
- * aba, com as exclusões do resultado (sem Investimento e Retirada, que ficam abaixo da linha). "Sem categoria" é uma
- * barra como as outras, em amarelo de aviso. Todas as categorias somam o "pago" do resultado realizado; cada barra abre
- * Contas a pagar filtrada por ela, e o link do fim abre todas.
+ * Despesas por categoria (issue 17, redesenho de 23/12/2026): as maiores categorias de despesa paga no mês e na aba,
+ * com as exclusões do resultado (sem Investimento e Retirada, que ficam abaixo da linha), e o resto em "Outras". Barra
+ * num tom só, o rosa de saída; "Sem categoria" em amarelo de aviso. As linhas somam o "pago" do resultado realizado;
+ * cada uma abre Contas a pagar filtrada por ela.
  */
 export async function ParaOndeVai({ selecao, hoje, limite = 5 }: { selecao: Selecao; hoje: string; limite?: number }) {
   const [doMes, doComparado, resultado] = await Promise.all([
@@ -26,27 +24,24 @@ export async function ParaOndeVai({ selecao, hoje, limite = 5 }: { selecao: Sele
     lerResultado(selecao.mes, selecao.aba),
   ]);
   const todas = despesasDoMes(doMes);
-  const categorias = todas.slice(0, limite);
+  const { maiores: categorias, outras } = despesasComOutras(todas, limite);
   const comparadas = new Map(despesasDoMes(doComparado).map((l) => [l.categoriaSlug, l.total]));
   const maior = categorias[0] ? arredondarParaCentavos(categorias[0].total) : 0n;
   const aviso = avisoDoMes(selecao.mes, mesCorrente());
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="font-heading text-xl font-medium">Maiores despesas</CardTitle>
-        <CardDescription>
-          Despesas pagas em {rotuloDoMes(selecao.mes)}
-          {/* O total é o pago do resultado, somado no banco: as barras somam exatamente isto. */}
-          {categorias.length > 0 && <> · {formatarReais(resultado.pago)} no total</>}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Superficie className="flex h-full flex-col gap-4">
+      <p className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+        Pago em {rotuloDoMes(selecao.mes)}
+        {/* O total é o pago do resultado, somado no banco: as linhas somam exatamente isto. */}
+        <span className="text-base font-semibold text-foreground tabular-nums">{formatarReais(resultado.pago)}</span>
+      </p>
+      <div>
         {categorias.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma despesa paga neste mês.</p>
         ) : (
           <ol className="flex flex-col gap-3">
-            {categorias.map((c, indice) => {
+            {categorias.map((c) => {
               const centavos = arredondarParaCentavos(c.total);
               // Só geometria: a largura da barra em milésimos da maior (exceção em CODING_STANDARDS).
               const largura = maior > 0n ? Number((centavos * 1000n) / maior) / 10 : 0;
@@ -62,9 +57,9 @@ export async function ParaOndeVai({ selecao, hoje, limite = 5 }: { selecao: Sele
                       <span className="font-medium">{c.categoria}</span>
                       <span className="tabular-nums">{formatarReais(c.total)}</span>
                     </span>
-                    <span className="mt-1 block h-2 rounded-full bg-popover" aria-hidden>
+                    <span className="mt-1 block h-2 rounded-full bg-muted" aria-hidden>
                       <span
-                        className={`block h-2 rounded-full ${c.categoriaSlug === SLUG_SEM_CATEGORIA ? "bg-warning" : CORES[indice % CORES.length]}`}
+                        className={`block h-2 rounded-full ${c.categoriaSlug === SLUG_SEM_CATEGORIA ? "bg-warning" : "bg-chart-2"}`}
                         style={{ width: `${Math.max(largura, 0.5)}%` }}
                       />
                     </span>
@@ -79,15 +74,19 @@ export async function ParaOndeVai({ selecao, hoje, limite = 5 }: { selecao: Sele
             })}
           </ol>
         )}
-        {todas.length > categorias.length && (
-          <Link
-            href={linkDoRealizado("pagar", selecao, [], hoje)}
-            className="mt-3 inline-block text-sm font-medium underline-offset-4 hover:underline"
-          >
-            Ver as {todas.length} categorias em Contas a pagar
-          </Link>
+        {outras && (
+          <p className="mt-3 flex items-baseline justify-between gap-3 border-t px-1 pt-3 text-sm text-muted-foreground">
+            <span>
+              Outras {outras.categorias} {outras.categorias === 1 ? "categoria" : "categorias"} · {outras.contas}{" "}
+              {outras.contas === 1 ? "conta" : "contas"}
+            </span>
+            <span className="tabular-nums">{formatarReais(outras.total)}</span>
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      <LinkDaTela href={linkDoRealizado("pagar", selecao, [], hoje)} className="mt-auto self-start">
+        {todas.length > 0 ? `Ver as ${todas.length} categorias em Contas a pagar` : "Abrir Contas a pagar"}
+      </LinkDaTela>
+    </Superficie>
   );
 }

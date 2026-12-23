@@ -22,15 +22,23 @@ export const mesCorrente = () => mesDe(hojeEmSaoPaulo());
 
 export type ReceitaDoMes = TotaisDaReceita;
 
+/** Uma linha do `resumo_receita` com o id do profissional (nulo no total, na unidade e no profissional sem de-para). */
+export type LinhaDaReceita = LinhaDoResumoDeReceita & { id: number | null };
+
 /**
- * Totais de receita de um mês na aba (o mesmo `resumo_receita` da tela de receita), então os números batem com ela.
- * `cache` divide a leitura entre o indicador, a comparação e o gráfico.
+ * O `resumo_receita` de um mês na aba, lido uma vez por requisição: a receita, a contagem de profissionais e a tabela de
+ * produção saem da mesma leitura (antes eram duas chamadas iguais por mês).
  */
-export const lerReceitaDoMes = cache(async (mes: string, aba: Aba = "todas"): Promise<ReceitaDoMes> => {
+export const lerResumoDaReceita = cache(async (mes: string, aba: Aba = "todas"): Promise<LinhaDaReceita[]> => {
   const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
   if (error) throw new Error(error.message);
-  return totaisDaReceita(mes, (data ?? []) as LinhaDoResumoDeReceita[]);
+  return (data ?? []) as LinhaDaReceita[];
 });
+
+/** Totais de receita de um mês na aba (o mesmo `resumo_receita` da tela de receita), então os números batem com ela. */
+export const lerReceitaDoMes = cache(
+  async (mes: string, aba: Aba = "todas"): Promise<ReceitaDoMes> => totaisDaReceita(mes, await lerResumoDaReceita(mes, aba)),
+);
 
 export type RepasseDoMes = { mes: string; centavos: string; titulos: number };
 
@@ -140,12 +148,9 @@ const diasEntre = (de: string, ate: string) =>
   Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
 
 /** Profissionais que fizeram procedimento no mês (a linha "profissional" do `resumo_receita`). Sem de-para fica fora. */
-export const lerProfissionaisDoMes = cache(async (mes: string, aba: Aba): Promise<number> => {
-  const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
-  if (error) throw new Error(error.message);
-  type Linha = { agrupamento: string; id: number | null };
-  return ((data ?? []) as Linha[]).filter((l) => l.agrupamento === "profissional" && l.id !== null).length;
-});
+export const lerProfissionaisDoMes = cache(async (mes: string, aba: Aba): Promise<number> =>
+  (await lerResumoDaReceita(mes, aba)).filter((l) => l.agrupamento === "profissional" && l.id !== null).length,
+);
 
 /**
  * Recebimentos baixados no mês, para o prazo médio: dias entre vencimento e baixa, com o valor efetivado como peso.

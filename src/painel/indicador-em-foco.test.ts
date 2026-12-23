@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { montarIndicadores, type BaseDoMes } from "@/dominio/indicadores-financeiros";
 import {
+  CHAVES_DA_LISTA,
   CHAVES_DOS_INDICADORES,
+  INDICADOR_PADRAO,
+  INDICADORES_DO_TOPO,
   INDICADORES,
   compararDias,
   compararNumero,
@@ -27,13 +30,20 @@ const base = (over: Partial<BaseDoMes> = {}): BaseDoMes => ({
 describe("lerIndicadorEscolhido", () => {
   it("aceita só as oito chaves; o resto volta ao faturamento", () => {
     expect(lerIndicadorEscolhido("glosa")).toBe("glosa");
-    expect(lerIndicadorEscolhido(undefined)).toBe("faturamento");
-    expect(lerIndicadorEscolhido("ocupacao")).toBe("faturamento");
+    expect(lerIndicadorEscolhido(undefined)).toBe("equilibrio");
+    expect(lerIndicadorEscolhido("ocupacao")).toBe("equilibrio");
+    // Os do topo continuam abrindo pelo endereço: o cartão do Dashboard leva para eles.
+    expect(lerIndicadorEscolhido("faturamento")).toBe("faturamento");
   });
 
   it("a taxa de ocupação saiu: o Hub não tem a agenda", () => {
     expect(CHAVES_DOS_INDICADORES).toHaveLength(8);
     expect(CHAVES_DOS_INDICADORES).not.toContain("ocupacao");
+  });
+
+  it("a lista e o topo dividem os oito, sem repetir", () => {
+    expect([...INDICADORES_DO_TOPO, ...CHAVES_DA_LISTA].sort()).toEqual([...CHAVES_DOS_INDICADORES].sort());
+    expect(CHAVES_DA_LISTA).toContain(INDICADOR_PADRAO);
   });
 });
 

@@ -15,3 +15,20 @@ export function linkDoRealizado(natureza: Natureza, selecao: Selecao, categorias
     hoje,
   );
 }
+
+/** O Dashboard com outro indicador em foco, já rolado até ele: o mês, a comparação e a aba ficam. */
+export function linkDoIndicador(query: string, chave: string): string {
+  const q = new URLSearchParams(query);
+  q.set("indicador", chave);
+  return `/dashboard?${q.toString()}#indicadores`;
+}
+
+/** Contas em aberto da natureza que vencem no mês da seleção (o "a pagar" e o "a receber" do resultado). */
+export function linkDoAbertoNoMes(natureza: Natureza, selecao: Selecao, hoje: string): string {
+  return comFiltros(`/contas/${natureza}`, lerFiltros({}, hoje), { ...selecao, ...periodoDoMes(selecao.mes), situacoes: ["aberta"] }, hoje);
+}
+
+/** As contas vencidas da natureza, de todos os meses (o recorte "vencidas" da fila de trabalho). */
+export function linkDasVencidas(natureza: Natureza, selecao: Selecao, hoje: string): string {
+  return comFiltros(`/contas/${natureza}`, lerFiltros({}, hoje), { ...selecao, fila: "vencidas" }, hoje);
+}
