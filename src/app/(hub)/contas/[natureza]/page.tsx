@@ -35,6 +35,9 @@ import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
+import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
+import { ehContaDoHub, mudancasDaContaDoHub, numeroNaTela, type ContaDoHub, type TipoDeFornecedor } from "@/contas/conta-do-hub";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 // O envio das contas marcadas (até 100 títulos, 120 chamadas por minuto por app) roda na action desta página (issue 51).
 export const maxDuration = 300;
@@ -71,6 +74,58 @@ function aprovacaoDa(linha: ProntidaoDoBanco | undefined, nomes: Map<string, str
     decisao:
       linha.aprovacao === "aprovada" ? `Aprovada por ${quem}${quando}` : linha.aprovacao === "devolvida" ? `Devolvida por ${quem}${quando}` : null,
   };
+}
+
+/** As opções do formulário da conta do Hub (issue 52): itens de despesa do plano e fornecedores já usados. */
+const lerOpcoesDaContaDoHub = cache(async (): Promise<OpcoesDaContaDoHub> => {
+  const { data, error } = await criarClienteAdmin().rpc("opcoes_da_conta_do_hub");
+  if (error) throw new Error(`opções da conta do Hub: ${error.message}`);
+  return data as OpcoesDaContaDoHub;
+});
+
+type ContaDoHubNoBanco = {
+  id: number;
+  cliente_fornecedor: string | null;
+  tipo_cliente_fornecedor: string;
+  historico: string | null;
+  numero_documento: string | null;
+  grupo_receita_despesa: string;
+  debito_valor: string;
+  data_vencimento: string;
+  data_inclusao: string;
+  lancado_por: string | null;
+};
+
+/** Os campos das contas do Hub que estão na tabela, para editar e para saber quem lançou. São poucas. */
+async function lerContasDoHub(db: SupabaseClient, ids: number[]): Promise<Map<number, ContaDoHubNoBanco>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db
+    .from("contas_pagar_receber")
+    .select(
+      "id, cliente_fornecedor, tipo_cliente_fornecedor, historico, numero_documento, grupo_receita_despesa, debito_valor:debito_valor::text, data_vencimento, data_inclusao, lancado_por",
+    )
+    .eq("empresa", "HUB")
+    .in("id", ids);
+  if (error) throw new Error(`contas do Hub: ${error.message}`);
+  return new Map(((data ?? []) as ContaDoHubNoBanco[]).map((c) => [c.id, c]));
+}
+
+const paraOFormulario = (c: ContaDoHubNoBanco): ContaDoHub => ({
+  fornecedor: c.cliente_fornecedor ?? "",
+  tipo: c.tipo_cliente_fornecedor as TipoDeFornecedor,
+  descricao: c.historico ?? "",
+  documento: c.numero_documento ?? "",
+  item: c.grupo_receita_despesa,
+  valor: c.debito_valor,
+  vencimento: c.data_vencimento,
+  competencia: c.data_inclusao,
+});
+
+/** O botão "Nova conta" (issue 52): só em contas a pagar, para quem tem `lancar_despesa`. */
+async function BotaoDeNovaConta({ natureza, hoje }: { natureza: Natureza; hoje: string }) {
+  const sessao = await exigirAcesso("ver_contas");
+  if (natureza !== "pagar" || !temPermissao(sessao.perfis, "lancar_despesa")) return null;
+  return <NovaConta opcoes={await lerOpcoesDaContaDoHub()} hoje={hoje} />;
 }
 
 /** Uma leitura por página: o menu de categorias (à esquerda) e a tabela (à direita) dividem a mesma consulta. */
@@ -133,7 +188,8 @@ async function TabelaDoFiltro(props: DaPagina) {
   // A mesma sessão da página (cache da requisição): quem aprova e quem envia, cada um com seus botões (issue 51).
   const sessao = await exigirAcesso("ver_contas");
   const ids = linhas.map((l) => l.id);
-  const [prontidao, envios, mudaram, apps, totaisDosPrazos] = await Promise.all([
+  const podeLancar = natureza === "pagar" && temPermissao(sessao.perfis, "lancar_despesa");
+  const [prontidao, envios, mudaram, apps, totaisDosPrazos, doHub, opcoesDoHub] = await Promise.all([
     lerProntidaoParaOmie(db, ids),
     lerEnviosDasContas(db, ids),
     // Os títulos enviados que mudaram no ProDoctor: a pendência aberta da Conferência (issue 51). São poucos.
@@ -152,6 +208,8 @@ async function TabelaDoFiltro(props: DaPagina) {
     }),
     // Os números dos prazos vêm do banco, pela mesma função dos totais; o do prazo escolhido já está em `totais`.
     Promise.all(PRAZOS.map((p) => (p === ativo ? totais : lerTotais(db, natureza, filtrosDoPrazo(p, filtros, hoje))))),
+    lerContasDoHub(db, linhas.filter((l) => ehContaDoHub(l.codigo_local)).map((l) => l.id)),
+    podeLancar ? lerOpcoesDaContaDoHub() : Promise.resolve(undefined),
   ]);
   // O nome de quem aprovou ou devolveu vem do Auth, só quando alguma conta da tabela tem decisão.
   const nomes = [...prontidao.values()].some((p) => p.decidido_por) ? await lerNomesDosUsuarios() : new Map<string, string>();
@@ -171,6 +229,13 @@ async function TabelaDoFiltro(props: DaPagina) {
       aprovacaoDa(prontidao.get(l.id), nomes),
     );
     const etapa = etapaDaConta({ situacao: situacaoDaLinha(l), efetivacao: l.data_efetivacao ?? "", omie }, t.efetivado);
+    const hub = doHub.get(l.id);
+    const lancadaPorMim = Boolean(hub && hub.lancado_por === sessao.usuarioId);
+    const mudancas = mudancasDaContaDoHub({
+      lancadaPorMim: lancadaPorMim && podeLancar,
+      aprovacao: prontidao.get(l.id)?.aprovacao ?? null,
+      envio: envios.get(l.id)?.estado ?? null,
+    });
     return {
       id: String(l.id),
       natureza,
@@ -180,7 +245,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       vencimentoTexto: formatarData(l.data_vencimento),
       efetivacao: l.data_efetivacao ?? "",
       efetivacaoTexto: formatarData(l.data_efetivacao),
-      numero: l.numero,
+      numero: numeroNaTela(l.codigo_local, l.numero),
       pessoa: l.fornecedor ?? "—",
       categoria: l.categoria,
       item: l.item || "—",
@@ -188,6 +253,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       etapa,
       prazo: prazoDoVencimento(l.data_vencimento ?? "", hoje, etapa.paga),
       omie,
+      doHub: hub ? { conta: paraOFormulario(hub), lancadaPorMim, ...mudancas } : null,
     };
   });
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
@@ -201,73 +267,90 @@ async function TabelaDoFiltro(props: DaPagina) {
   });
   const algumFiltro = ativos.length > 0 || ativo !== "mes" || filtros.aprovacao !== null;
   const limpar = algumFiltro ? comFiltros(caminho, filtros, semFiltros(filtros), hoje) : null;
+  // O que está ligado fica à vista ao lado do botão: o prazo da fila e a etapa (que agora moram no painel) e os filtros dele.
+  const lembretes = [
+    ...(filtros.fila
+      ? [{ chave: "fila", rotulo: rotuloDoPrazo(filtros.fila, natureza), href: comFiltros(caminho, filtros, mudancaDoPrazo("mes", filtros), hoje) }]
+      : []),
+    ...(filtros.aprovacao
+      ? [{ chave: "aprovacao", rotulo: ROTULO_DO_FILTRO[filtros.aprovacao], href: comFiltros(caminho, filtros, { aprovacao: null }, hoje) }]
+      : []),
+    ...ativos.map((a) => ({ chave: a.chave, rotulo: a.rotulo, href: comFiltros(caminho, filtros, a.mudanca, hoje) })),
+  ];
 
   return (
     <section aria-label="Contas do filtro" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <nav aria-label="Prazo" className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 w-12 text-xs font-medium text-muted-foreground">Prazo</span>
-            {PRAZOS.map((p, i) => (
-              <ChipDaFila
-                key={p}
-                href={comFiltros(caminho, filtros, mudancaDoPrazo(p, filtros), hoje)}
-                ativo={ativo === p}
-                rotulo={rotuloDoPrazo(p, natureza)}
-                contas={totaisDosPrazos[i].contas}
-                valor={valorDoPrazo(p, totaisDosPrazos[i])}
-              />
-            ))}
-          </nav>
-          <nav aria-label="Etapa no Omie" className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 w-12 text-xs font-medium text-muted-foreground">Etapa</span>
-            <ChipDaFila href={comFiltros(caminho, filtros, { aprovacao: null }, hoje)} ativo={filtros.aprovacao === null} rotulo="Todas" />
-            {etapasDaFila(natureza, contagem, filtros.aprovacao).map((e) => (
-              <ChipDaFila
-                key={e}
-                href={comFiltros(caminho, filtros, { aprovacao: e }, hoje)}
-                ativo={filtros.aprovacao === e}
-                rotulo={ROTULO_DO_FILTRO[e]}
-                contas={porEtapa[e].contas}
-                valor={porEtapa[e].total}
-              />
-            ))}
-          </nav>
-        </div>
+      {/* Prazo e etapa moram no painel de filtros (22/12/2026): a tela abre só com o botão e os filtros ligados. */}
+      <div className="flex flex-wrap items-center gap-1.5">
         <PainelDeFiltros
           caminho={caminho}
           filtros={filtros}
           hoje={hoje}
-          ligados={filtrosLigados(filtros)}
+          ligados={filtrosLigados(filtros) + (filtros.fila ? 1 : 0) + (filtros.aprovacao ? 1 : 0)}
           rotuloEfetivacao={t.efetivacao}
           rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
           rotuloPessoa={t.pessoa}
           categorias={opcoes}
+          atalhos={
+            <>
+              <nav aria-label="Prazo" className="flex flex-col gap-2">
+                <span className="text-sm font-medium">Prazo</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {PRAZOS.map((p, i) => (
+                    <ChipDaFila
+                      key={p}
+                      href={comFiltros(caminho, filtros, mudancaDoPrazo(p, filtros), hoje)}
+                      ativo={ativo === p}
+                      rotulo={rotuloDoPrazo(p, natureza)}
+                      contas={totaisDosPrazos[i].contas}
+                      valor={valorDoPrazo(p, totaisDosPrazos[i])}
+                    />
+                  ))}
+                </div>
+              </nav>
+              <nav aria-label="Etapa no Omie" className="flex flex-col gap-2">
+                <span className="text-sm font-medium">Etapa</span>
+                <div className="flex flex-wrap gap-1.5">
+                  <ChipDaFila href={comFiltros(caminho, filtros, { aprovacao: null }, hoje)} ativo={filtros.aprovacao === null} rotulo="Todas" />
+                  {etapasDaFila(natureza, contagem, filtros.aprovacao).map((e) => (
+                    <ChipDaFila
+                      key={e}
+                      href={comFiltros(caminho, filtros, { aprovacao: e }, hoje)}
+                      ativo={filtros.aprovacao === e}
+                      rotulo={ROTULO_DO_FILTRO[e]}
+                      contas={porEtapa[e].contas}
+                      valor={porEtapa[e].total}
+                    />
+                  ))}
+                </div>
+              </nav>
+            </>
+          }
         />
+        {lembretes.length > 0 && (
+          <ul aria-label="Filtros ligados" className="flex flex-wrap items-center gap-1.5 text-xs">
+            {lembretes.map((a) => (
+              <li key={a.chave}>
+                <Link
+                  href={a.href}
+                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 hover:bg-secondary"
+                  aria-label={`Tirar o filtro ${a.rotulo}`}
+                >
+                  {a.rotulo}
+                  <X className="size-3" aria-hidden />
+                </Link>
+              </li>
+            ))}
+            {limpar && (
+              <li>
+                <Link href={limpar} className="px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                  Limpar tudo
+                </Link>
+              </li>
+            )}
+          </ul>
+        )}
       </div>
-      {ativos.length > 0 && (
-        <ul aria-label="Filtros ligados" className="flex flex-wrap items-center gap-1.5 text-xs">
-          {ativos.map((a) => (
-            <li key={a.chave}>
-              <Link
-                href={comFiltros(caminho, filtros, a.mudanca, hoje)}
-                className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 hover:bg-secondary"
-                aria-label={`Tirar o filtro ${a.rotulo}`}
-              >
-                {a.rotulo}
-                <X className="size-3" aria-hidden />
-              </Link>
-            </li>
-          ))}
-          {limpar && (
-            <li>
-              <Link href={limpar} className="px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                Limpar tudo
-              </Link>
-            </li>
-          )}
-        </ul>
-      )}
       {/* Os totais do que está na tabela: do banco, ou da etapa escolhida (somada sobre as contas que o banco devolveu). */}
       <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
         {filtros.aprovacao ? (
@@ -295,6 +378,7 @@ async function TabelaDoFiltro(props: DaPagina) {
         rotuloPessoa={t.pessoa}
         envio={envio}
         podeAprovar={podeAprovar}
+        opcoesDoHub={opcoesDoHub}
         limparFiltros={limpar}
       />
     </section>
@@ -322,18 +406,23 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {natureza === "pagar"
-              ? "Do ProDoctor. A conta em aberto é aprovada aqui antes de ir ao Omie."
-              : "Do ProDoctor. A conta vai ao Omie sem aprovação."}{" "}
-            {periodoEmTexto(filtros, t.efetivacao)}
-          </p>
-        </div>
+      <header>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {natureza === "pagar"
+            ? "Do ProDoctor e lançadas no Hub. A conta em aberto é aprovada aqui antes de ir ao Omie."
+            : "Do ProDoctor. A conta vai ao Omie sem aprovação."}{" "}
+          {periodoEmTexto(filtros, t.efetivacao)}
+        </p>
+      </header>
+
+      {/* Unidade à esquerda; ações e o mês à direita (22/12/2026). Contas não compara meses: o "comparar com" fica fora. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AbasDeUnidade hoje={hoje} />
         <div className="flex flex-wrap items-center gap-2">
-          <ControleDePeriodo hoje={hoje} />
+          <Suspense fallback={null}>
+            <BotaoDeNovaConta natureza={natureza} hoje={hoje} />
+          </Suspense>
           {/* Um download comum: a rota confere o acesso e lê os mesmos filtros do endereço. */}
           <a
             href={`/contas/${natureza}/exportar${busca ? `?${busca}` : ""}`}
@@ -343,10 +432,9 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
             <Download aria-hidden />
             Exportar
           </a>
+          <ControleDePeriodo hoje={hoje} />
         </div>
-      </header>
-
-      <AbasDeUnidade hoje={hoje} />
+      </div>
 
       <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
         <TabelaDoFiltro {...props} />

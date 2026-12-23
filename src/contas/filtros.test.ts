@@ -5,7 +5,7 @@ const hoje = "2026-11-26";
 const padrao: FiltrosDeContas = {
   mes: "2026-11",
   comparar: "2026-10",
-  aba: "stella",
+  aba: "todas",
   de: "2026-11-01",
   ate: "2026-11-30",
   tipoDeData: "vencimento",
@@ -17,7 +17,7 @@ const padrao: FiltrosDeContas = {
 };
 
 describe("lerFiltros", () => {
-  it("endereço vazio: aba Stella Central, este mês, por vencimento, sem outros filtros", () => {
+  it("endereço vazio: aba Todas, este mês, por vencimento, sem outros filtros", () => {
     expect(lerFiltros({}, hoje)).toEqual(padrao);
   });
 
@@ -54,7 +54,7 @@ describe("lerFiltros", () => {
   });
 
   it("valor inválido cai no padrão, campo a campo", () => {
-    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   ", fila: "todas" }, hoje)).toEqual(padrao);
+    expect(lerFiltros({ aba: "tni", data: "pagamento", fornecedor: "   ", fila: "stella" }, hoje)).toEqual(padrao);
   });
 
   it("um dia só: de e até iguais", () => {
@@ -84,8 +84,8 @@ describe("lerFiltros", () => {
   });
 
   it("com o mesmo parâmetro repetido num campo de valor único, vale o primeiro", () => {
-    expect(lerFiltros({ aba: ["todas", "sabin"], fornecedor: ["Unimed", "Outro"] }, hoje)).toMatchObject({
-      aba: "todas",
+    expect(lerFiltros({ aba: ["stella", "sabin"], fornecedor: ["Unimed", "Outro"] }, hoje)).toMatchObject({
+      aba: "stella",
       fornecedor: "Unimed",
     });
   });
@@ -123,8 +123,8 @@ describe("lerFiltros", () => {
   });
 
   it("aceita URLSearchParams", () => {
-    const busca = new URLSearchParams("aba=todas&situacao=aberta&situacao=vencida");
-    expect(lerFiltros(busca, hoje)).toMatchObject({ aba: "todas", situacoes: ["aberta", "vencida"] });
+    const busca = new URLSearchParams("aba=stella&situacao=aberta&situacao=vencida");
+    expect(lerFiltros(busca, hoje)).toMatchObject({ aba: "stella", situacoes: ["aberta", "vencida"] });
   });
 });
 
@@ -134,8 +134,8 @@ describe("filtrosParaBusca", () => {
   });
 
   it("só escreve o que difere do padrão", () => {
-    expect(filtrosParaBusca({ ...padrao, aba: "todas", categorias: ["imposto", "pessoal"] }, hoje)).toBe(
-      "aba=todas&categoria=imposto&categoria=pessoal",
+    expect(filtrosParaBusca({ ...padrao, aba: "stella", categorias: ["imposto", "pessoal"] }, hoje)).toBe(
+      "aba=stella&categoria=imposto&categoria=pessoal",
     );
   });
 
@@ -189,7 +189,7 @@ describe("filtrosLigados", () => {
   });
 
   it("a aba e o mês do controle comum não são filtros do painel", () => {
-    expect(filtrosLigados({ ...padrao, aba: "todas" })).toBe(0);
+    expect(filtrosLigados({ ...padrao, aba: "stella" })).toBe(0);
     expect(filtrosLigados({ ...padrao, mes: "2026-08", comparar: "2026-07", de: "2026-08-01", ate: "2026-08-31" })).toBe(0);
   });
 });

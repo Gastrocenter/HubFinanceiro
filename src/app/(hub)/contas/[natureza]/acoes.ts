@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { lerContaDoHub, lerContaNova } from "@/contas/conta-do-hub";
 
 /**
  * Aprovar e devolver contas a pagar no Hub (decidido com o usuário em 21/12/2026): a conta a pagar em aberto só vai ao
@@ -11,8 +12,8 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
  * O banco relê cada título, recusa se o valor não é o que a pessoa viu, guarda a origem aprovada e grava a auditoria.
  */
 
-/** A chave do título de uma conta do ProDoctor (`titulos_do_omie`). */
-const CHAVE_DE_CONTA = /^PD-[A-Z0-9_]+-\d+-\d+$/;
+/** A chave do título de uma conta (`titulos_do_omie`): do ProDoctor, ou do Hub (PD-HUB-HUB-<número>, issue 52). */
+const CHAVE_DE_CONTA = /^PD-[A-Z0-9_]+-(\d+|HUB)-\d+$/;
 const VALOR = /^-?\d+(\.\d{1,2})?$/;
 /** O mesmo limite do banco (`registrar_aprovacoes_omie`). */
 const MAXIMO_POR_VEZ = 200;
@@ -66,4 +67,51 @@ export async function devolverConta(formulario: FormData): Promise<ResultadoDeAc
   refresh();
   if (gravadas === 0) return sucesso("Já estava devolvida com esse motivo.");
   return sucesso("Conta devolvida, com o motivo na auditoria.");
+}
+
+/**
+ * Conta a pagar lançada no Hub (issue 52, 22/12/2026): conta única ou parcelas. Quem tem `lancar_despesa` lança; o banco
+ * confere o item do plano, divide as parcelas e grava a auditoria. A conta nasce esperando aprovação, e quem lançou não
+ * aprova.
+ */
+const campoDe = (formulario: FormData) => (nome: string) => String(formulario.get(nome) ?? "");
+
+export async function lancarConta(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("lancar_despesa");
+  const lida = lerContaNova(campoDe(formulario));
+  if (!lida.ok) return falha(lida.erro);
+  const { data, error } = await criarClienteAdmin().rpc("lancar_conta_do_hub", { p_usuario: sessao.usuarioId, p_conta: lida.conta });
+  if (error) return falha(error.message);
+  refresh();
+  const n = (data ?? []).length;
+  return sucesso(n > 1 ? `${n} parcelas lançadas: esperam aprovação de outra pessoa.` : "Conta lançada: espera aprovação de outra pessoa.");
+}
+
+const lerId = (formulario: FormData) => {
+  const id = String(formulario.get("id") ?? "");
+  return /^\d{1,18}$/.test(id) ? id : null;
+};
+
+/** Editar uma conta (uma parcela) do Hub: só quem lançou, antes da aprovação e do Omie. */
+export async function editarConta(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("lancar_despesa");
+  const id = lerId(formulario);
+  if (!id) return falha("Pedido inválido.");
+  const lida = lerContaDoHub(campoDe(formulario));
+  if (!lida.ok) return falha(lida.erro);
+  const { error } = await criarClienteAdmin().rpc("editar_conta_do_hub", { p_usuario: sessao.usuarioId, p_id: Number(id), p_conta: lida.conta });
+  if (error) return falha(error.message);
+  refresh();
+  return sucesso("Conta alterada, com o antes e o depois na auditoria.");
+}
+
+/** Excluir uma conta do Hub que nunca foi ao Omie: exclusão de verdade, com o que ela era na auditoria. */
+export async function excluirConta(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("lancar_despesa");
+  const id = lerId(formulario);
+  if (!id) return falha("Pedido inválido.");
+  const { error } = await criarClienteAdmin().rpc("excluir_conta_do_hub", { p_usuario: sessao.usuarioId, p_id: Number(id) });
+  if (error) return falha(error.message);
+  refresh();
+  return sucesso("Conta excluída. O que ela era ficou na auditoria.");
 }

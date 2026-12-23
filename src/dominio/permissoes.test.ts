@@ -12,6 +12,10 @@ describe("temPermissao", () => {
     expect(temPermissao(["admin"], "pagar_despesa")).toBe(false);
   });
 
+  it("admin também lança conta a pagar no Hub (22/12/2026, issue 52); quem lançou não aprova a própria conta no banco", () => {
+    expect(temPermissao(["admin"], "lancar_despesa")).toBe(true);
+  });
+
   it("financeiro lança e paga despesa, mas não aprova (D8: quem aprova não é quem paga)", () => {
     expect(temPermissao(["financeiro"], "lancar_despesa")).toBe(true);
     expect(temPermissao(["financeiro"], "pagar_despesa")).toBe(true);

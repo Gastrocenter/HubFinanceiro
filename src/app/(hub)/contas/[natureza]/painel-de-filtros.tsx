@@ -28,8 +28,11 @@ const ROTULO_DO_ATALHO: Record<AtalhoDePeriodo, string> = {
   "mes-passado": "Mês passado",
 };
 
-/** Painel lateral de filtros (D-6). Só escreve no endereço ao aplicar: a página relê tudo do servidor. */
-export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, categorias }: {
+/**
+ * Painel lateral de filtros (D-6). Só escreve no endereço ao aplicar: a página relê tudo do servidor.
+ * `atalhos` são o prazo e a etapa da fila (links do servidor): valem na hora e fecham o painel.
+ */
+export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, categorias, atalhos }: {
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
@@ -38,6 +41,7 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
   rotuloEfetivada: string;
   rotuloPessoa: string;
   categorias: { slug: string; nome: string }[];
+  atalhos?: React.ReactNode;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -79,6 +83,18 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4">
+          {atalhos && (
+            // Um clique num link do prazo ou da etapa já muda o endereço: o painel fecha junto.
+            <div
+              className="flex flex-col gap-6 border-b pb-6"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("a")) setAberto(false);
+              }}
+            >
+              {atalhos}
+            </div>
+          )}
+
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">Período</legend>
             <div className="flex flex-wrap gap-1.5">

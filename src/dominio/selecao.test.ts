@@ -13,8 +13,8 @@ describe("hojeEmSaoPaulo", () => {
 
 
 describe("lerSelecao", () => {
-  it("endereço vazio: mês corrente, comparado com o anterior, na aba Stella Central", () => {
-    expect(lerSelecao({}, hoje)).toEqual({ mes: "2026-11", comparar: "2026-10", aba: "stella" });
+  it("endereço vazio: mês corrente, comparado com o anterior, na aba Todas", () => {
+    expect(lerSelecao({}, hoje)).toEqual({ mes: "2026-11", comparar: "2026-10", aba: "todas" });
   });
 
   it("o mês corrente é o de São Paulo: 23h de 31/12 em São Paulo (02h de 1º/1 em UTC) ainda é dezembro", () => {
@@ -22,10 +22,10 @@ describe("lerSelecao", () => {
   });
 
   it("lê mês, comparação e aba do endereço", () => {
-    expect(lerSelecao({ mes: "2026-08", comparar: "2025-12", aba: "todas" }, hoje)).toEqual({
+    expect(lerSelecao({ mes: "2026-08", comparar: "2025-12", aba: "stella" }, hoje)).toEqual({
       mes: "2026-08",
       comparar: "2025-12",
-      aba: "todas",
+      aba: "stella",
     });
   });
 
@@ -37,7 +37,7 @@ describe("lerSelecao", () => {
     expect(lerSelecao({ mes: "2026-13", comparar: "out/2026", aba: "tni" }, hoje)).toEqual({
       mes: "2026-11",
       comparar: "2026-10",
-      aba: "stella",
+      aba: "todas",
     });
     expect(lerSelecao({ mes: "2026-8" }, hoje).mes).toBe("2026-11");
   });
@@ -53,11 +53,11 @@ describe("lerSelecao", () => {
 
 describe("mudarSelecao", () => {
   it("troca a aba e mantém o resto do endereço", () => {
-    expect(mudarSelecao("mes=2026-08&situacao=aberta", { aba: "todas" }, hoje)).toBe("mes=2026-08&situacao=aberta&aba=todas");
+    expect(mudarSelecao("mes=2026-08&situacao=aberta", { aba: "stella" }, hoje)).toBe("mes=2026-08&situacao=aberta&aba=stella");
   });
 
   it("o padrão sai do endereço", () => {
-    expect(mudarSelecao("mes=2026-08&aba=todas", { mes: "2026-11", aba: "stella" }, hoje)).toBe("");
+    expect(mudarSelecao("mes=2026-08&aba=stella", { mes: "2026-11", aba: "todas" }, hoje)).toBe("");
   });
 
   it("trocar o mês tira o período de / até, que valia dentro do mês anterior", () => {
@@ -76,7 +76,7 @@ describe("mudarSelecao", () => {
 
 describe("levarSelecao", () => {
   it("leva mês, comparação e aba do endereço atual para o link de outra tela", () => {
-    expect(levarSelecao("/repasses", "mes=2026-08&aba=todas&situacao=aberta&categoria=imposto")).toBe("/repasses?mes=2026-08&aba=todas");
+    expect(levarSelecao("/repasses", "mes=2026-08&aba=stella&situacao=aberta&categoria=imposto")).toBe("/repasses?mes=2026-08&aba=stella");
   });
 
   it("não mexe no que o link já traz", () => {
@@ -91,14 +91,14 @@ describe("levarSelecao", () => {
 
 describe("mesesDoControle", () => {
   it("o período oferece os 12 meses anteriores ao corrente, o corrente e os 2 seguintes, do mais novo ao mais velho", () => {
-    const { periodo } = mesesDoControle({ mes: "2026-11", comparar: "2026-10", aba: "stella" }, hoje);
+    const { periodo } = mesesDoControle({ mes: "2026-11", comparar: "2026-10", aba: "todas" }, hoje);
     expect(periodo).toHaveLength(15);
     expect(periodo.slice(0, 3)).toEqual(["2027-01", "2026-12", "2026-11"]);
     expect(periodo.at(-1)).toBe("2025-11");
   });
 
   it("um mês escolhido fora da lista entra nela, e a comparação nunca oferece o próprio mês", () => {
-    const { periodo, comparar } = mesesDoControle({ mes: "2024-03", comparar: "2023-01", aba: "stella" }, hoje);
+    const { periodo, comparar } = mesesDoControle({ mes: "2024-03", comparar: "2023-01", aba: "todas" }, hoje);
     expect(periodo).toContain("2024-03");
     expect(comparar).toContain("2023-01");
     expect(comparar).not.toContain("2024-03");

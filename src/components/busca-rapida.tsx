@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Bell, LayoutDashboard, LogOut, Search, Settings }  from "lucide-react";
+import { Bell, Building2, FileText, LayoutDashboard, Loader2, LogOut, Search, Settings, Stethoscope, Users } from "lucide-react";
+import { buscarNoHub } from "@/app/(hub)/acoes-da-busca";
+import { textoDaBusca, type GrupoDeAchados } from "@/dominio/busca-no-hub";
 import { sair } from "@/app/login/acoes";
 import { itemAtivo, type GrupoDaBusca } from "@/dominio/menu";
 import { cn } from "cn";
@@ -40,7 +42,21 @@ const REDONDOS = [
   { href: "/cadastros", rotulo: "Cadastros", Icone: Settings },
 ];
 
-/** Busca rápida (⌘K / Ctrl K): pula para qualquer tela ou atalho que o perfil pode abrir. */
+/** O ícone de cada grupo de dados achados. */
+const ICONE_DO_GRUPO: Record<string, typeof Search> = {
+  Profissionais: Stethoscope,
+  Convênios: Building2,
+  "Fornecedores e clientes": Users,
+  Contas: FileText,
+};
+
+/** Espera a pessoa parar de digitar antes de perguntar ao servidor. */
+const ESPERA_AO_DIGITAR = 250;
+
+/**
+ * Busca rápida (⌘K / Ctrl K): pula para qualquer tela ou atalho que o perfil pode abrir e, desde 22/12/2026, acha
+ * os dados do Hub (profissionais, convênios, fornecedores e clientes, contas) pelo servidor.
+ */
 export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
   const [aberta, setAberta] = useState(false);
   const [, iniciar] = useTransition();
@@ -53,6 +69,38 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
   const escopos = ESCOPOS.filter((e) => permitidas.has(e.href));
   const redondos = REDONDOS.filter((r) => permitidas.has(r.href));
   const ativo = itemAtivo(caminho, escopos.map((e) => e.href));
+  const [texto, setTexto] = useState("");
+  const [achados, setAchados] = useState<GrupoDeAchados[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  const pedido = useRef(0);
+
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Cada tecla cancela a pergunta anterior; só a resposta do último texto vale.
+  const aoDigitar = (valor: string) => {
+    setTexto(valor);
+    clearTimeout(espera.current);
+    const meu = ++pedido.current;
+    const termo = textoDaBusca(valor);
+    if (!termo) {
+      setAchados([]);
+      setBuscando(false);
+      return;
+    }
+    setBuscando(true);
+    espera.current = setTimeout(() => {
+      buscarNoHub(termo)
+        .then((grupos) => {
+          if (pedido.current === meu) setAchados(grupos);
+        })
+        .catch(() => {
+          if (pedido.current === meu) setAchados([]);
+        })
+        .finally(() => {
+          if (pedido.current === meu) setBuscando(false);
+        });
+    }, ESPERA_AO_DIGITAR);
+  };
 
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -65,8 +113,13 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
     return () => document.removeEventListener("keydown", aoTeclar);
   }, []);
 
+  const abrirOuFechar = (v: boolean) => {
+    setAberta(v);
+    if (!v) aoDigitar("");
+  };
+
   const ir = (href: string) => {
-    setAberta(false);
+    abrirOuFechar(false);
     // Mês, comparação e aba acompanham a navegação entre telas (issue 12).
     router.push(levarSelecao(href, atual));
   };
@@ -84,7 +137,7 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
           aria-keyshortcuts={ehMac ? "Meta+K" : "Control+K"}
         >
           <Search className="size-4 shrink-0 sm:hidden" aria-hidden />
-          <span className="truncate">Buscar tela…</span>
+          <span className="truncate">Buscar no Hub…</span>
           <KbdGroup className="ml-auto hidden sm:inline-flex" aria-hidden>
             <Kbd>{ehMac ? "⌘" : "Ctrl"}</Kbd>
             <Kbd>K</Kbd>
@@ -125,10 +178,33 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
         ))}
       </div>
 
-      <CommandDialog open={aberta} onOpenChange={setAberta}>
-        <CommandInput placeholder="Para onde você quer ir?" />
+      <CommandDialog open={aberta} onOpenChange={abrirOuFechar}>
+        <CommandInput placeholder="Telas, médicos, convênios, fornecedores, contas…" value={texto} onValueChange={aoDigitar} />
         <CommandList>
-          <CommandEmpty>Nenhuma tela com esse nome.</CommandEmpty>
+          <CommandEmpty>{buscando ? "Buscando…" : "Nada encontrado."}</CommandEmpty>
+          {/* Os dados achados vêm primeiro: as palavras deles levam o próprio texto digitado, para o filtro da lista não os esconder. */}
+          {achados.map((g) => {
+            const Icone = ICONE_DO_GRUPO[g.titulo] ?? Search;
+            return (
+              <CommandGroup key={g.titulo} heading={g.titulo}>
+                {g.achados.map((a) => (
+                  <CommandItem key={a.chave} value={a.chave} keywords={[texto, a.rotulo]} onSelect={() => ir(a.href)}>
+                    <Icone aria-hidden />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{a.rotulo}</span>
+                      <span className="truncate text-xs text-muted-foreground">{a.detalhe}</span>
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            );
+          })}
+          {buscando && achados.length === 0 && textoDaBusca(texto) && (
+            <p className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground" role="status">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              Buscando nos dados do Hub…
+            </p>
+          )}
           {grupos.map((g) => (
             <CommandGroup key={g.titulo} heading={g.titulo}>
               {g.destinos.map((d) => {
@@ -148,7 +224,7 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
               value="sair"
               keywords={["sair", "logout", "desconectar"]}
               onSelect={() => {
-                setAberta(false);
+                abrirOuFechar(false);
                 iniciar(() => sair());
               }}
             >

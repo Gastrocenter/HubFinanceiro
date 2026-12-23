@@ -21,7 +21,10 @@ export type Acao =
 
 const PERMISSOES: Record<Perfil, readonly Acao[]> = {
   admin: ["acessar_painel", "gerenciar_usuarios", "ver_auditoria", "revisar_cadastros", "ver_receita", "ver_repasse",
-    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie", "enviar_omie", "aprovar_despesa"],
+    "ver_conferencia", "resolver_pendencia", "ver_contas", "preparar_omie", "enviar_omie", "aprovar_despesa",
+    // Decidido com o usuário em 22/12/2026 (issue 52): o admin também lança conta a pagar no Hub. Quem lançou não aprova
+    // a própria conta (o banco recusa, `registrar_aprovacoes_omie`).
+    "lancar_despesa"],
   financeiro: ["acessar_painel", "lancar_despesa", "pagar_despesa", "revisar_cadastros", "ver_receita", "ver_repasse",
     "ver_conferencia", "resolver_pendencia", "ver_contas", "enviar_omie"],
   aprovador: ["acessar_painel", "aprovar_despesa", "ver_receita", "ver_repasse", "ver_conferencia", "ver_contas"],

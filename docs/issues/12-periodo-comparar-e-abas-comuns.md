@@ -35,3 +35,8 @@ Decisões tomadas na implementação:
 - Na aba Albert Sabin dos repasses, o aviso cobre também a seção "A repassar".
 - **A comparação ainda não muda nenhum número.** Ela é lida, levada entre as telas e mostrada no controle; o efeito chega com as issues 15 e 16.
 - O menu, a busca rápida e a trilha levam mês, comparação e aba para a próxima tela.
+
+### 22/12/2026 — aba Todas primeiro e comparação só no Dashboard
+Pedido do usuário, em 22/12/2026:
+- As abas passam a ser **Todas | Stella Central | Sabin**, e toda tela abre em **Todas**. O padrão que não vai para o endereço agora é Todas. Um link antigo com `aba=stella` continua abrindo em Stella Central.
+- O "comparar com" só aparece no **Dashboard**, a única tela cujos números usam a comparação. As outras telas mostram só o mês.

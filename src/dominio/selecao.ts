@@ -4,7 +4,8 @@
  * padrão, campo a campo; o padrão não é escrito no endereço.
  */
 
-export const ABAS = ["stella", "sabin", "todas"] as const;
+// Todas vem primeiro e é a aba com que toda tela abre (22/12/2026); antes abria em Stella Central (issue 12).
+export const ABAS = ["todas", "stella", "sabin"] as const;
 export type Aba = (typeof ABAS)[number];
 
 /** "AAAA-MM". */
@@ -15,7 +16,7 @@ export type Selecao = { mes: Mes; comparar: Mes; aba: Aba };
 /** O que o Next entrega em `searchParams`, ou um `URLSearchParams`. */
 export type Busca = Record<string, string | string[] | undefined> | URLSearchParams;
 
-export const ABA_PADRAO: Aba = "stella";
+export const ABA_PADRAO: Aba = "todas";
 export const ROTULO_DA_ABA: Record<Aba, string> = { stella: "Stella Central", sabin: "Sabin", todas: "Todas" };
 const CHAVES = ["mes", "comparar", "aba"] as const;
 

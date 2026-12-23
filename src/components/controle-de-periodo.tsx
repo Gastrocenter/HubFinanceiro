@@ -58,9 +58,9 @@ function ListaDeMeses({ rotulo, valor, meses, aoEscolher, children }: {
 
 /**
  * Controle comum "Período · comparar com" (issue 12). Mora no endereço e acompanha a navegação entre telas
- * (o menu e a busca rápida levam a seleção junto).
+ * (o menu e a busca rápida levam a seleção junto). O "comparar com" só aparece com `comparar` (hoje, só no Dashboard, a única tela que compara meses).
  */
-export function ControleDePeriodo({ hoje, className }: { hoje: string; className?: string }) {
+export function ControleDePeriodo({ hoje, className, comparar = false }: { hoje: string; className?: string; comparar?: boolean }) {
   const router = useRouter();
   const { selecao, link } = useSelecao(hoje);
   const corrente = mesDe(hoje);
@@ -88,22 +88,24 @@ export function ControleDePeriodo({ hoje, className }: { hoje: string; className
         </Button>
       </div>
 
-      <ListaDeMeses
-        rotulo="Comparar com"
-        valor={selecao.comparar}
-        meses={paraComparar}
-        aoEscolher={(comparar) => router.push(link({ comparar }))}
-      >
-        <Button variant="ghost" size="sm" className="text-muted-foreground tabular-nums">
-          comparar com {rotuloDoMes(selecao.comparar)}
-          <ChevronDown data-icon="inline-end" />
-        </Button>
-      </ListaDeMeses>
+      {comparar && (
+        <ListaDeMeses
+          rotulo="Comparar com"
+          valor={selecao.comparar}
+          meses={paraComparar}
+          aoEscolher={(mes) => router.push(link({ comparar: mes }))}
+        >
+          <Button variant="ghost" size="sm" className="text-muted-foreground tabular-nums">
+            comparar com {rotuloDoMes(selecao.comparar)}
+            <ChevronDown data-icon="inline-end" />
+          </Button>
+        </ListaDeMeses>
+      )}
     </div>
   );
 }
 
-/** Abas de unidade comuns (issue 12): Stella Central (com a TNI), Albert Sabin e Todas. Trocar mantém o resto. */
+/** Abas de unidade comuns (issue 12): Todas, Stella Central (com a TNI) e Albert Sabin. Trocar mantém o resto. */
 export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: string }) {
   const { selecao, link } = useSelecao(hoje);
   return (

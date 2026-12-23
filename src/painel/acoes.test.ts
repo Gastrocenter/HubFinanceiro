@@ -35,7 +35,7 @@ describe("fimDaSemana e colunaDaConta: datas de borda (fuso de São Paulo já ap
 
 describe("distribuirAcoes (issue 19)", () => {
   const hoje = "2026-11-30";
-  const base = { hoje, aba: "todas" as const, corte: "5000" };
+  const base = { hoje, aba: "sabin" as const, corte: "5000" };
 
   it("agrupa as contas por natureza, coluna e mês do vencimento, com total exato e as maiores categorias", () => {
     const q = distribuirAcoes({
@@ -64,9 +64,9 @@ describe("distribuirAcoes (issue 19)", () => {
         conta({ vencimento: "2026-12-02" }),
       ],
     });
-    expect(q.vencido[0].href).toBe("/contas/pagar?aba=todas&situacao=vencida");
-    expect(q.hoje[0].href).toBe("/contas/pagar?aba=todas&de=2026-11-30&ate=2026-11-30&situacao=aberta");
-    expect(q.semana[0].href).toBe("/contas/pagar?mes=2026-12&aba=todas&de=2026-12-01&ate=2026-12-06&situacao=aberta");
+    expect(q.vencido[0].href).toBe("/contas/pagar?aba=sabin&situacao=vencida");
+    expect(q.hoje[0].href).toBe("/contas/pagar?aba=sabin&de=2026-11-30&ate=2026-11-30&situacao=aberta");
+    expect(q.semana[0].href).toBe("/contas/pagar?mes=2026-12&aba=sabin&de=2026-12-01&ate=2026-12-06&situacao=aberta");
   });
 
   it("esta semana que atravessa o mês vira um cartão por mês, cada um com o seu período", () => {
@@ -95,7 +95,7 @@ describe("distribuirAcoes (issue 19)", () => {
       ["2 contas a pagar vencidas em nov/2026", "5010"],
       ["Conta a pagar vencida · Fornecedor Grande", "5000.01"],
     ]);
-    expect(q.vencido[1].href).toBe("/contas/pagar?aba=todas&de=2026-11-10&ate=2026-11-10&situacao=vencida&fornecedor=Fornecedor+Grande");
+    expect(q.vencido[1].href).toBe("/contas/pagar?aba=sabin&de=2026-11-10&ate=2026-11-10&situacao=vencida&fornecedor=Fornecedor+Grande");
     expect(q.vencido[0].acimaDoCorte).toBe(1);
   });
 

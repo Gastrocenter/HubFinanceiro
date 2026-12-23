@@ -5,21 +5,21 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia"]);
   });
 
-  it("restrito só vê o painel e os primeiros passos, e seção sem item some", () => {
+  it("restrito só vê o painel, e seção sem item some", () => {
     const menu = menuPara(["restrito"]);
     expect(menu.map((s) => s.titulo)).toEqual(["Geral"]);
-    expect(hrefs(["restrito"])).toEqual(["/dashboard", "/primeiros-passos"]);
+    expect(hrefs(["restrito"])).toEqual(["/dashboard"]);
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/primeiros-passos", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {

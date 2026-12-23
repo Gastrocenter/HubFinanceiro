@@ -26,6 +26,8 @@ import { podeAprovar as aprovavel, type EstadoDaContaNoOmie } from "@/omie/estad
 import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
 import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
+import { EditarContaDoHub, ExcluirContaDoHub, type OpcoesDaContaDoHub } from "./conta-do-hub";
+import type { ContaDoHub } from "@/contas/conta-do-hub";
 
 export type ContaDaTabela = {
   id: string;
@@ -49,6 +51,8 @@ export type ContaDaTabela = {
   prazo: PrazoDaConta | null;
   /** O estado no Omie, para as ações da linha (issue 51). */
   omie: EstadoDaContaNoOmie;
+  /** Conta lançada no Hub (issue 52): os dados para editar e o que quem olha pode fazer (`mudancasDaContaDoHub`). */
+  doHub: { conta: ContaDoHub; lancadaPorMim: boolean; editar: boolean; excluir: boolean } | null;
 };
 
 type Opcao = { slug: string; nome: string };
@@ -94,9 +98,9 @@ type Envio = { nomeDoApp: Record<string, string>; appsLigados: string[] };
 /** O envio aceita até 100 títulos de cada vez (`MAXIMO_POR_ENVIO`); uma conta é no máximo um título. */
 const MAXIMO_POR_ENVIO = 100;
 
-/** A conta que espera aprovação, pronta para os botões de aprovar e devolver. */
+/** A conta que espera aprovação, pronta para os botões de aprovar e devolver. Quem lançou a conta não a aprova (ADR-0008). */
 const paraAprovar = (conta: ContaDaTabela): ContaParaAprovar | null =>
-  aprovavel(conta.omie) ? { chave: conta.omie.chave, valor: conta.omie.valor, pessoa: conta.pessoa } : null;
+  aprovavel(conta.omie) && !conta.doHub?.lancadaPorMim ? { chave: conta.omie.chave, valor: conta.omie.valor, pessoa: conta.pessoa } : null;
 
 /** A conta pode ir ao Omie agora: pronta, com erro ou mudou, de um app com o envio ligado. */
 function enviavel(conta: ContaDaTabela, envio: Envio | undefined): boolean {
@@ -124,14 +128,19 @@ function EtapaDaConta({ etapa }: { etapa: Etapa }) {
  * olha, e o menu "⋯" com o resto (Devolver, Excluir ou cancelar no Omie). Nada aparece só no hover: teclado e toque usam
  * os mesmos botões.
  */
-function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envio?: Envio; podeAprovar: boolean }) {
-  const [dialogo, setDialogo] = useState<"devolver" | "cancelar" | null>(null);
+function AcaoDaConta({ conta, envio, podeAprovar, opcoesDoHub }: {
+  conta: ContaDaTabela; envio?: Envio; podeAprovar: boolean; opcoesDoHub?: OpcoesDaContaDoHub;
+}) {
+  const [dialogo, setDialogo] = useState<"devolver" | "cancelar" | "editar" | "excluir" | null>(null);
   const e = conta.omie;
   const aprovar = podeAprovar ? paraAprovar(conta) : null;
   const enviar = enviavel(conta, envio);
   const comprovante = e.estado === "enviada" && e.chave && e.pagoEm ? e.chave : null;
   const devolver = aprovar && e.estado === "esperando" ? aprovar : null;
   const cancelar = enviar && e.estado === "mudou" ? e.chave : null;
+  const editar = conta.doHub?.editar && opcoesDoHub ? conta.doHub.conta : null;
+  const excluir = Boolean(conta.doHub?.excluir);
+  const menu = Boolean(devolver || cancelar || editar || excluir);
   const descricao = `${conta.pessoa}, ${formatarReais(conta.valor)}`;
 
   const principal = aprovar ? (
@@ -155,11 +164,11 @@ function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envi
     </a>
   ) : null;
 
-  if (!principal && !devolver && !cancelar) return null;
+  if (!principal && !menu) return null;
   return (
     <span className="flex items-center justify-end gap-1">
       {principal}
-      {(devolver || cancelar) && (
+      {menu && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-8" aria-label={`Mais ações para ${descricao}`}>
@@ -167,6 +176,12 @@ function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envi
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {editar && <DropdownMenuItem onSelect={() => setDialogo("editar")}>Editar…</DropdownMenuItem>}
+            {excluir && (
+              <DropdownMenuItem variant="destructive" onSelect={() => setDialogo("excluir")}>
+                Excluir…
+              </DropdownMenuItem>
+            )}
             {devolver && <DropdownMenuItem onSelect={() => setDialogo("devolver")}>Devolver…</DropdownMenuItem>}
             {cancelar && (
               <DropdownMenuItem variant="destructive" onSelect={() => setDialogo("cancelar")}>
@@ -175,6 +190,26 @@ function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envi
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {editar && opcoesDoHub && (
+        <EditarContaDoHub
+          id={conta.id}
+          conta={editar}
+          numero={conta.numero}
+          opcoes={opcoesDoHub}
+          aberto={dialogo === "editar"}
+          setAberto={(v) => setDialogo(v ? "editar" : null)}
+        />
+      )}
+      {excluir && (
+        <ExcluirContaDoHub
+          id={conta.id}
+          numero={conta.numero}
+          pessoa={conta.pessoa}
+          valor={conta.valor}
+          aberto={dialogo === "excluir"}
+          setAberto={(v) => setDialogo(v ? "excluir" : null)}
+        />
       )}
       {devolver && <DevolverConta conta={devolver} aberto={dialogo === "devolver"} setAberto={(v) => setDialogo(v ? "devolver" : null)} />}
       {cancelar && (
@@ -187,6 +222,15 @@ function AcaoDaConta({ conta, envio, podeAprovar }: { conta: ContaDaTabela; envi
           setAberto={(v) => setDialogo(v ? "cancelar" : null)}
         />
       )}
+    </span>
+  );
+}
+
+/** A etiqueta da conta lançada no Hub (issue 52), ao lado do fornecedor. */
+function SeloDoHub() {
+  return (
+    <span className="mr-1.5 inline-block rounded-md bg-secondary px-1.5 py-px align-[1px] text-[11px] font-semibold text-secondary-foreground">
+      Hub
     </span>
   );
 }
@@ -250,7 +294,7 @@ function BarraDeSelecao({ linhas, limpar, podeAprovar, envio }: {
   );
 }
 
-export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar = false, limparFiltros }: {
+export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar = false, opcoesDoHub, limparFiltros }: {
   contas: ContaDaTabela[];
   natureza: "pagar" | "receber";
   caminho: string;
@@ -263,6 +307,8 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
   envio?: Envio;
   /** Quem tem `aprovar_despesa`, na tela de contas a pagar: aprova na linha ou marcando várias (21/12/2026). */
   podeAprovar?: boolean;
+  /** Quem tem `lancar_despesa`: as opções do formulário para editar as contas que lançou no Hub (issue 52). */
+  opcoesDoHub?: OpcoesDaContaDoHub;
   /** O link sem nenhum filtro, para a tabela vazia; null quando já não há filtro. */
   limparFiltros: string | null;
 }) {
@@ -294,7 +340,12 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       c.accessor("pessoa", {
         meta: { rotulo: rotuloPessoa },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo={rotuloPessoa} />,
-        cell: ({ getValue }) => <span className="line-clamp-2 max-w-64 whitespace-normal">{getValue()}</span>,
+        cell: ({ row }) => (
+          <span className="line-clamp-2 max-w-64 whitespace-normal">
+            {row.original.doHub && <SeloDoHub />}
+            {row.original.pessoa}
+          </span>
+        ),
       }),
       c.accessor("categoria", {
         meta: { rotulo: "Categoria e item" },
@@ -336,11 +387,11 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         id: "acao",
         meta: { rotulo: "Ação", alinhar: "direita" },
         header: () => <span className="sr-only">Ação</span>,
-        cell: ({ row }) => <AcaoDaConta conta={row.original} envio={envio} podeAprovar={podeAprovar} />,
+        cell: ({ row }) => <AcaoDaConta conta={row.original} envio={envio} podeAprovar={podeAprovar} opcoesDoHub={opcoesDoHub} />,
         enableHiding: false,
       }),
     ]);
-  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar]);
+  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar, opcoesDoHub]);
 
   const selecionavel = podeAprovar || Boolean(envio);
   return (
@@ -349,7 +400,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       data={contas}
       getRowId={(l) => l.id}
       selecionavel={selecionavel}
-      podeSelecionar={(l) => (podeAprovar && aprovavel(l.omie)) || enviavel(l, envio)}
+      podeSelecionar={(l) => (podeAprovar && paraAprovar(l) !== null) || enviavel(l, envio)}
       barraDeSelecao={
         selecionavel
           ? (linhas, limpar) => <BarraDeSelecao linhas={linhas} limpar={limpar} podeAprovar={podeAprovar} envio={envio} />
@@ -366,7 +417,10 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       cartao={(l) => (
         <div className="flex flex-col gap-1.5 text-sm">
           <div className="flex items-start justify-between gap-3">
-            <span className="font-medium">{l.pessoa}</span>
+            <span className="font-medium">
+              {l.doHub && <SeloDoHub />}
+              {l.pessoa}
+            </span>
             <span className="shrink-0 font-medium tabular-nums">{formatarReais(l.valor)}</span>
           </div>
           <span className="text-xs text-muted-foreground">

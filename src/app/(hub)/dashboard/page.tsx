@@ -70,7 +70,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           <h1 className="text-[1.7rem] leading-tight font-medium md:text-[2.125rem]">Dashboard</h1>
           <p className="mt-0.5 text-muted-foreground">{saudacao(horaEmSaoPaulo())}. Veja como está o financeiro da clínica.</p>
         </div>
-        {temNumeros && <ControleDePeriodo hoje={hoje} />}
+        {temNumeros && <ControleDePeriodo hoje={hoje} comparar />}
       </header>
 
       {!temNumeros ? (

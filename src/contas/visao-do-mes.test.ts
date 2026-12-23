@@ -5,7 +5,7 @@ import { filtroDoBloco, linkDaConta, linkDoBloco, situacaoDaLinha, vencidosPorMe
 const hoje = "2026-11-26";
 const comFiltrosLigados: FiltrosDeContas = {
   ...lerFiltros({}, hoje),
-  aba: "todas",
+  aba: "sabin",
   de: "2026-11-10",
   ate: "2026-11-12",
   tipoDeData: "efetivacao",
@@ -37,7 +37,7 @@ describe("filtroDoBloco", () => {
   it("o link abre a tabela com esse filtro no endereço", () => {
     const q = busca(linkDoBloco("/contas/pagar", filtroDoBloco(comFiltrosLigados, ["aberta"]), hoje));
     expect(q.getAll("situacao")).toEqual(["aberta"]);
-    expect(q.get("aba")).toBe("todas");
+    expect(q.get("aba")).toBe("sabin");
     expect(q.has("de") || q.has("categoria") || q.has("fornecedor") || q.has("data")).toBe(false);
   });
 });
