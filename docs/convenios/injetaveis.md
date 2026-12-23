@@ -17,6 +17,7 @@ Procedimentos desde dez/2025. "Repasse": como o `valorRepassado` do ProDoctor ve
 
 - **Pacote pré-pago.** No caixa, o valor cheio entra no pagamento. Na competência, entra a cada sessão feita. Fonte: reunião de 14/12/2026 ([issue 50](../issues/50-dre-caixa-e-competencia.md)).
 - **No plano gerencial,** a receita é "Receitas sobre terapia nutricional injetável" (1.2.7, receita não operacional), o repasse é o 2.1.5 e o custo de material e medicamento, o 2.1.6. Fonte: [plano-gerencial.csv](../specs/plano-gerencial.csv).
+- **Até haver o valor por sessão, a competência põe o pacote inteiro no mês do protocolo,** com aviso na tela. Não se divide pelo número de doses. Fonte: Yuri, 23/12/2026 ([issue 50](../issues/50-dre-caixa-e-competencia.md)).
 
 ## O que os dados mostram (lido em 16/12/2026)
 
@@ -29,10 +30,11 @@ São fatos, não regras: confirme com o financeiro antes de transformar em regra
 
 ## Perguntas em aberto
 
-- [ ] Como reconhecer a receita de cada sessão na competência? Proposta da issue 50: ver com a Sabrina se outro relatório do ProDoctor traz o abatimento; se não, dividir o valor do protocolo pelo número de doses.
+- [ ] Algum relatório do ProDoctor traz o abatimento por sessão? (perguntar à Sabrina). Enquanto não houver, o pacote fica no mês do protocolo (regra acima).
 - [ ] A que unidade pertencem os injetáveis?
 - [ ] Como é pago o profissional que aplica? O ProDoctor quase não tem repasse para ele.
 
 ## Histórico
 
 - 16/12/2026 — documento criado com os dados do Hub.
+- 23/12/2026 — na competência, o pacote fica inteiro no mês do protocolo (issue 50).

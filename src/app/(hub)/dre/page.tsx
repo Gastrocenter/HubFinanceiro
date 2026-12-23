@@ -8,11 +8,21 @@ import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { percentual } from "@/dominio/indicadores-financeiros";
 import { arredondarParaCentavos } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
-import { hojeEmSaoPaulo, lerSelecao, paraQuery, primeiro, type Aba, type Busca, type Mes } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, mesDe, paraQuery, primeiro, type Aba, type Busca, type Mes } from "@/dominio/selecao";
 import { compararValores, negarValor, somarValores } from "@/dominio/valor";
 import { exigirAcesso } from "@/lib/sessao";
 import { linkDaConta } from "@/contas/visao-do-mes";
-import { INICIO_DO_DRE, SEM_GRUPO, mediaDosUltimos, mesesDoDre, type Dre } from "@/dre/dre";
+import {
+  INICIO_DO_DRE,
+  MESES_PARA_O_REPASSE_FECHAR,
+  SEM_GRUPO,
+  lerRegime,
+  mediaDosUltimos,
+  mesesDoDre,
+  mesesParciais,
+  type Dre,
+  type Regime,
+} from "@/dre/dre";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
@@ -22,7 +32,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Vazio } from "@/components/vazio";
 import { BotaoImprimir } from "./botao-imprimir";
-import { lerContasDoDre, lerDre } from "./dados";
+import { lerContasDoDre, lerDre, lerProducaoSemRepasse } from "./dados";
 
 const negativo = (v: string) => compararValores(v, "0") < 0;
 
@@ -47,9 +57,10 @@ function Valor({ valor, href, forte }: { valor: string; href?: string; forte?: b
   );
 }
 
-function Tabela({ d, query }: { d: Dre; query: string }) {
+/** Na competência os valores não abrem as contas: o detalhe lista as contas pela data de pagamento, que é o caixa. */
+function Tabela({ d, query, comLinks }: { d: Dre; query: string; comLinks: boolean }) {
   const link = (grupo: string, mes: Mes, item?: string) =>
-    `${comQuery("/dre", trocarParametros(query, { grupo, dmes: mes, item: item ?? null }))}#detalhe`;
+    comLinks ? `${comQuery("/dre", trocarParametros(query, { grupo, dmes: mes, item: item ?? null }))}#detalhe` : undefined;
   return (
     <div className="overflow-x-auto rounded-[20px] bg-card px-1 print:overflow-visible">
       <Table className="min-w-[44rem]">
@@ -169,9 +180,54 @@ async function DetalheDoValor({ detalhe, aba, hoje, query }: { detalhe: Detalhe;
   );
 }
 
-async function Demonstrativo({ mes, aba, hoje, query, detalhe }: { mes: Mes; aba: Aba; hoje: string; query: string; detalhe: Detalhe | null }) {
+/** Caixa ou competência, como links: o regime fica no endereço e vale para a exportação. */
+function SeletorDeRegime({ regime, query }: { regime: Regime; query: string }) {
+  const opcoes: { valor: Regime; rotulo: string }[] = [
+    { valor: "caixa", rotulo: "Caixa" },
+    { valor: "competencia", rotulo: "Competência" },
+  ];
+  return (
+    <nav aria-label="Regime do DRE" className="inline-flex rounded-lg border bg-card p-0.5">
+      {opcoes.map((o) => (
+        <Link
+          key={o.valor}
+          href={comQuery("/dre", trocarParametros(query, { regime: o.valor === "caixa" ? null : o.valor, grupo: null, dmes: null, item: null }))}
+          aria-current={o.valor === regime ? "true" : undefined}
+          scroll={false}
+          className={cn(
+            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+            o.valor === regime ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.rotulo}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+async function Demonstrativo({
+  mes,
+  aba,
+  hoje,
+  query,
+  detalhe,
+  regime,
+}: {
+  mes: Mes;
+  aba: Aba;
+  hoje: string;
+  query: string;
+  detalhe: Detalhe | null;
+  regime: Regime;
+}) {
   const meses = mesesDoDre(mes);
-  const d = await lerDre(aba, meses);
+  const competencia = regime === "competencia";
+  const [d, producao] = await Promise.all([
+    lerDre(aba, meses, regime),
+    competencia && mes >= INICIO_DO_DRE ? lerProducaoSemRepasse(aba, meses) : [],
+  ]);
+  const parciais = mesesParciais(producao, mesDe(hoje));
   const ultimo = meses.at(-1)!;
   const ro = d.receitaOperacional[ultimo];
   const margemPct = percentual(arredondarParaCentavos(d.margemDeContribuicao[ultimo]), arredondarParaCentavos(ro));
@@ -187,13 +243,19 @@ async function Demonstrativo({ mes, aba, hoje, query, detalhe }: { mes: Mes; aba
       />
     );
   }
-  if (vazio) return <Vazio titulo={`Nada pago ou recebido até ${rotuloDoMes(mes)}`} descricao="O DRE soma as contas pagas e recebidas no mês." />;
+  if (vazio) {
+    return competencia ? (
+      <Vazio titulo={`Nada produzido ou lançado até ${rotuloDoMes(mes)}`} descricao="O DRE por competência soma a produção e as contas lançadas no mês." />
+    ) : (
+      <Vazio titulo={`Nada pago ou recebido até ${rotuloDoMes(mes)}`} descricao="O DRE soma as contas pagas e recebidas no mês." />
+    );
+  }
 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <BlocoDoMes fundo="rosa" titulo="Receita operacional" Icone={TrendingUp} valor={formatarReais(ro)}>
-          Recebida em {rotuloDoMes(ultimo)}
+          {competencia ? "Produzida" : "Recebida"} em {rotuloDoMes(ultimo)}
         </BlocoDoMes>
         <BlocoDoMes fundo="azul" titulo="Margem de contribuição" Icone={Scale} valor={formatarReais(d.margemDeContribuicao[ultimo])}>
           {margemPct ? `${margemPct.texto} da receita operacional` : "Sem receita operacional no mês"}
@@ -205,6 +267,29 @@ async function Demonstrativo({ mes, aba, hoje, query, detalhe }: { mes: Mes; aba
           Depois do investimento e da retirada
         </BlocoDoMes>
       </div>
+
+      {parciais.length > 0 && (
+        <Alert variant="atencao" className="print:hidden">
+          <TriangleAlert />
+          <AlertTitle>
+            {parciais.length === 1 ? `${rotuloDoMes(parciais[0].mes)} ainda é parcial` : "Meses ainda parciais"}
+          </AlertTitle>
+          <AlertDescription>
+            <p>
+              O repasse leva até {MESES_PARA_O_REPASSE_FECHAR} meses para fechar depois do atendimento, e o Hub não estima o
+              que falta: o custo variável desses meses ainda vai crescer.
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {parciais.map((p) => (
+                <li key={p.mes}>
+                  {rotuloDoMes(p.mes)}: {p.semRepasse.toLocaleString("pt-BR")} de {p.procedimentos.toLocaleString("pt-BR")}{" "}
+                  procedimentos ainda sem repasse
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {d.itensSemGrupo > 0 && (
         <Alert variant="atencao" className="print:hidden">
@@ -221,14 +306,33 @@ async function Demonstrativo({ mes, aba, hoje, query, detalhe }: { mes: Mes; aba
 
       <section aria-labelledby="titulo-dre" className="flex flex-col gap-3">
         <h2 id="titulo-dre" className="sr-only">Demonstrativo</h2>
-        <Tabela d={d} query={query} />
-        <p className="text-xs text-muted-foreground">
-          Regime de caixa: cada conta entra no mês em que foi paga ou recebida. Transferência entre contas, abertura e
-          fechamento de caixa e transição de sistema ficam fora. Cada valor abre as contas que o somam.
-        </p>
+        <Tabela d={d} query={query} comLinks={!competencia} />
+        {competencia ? (
+          <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+            <li>
+              Regime de competência: a receita é a produção do mês do atendimento (bruto − glosa + recuperado), numa linha
+              só, e o repasse dos honorários médicos entra no mês do atendimento. As outras contas entram no mês em que
+              foram lançadas, pagas ou não.
+            </li>
+            <li>
+              Ficam fora da receita os convênios &quot;Pagto Direto para o Médico&quot;: ainda não está decidido se são
+              receita da clínica. Na Unimed, a produção já é só a parte da clínica; o honorário vai direto ao médico.
+            </li>
+            <li>O pacote de injetáveis entra inteiro no mês do protocolo: a exportação não traz o valor de cada sessão.</li>
+            <li>O repasse da Stella à Sabin fica fora: cada unidade já tem a própria produção.</li>
+            <li>Os valores não abrem as contas aqui; para isso, use o caixa.</li>
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Regime de caixa: cada conta entra no mês em que foi paga ou recebida. Transferência entre contas, abertura e
+            fechamento de caixa e transição de sistema ficam fora. Convênio da Sabin que paga na conta da Stella conta na
+            Stella; o repasse da Stella à Sabin entra nas duas unidades e sai da visão de todas. Cada valor abre as contas
+            que o somam.
+          </p>
+        )}
       </section>
 
-      {detalhe && (
+      {detalhe && !competencia && (
         <Suspense key={`${detalhe.grupo}-${detalhe.item}-${detalhe.mes}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={1} largura="max-w-7xl" />}>
           <DetalheDoValor detalhe={detalhe} aba={aba} hoje={hoje} query={query} />
         </Suspense>
@@ -262,17 +366,20 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const { mes, aba } = lerSelecao(endereco, hoje);
   const query = paraQuery(endereco);
   const meses = mesesDoDre(mes);
+  const regime = lerRegime(primeiro(endereco, "regime"));
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-semibold sm:text-3xl">DRE gerencial</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {meses.length > 1 ? `${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses.at(-1)!)}` : rotuloDoMes(meses[0])}, pela data de
-            pagamento e recebimento, com o plano gerencial da clínica.
+            {meses.length > 1 ? `${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses.at(-1)!)}` : rotuloDoMes(meses[0])},{" "}
+            {regime === "caixa" ? "pela data de pagamento e recebimento" : "pela data do atendimento e do lançamento"}, com o
+            plano gerencial da clínica.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <SeletorDeRegime regime={regime} query={query} />
           <ControleDePeriodo hoje={hoje} />
           <a href={comQuery("/dre/exportar", trocarParametros(query, { grupo: null, dmes: null, item: null }))} className={buttonVariants({ variant: "outline" })} download>
             <Download aria-hidden />
@@ -285,8 +392,8 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <AbasDeUnidade hoje={hoje} />
         <AvisoDeUnidade aba={aba} />
       </div>
-      <Suspense key={`${mes}-${aba}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
-        <Demonstrativo mes={mes} aba={aba} hoje={hoje} query={query} detalhe={lerDetalhe(endereco)} />
+      <Suspense key={`${mes}-${aba}-${regime}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
+        <Demonstrativo mes={mes} aba={aba} hoje={hoje} query={query} detalhe={lerDetalhe(endereco)} regime={regime} />
       </Suspense>
     </div>
   );

@@ -25,6 +25,8 @@ Procedimentos desde dez/2025. "Repasse": como o `valorRepassado` do ProDoctor ve
 - **A margem do convênio usa a parte do médico.** `resumo_do_convenio` desconta o `valor_repassado_medico`, receba o médico da clínica ou da Unimed. Fonte: issue 44.
 - **Deflator de produção Unimed** é despesa variável no plano gerencial (código 3.1.10). Fonte: [plano-gerencial.csv](../specs/plano-gerencial.csv).
 - **Envio ao Omie:** um título por médico, por unidade e por mês, com o valor a pagar depois do desconto e do débito anterior. Mês que fecha em débito não vira título. Vence no dia 20 do mês seguinte. Fonte: Yuri, 17/12/2026 ([issue 27](../issues/27-repasse-vira-conta-a-pagar-no-omie.md)). O título só vai depois de aprovado, e volta a esperar aprovação se o ProDoctor mudar o mês. Fonte: decisão de 16/12/2026 ([issue 51](../issues/51-aprovacao-na-linha-e-fim-da-fila-ao-omie.md)).
+- **A produção da Unimed é só a parte da clínica.** O honorário vai da Unimed direto ao médico e não passa pela produção do ProDoctor. Os dados batem: o honorário médico no repasse (R$ 215 mil em set/2026) passa da produção da Unimed no mês (R$ 192 mil). Fonte: Yuri, 23/12/2026 ([issue 50](../issues/50-dre-caixa-e-competencia.md)).
+- **No DRE por competência,** a produção da Unimed entra inteira como receita, e o repasse da Unimed fica fora: nem o honorário (quem paga é a Unimed) nem o desconto negativo (a parte da clínica já está na produção). Fonte: Yuri, 23/12/2026 (issue 50).
 
 ## O que os dados mostram (lido em 16/12/2026)
 
@@ -54,3 +56,4 @@ São fatos, não regras: confirme com o financeiro antes de transformar em regra
 - 14/12/2026 — repasse passa a ser desconto, com débito entre meses (issue 44).
 - 17/12/2026 — débito por unidade e repasse mensal no Omie, vencendo no dia 20 do mês seguinte (issue 27).
 - 17/12/2026 — o repasse só vai ao Omie aprovado, na linha da tabela de repasses (issue 51).
+- 23/12/2026 — a produção da Unimed é só a parte da clínica; DRE por competência sem o repasse da Unimed (issue 50).

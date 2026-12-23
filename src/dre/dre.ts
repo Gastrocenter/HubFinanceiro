@@ -24,6 +24,32 @@ export function mesesDoDre(mes: Mes): Mes[] {
   return meses;
 }
 
+/**
+ * Caixa: cada conta no mês em que foi paga ou recebida (o padrão). Competência (issue 50): a receita e o repasse médico
+ * no mês do atendimento, e as outras contas no mês da inclusão. As regras de cada lado estão em `dre_por_competencia`.
+ */
+export const REGIMES = ["caixa", "competencia"] as const;
+export type Regime = (typeof REGIMES)[number];
+
+/** O regime do endereço (`?regime=`). Qualquer outro valor volta ao caixa. */
+export function lerRegime(valor: string | undefined): Regime {
+  return valor === "competencia" ? "competencia" : "caixa";
+}
+
+/** Quantos meses o repasse leva, na maior parte do valor, para fechar depois do atendimento (dados de 14/12/2026). */
+export const MESES_PARA_O_REPASSE_FECHAR = 3;
+
+/** Os procedimentos de um mês nos convênios em que a clínica paga o médico, e quantos ainda não têm repasse. */
+export type ProducaoSemRepasse = { mes: Mes; procedimentos: number; semRepasse: number };
+
+/**
+ * Os meses da competência ainda parciais: o repasse do atendimento não fechou (menos de três meses até o mês de hoje) e
+ * há procedimento sem repasse. Não se estima o que falta (decisão de 23/12/2026); a tela mostra a quantidade.
+ */
+export function mesesParciais(producao: readonly ProducaoSemRepasse[], mesCorrente: Mes): ProducaoSemRepasse[] {
+  return producao.filter((p) => p.semRepasse > 0 && somarMeses(p.mes, MESES_PARA_O_REPASSE_FECHAR) > mesCorrente);
+}
+
 export type Secao =
   | "receita_operacional"
   | "receita_nao_operacional"

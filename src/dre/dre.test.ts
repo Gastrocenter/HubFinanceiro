@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mediaDosUltimos, mesesDoDre, montarDre, planilhaDoDre, validarTrocaDeGrupo, type GrupoDoDre, type LinhaDoDre } from "./dre";
+import { lerRegime, mediaDosUltimos, mesesDoDre, mesesParciais, montarDre, planilhaDoDre, validarTrocaDeGrupo, type GrupoDoDre, type LinhaDoDre } from "./dre";
 
 const GRUPOS: GrupoDoDre[] = [
   { slug: "receita_operacional", nome: "Receita operacional", secao: "receita_operacional", ordem: 1 },
@@ -111,5 +111,31 @@ describe("validarTrocaDeGrupo", () => {
     expect(validarTrocaDeGrupo({ natureza: "x", item: "Aluguel", grupo: "" }, grupos).ok).toBe(false);
     expect(validarTrocaDeGrupo({ natureza: "pagar", item: "Aluguel (STELLA)", grupo: "" }, grupos).ok).toBe(false);
     expect(validarTrocaDeGrupo({ natureza: "pagar", item: "Aluguel", grupo: "nao_existe" }, grupos).ok).toBe(false);
+  });
+});
+
+describe("lerRegime", () => {
+  it("caixa é o padrão; só 'competencia' troca", () => {
+    expect(lerRegime(undefined)).toBe("caixa");
+    expect(lerRegime("competencia")).toBe("competencia");
+    expect(lerRegime("Competência")).toBe("caixa");
+  });
+});
+
+describe("mesesParciais", () => {
+  const producao = [
+    { mes: "2026-09", procedimentos: 1446, semRepasse: 552 },
+    { mes: "2026-10", procedimentos: 1359, semRepasse: 759 },
+    { mes: "2026-11", procedimentos: 1260, semRepasse: 1044 },
+    { mes: "2026-12", procedimentos: 1072, semRepasse: 0 },
+  ];
+
+  it("parcial é o mês a menos de três meses de hoje, com procedimento sem repasse", () => {
+    // Em dez/2026: setembro já passou dos três meses; outubro e novembro não; dezembro não tem nada pendente.
+    expect(mesesParciais(producao, "2026-12").map((p) => p.mes)).toEqual(["2026-10", "2026-11"]);
+  });
+
+  it("com o tempo, o mês deixa de ser parcial mesmo com procedimento sem repasse (parte nunca gera repasse)", () => {
+    expect(mesesParciais(producao, "2027-02").map((p) => p.mes)).toEqual([]);
   });
 });

@@ -150,6 +150,17 @@ _Avoid_: Atrasado, inadimplência
 **Sobra de caixa**:
 Resultado operacional menos Investimento e Retirada; o último degrau da cascata do resultado.
 
+**DRE por competência**:
+O DRE com a receita (produção líquida) e o repasse dos honorários médicos no mês do atendimento, e as outras contas no mês da inclusão, pagas ou não. O padrão do DRE continua sendo o caixa (pago ou recebido no mês). Sem o "Pagto Direto para o Médico", sem o repasse da Unimed e sem o repasse entre unidades (issue 50, 23/12/2026).
+_Avoid_: DRE contábil
+
+**Repasse entre unidades**:
+O que a Stella Central paga à Albert Sabin no dia 20 do mês seguinte ("Repasse Insumos e Honorários Unidade Sabin") pelos convênios da Sabin que pagaram na Stella (todos, menos o CEDPlan). No DRE de caixa, conta como receita da Sabin e custo da Stella e sai da visão de todas as unidades; na competência, sai de todas as abas. O recebimento do convênio em conta da Stella conta na Stella (issue 50, 23/12/2026).
+_Avoid_: Transferência (que é entre contas e fica fora do resultado)
+
+**Mês parcial (competência)**:
+Mês a menos de três meses de hoje com procedimento ainda sem repasse, nos convênios em que a clínica paga o médico. O DRE mostra quantos faltam e não estima o resto.
+
 **Mês de comparação**:
 Mês contra o qual cada número mostra a variação. Por padrão é o mês anterior ao período; o usuário pode escolher outro.
 

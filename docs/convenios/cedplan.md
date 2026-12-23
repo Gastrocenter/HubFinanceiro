@@ -1,6 +1,6 @@
 # CEDPlan
 
-Última revisão: 16/12/2026
+Última revisão: 23/12/2026
 
 ## Cadastros no ProDoctor
 
@@ -13,7 +13,9 @@ Procedimentos desde dez/2025. "Repasse": como o `valorRepassado` do ProDoctor ve
 
 ## Regras confirmadas
 
-Nenhuma regra própria confirmada com o financeiro. Valem as [regras gerais](README.md#regras-gerais).
+- **O CEDPlan da Sabin paga na Filial.** É o único convênio da Albert Sabin que não paga na Stella Central; no DRE, o recebimento dele fica na Sabin. Fonte: Yuri, 23/12/2026 ([issue 50](../issues/50-dre-caixa-e-competencia.md)).
+
+Valem também as [regras gerais](README.md#regras-gerais).
 
 ## O que os dados mostram (lido em 16/12/2026)
 
@@ -29,3 +31,4 @@ Nenhuma.
 ## Histórico
 
 - 16/12/2026 — documento criado com os dados do Hub.
+- 23/12/2026 — regra: o CEDPlan da Sabin paga na Filial (issue 50).

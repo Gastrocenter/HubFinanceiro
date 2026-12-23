@@ -40,7 +40,7 @@ São fatos, não regras: confirme com o financeiro antes de transformar em regra
 
 ## Perguntas em aberto
 
-- [ ] A produção "Pagto Direto para o Médico" é só do médico? A proposta da [issue 50](../issues/50-dre-caixa-e-competencia.md) é não contá-la como receita da clínica.
+- [ ] A produção "Pagto Direto para o Médico" é só do médico? Ainda sem resposta (23/12/2026). Enquanto isso, o DRE por competência ([issue 50](../issues/50-dre-caixa-e-competencia.md)) a deixa fora da receita, com aviso na tela.
 - [ ] Glosa em particular pago no débito é desconto dado ao paciente ou erro de lançamento?
 - [ ] Os cadastros com prefixo z que voltaram a ter produção devem ser reativados ou corrigidos no ProDoctor?
 

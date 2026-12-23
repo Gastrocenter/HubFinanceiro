@@ -20,6 +20,7 @@ Antes de qualquer mudança que mexa com convênio: receita, glosa, repasse, unid
 Valem para todos os convênios, salvo regra própria no documento da operadora.
 
 - **Unidade:** a unidade é a do cadastro do convênio, editável em Cadastros → Convênios. O preenchimento inicial leu o nome ("Unidade Sabin", "U Sabin" e variações vão para a Albert Sabin). Convênio novo sem a marca da Sabin nasce sem unidade e vira pendência. Sem unidade, aparece só na aba Todas. Fonte: [issue 13](../issues/13-unidade-pelo-convenio.md).
+- **Convênio da Sabin pago na Stella:** os convênios da Albert Sabin, exceto o CEDPlan, pagam na Stella Central (Unicred Matriz, Banco do Brasil, Bradesco, Caixa Econômica), que repassa à Sabin no dia 20 do mês seguinte ("Repasse Insumos e Honorários Unidade Sabin"); a filial paga os médicos da Sabin. No DRE, o recebimento de convênio da Sabin em conta que não é da Filial conta na Stella, e o repasse entre unidades entra nas duas abas e sai da aba Todas (no caixa) ou de todas as abas (na competência). Fonte: Yuri, 23/12/2026 ([issue 50](../issues/50-dre-caixa-e-competencia.md)).
 - **Repasse:** o título de repasse é a soma do `valorRepassado` do ProDoctor, por médico e lote, arredondada uma vez. Nos convênios comuns é igual à parte do médico; na Unimed é o desconto. Fonte: [issue 44](../issues/44-desconto-da-unimed-no-repasse.md) e [ADR-0004](../adr/0004-valores-exatos-arredondamento-so-no-titulo.md).
 - **Repasse no Omie:** um título por médico, por unidade e por mês, com o valor a pagar (os lotes do mês, já com os descontos, menos o débito anterior daquela unidade). Débito não vira título. Vence no dia 20 do mês seguinte. Fonte: Yuri, 17/12/2026 ([issue 27](../issues/27-repasse-vira-conta-a-pagar-no-omie.md)). Só vai ao Omie depois de aprovado por quem tem `aprovar_despesa`; a aprovação vale para o valor, os lotes e o recebedor aprovados, e qualquer mudança no ProDoctor pede nova aprovação. Fonte: decisão de 16/12/2026 ([issue 51](../issues/51-aprovacao-na-linha-e-fim-da-fila-ao-omie.md)).
 - **Margem do convênio:** produção menos glosa menos a parte do médico (`valor_repassado_medico`), receba ele da clínica ou do convênio. Fonte: issue 44.
@@ -43,7 +44,7 @@ Os 208 cadastros sem nenhum procedimento nem repasse desde dez/2025 (quase todos
 | Saúde Caixa | [saude-caixa.md](saude-caixa.md) | não |
 | Abertta Saúde | [abertta-saude.md](abertta-saude.md) | não |
 | Cemig Saúde | [cemig-saude.md](cemig-saude.md) | não |
-| CEDPlan | [cedplan.md](cedplan.md) | não |
+| CEDPlan | [cedplan.md](cedplan.md) | sim |
 | Fundaffemg | [fundaffemg.md](fundaffemg.md) | não |
 | Casembrapa | [casembrapa.md](casembrapa.md) | não |
 | Saúde Petrobrás | [saude-petrobras.md](saude-petrobras.md) | não |
