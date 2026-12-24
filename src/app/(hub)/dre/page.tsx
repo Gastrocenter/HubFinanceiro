@@ -25,6 +25,7 @@ import {
 } from "@/dre/dre";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
+import { SeletorDeRegime } from "@/components/seletor-de-regime";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { buttonVariants } from "@/components/ui/button";
@@ -177,32 +178,6 @@ async function DetalheDoValor({ detalhe, aba, hoje, query }: { detalhe: Detalhe;
         </Table>
       </div>
     </section>
-  );
-}
-
-/** Caixa ou competência, como links: o regime fica no endereço e vale para a exportação. */
-function SeletorDeRegime({ regime, query }: { regime: Regime; query: string }) {
-  const opcoes: { valor: Regime; rotulo: string }[] = [
-    { valor: "caixa", rotulo: "Caixa" },
-    { valor: "competencia", rotulo: "Competência" },
-  ];
-  return (
-    <nav aria-label="Regime do DRE" className="inline-flex rounded-lg border bg-card p-0.5">
-      {opcoes.map((o) => (
-        <Link
-          key={o.valor}
-          href={comQuery("/dre", trocarParametros(query, { regime: o.valor === "caixa" ? null : o.valor, grupo: null, dmes: null, item: null }))}
-          aria-current={o.valor === regime ? "true" : undefined}
-          scroll={false}
-          className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-            o.valor === regime ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {o.rotulo}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
@@ -379,7 +354,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <SeletorDeRegime regime={regime} query={query} />
+          <SeletorDeRegime regime={regime} caminho="/dre" query={query} limpar={["grupo", "dmes", "item"]} rotulo="Regime do DRE" />
           <ControleDePeriodo hoje={hoje} />
           <a href={comQuery("/dre/exportar", trocarParametros(query, { grupo: null, dmes: null, item: null }))} className={buttonVariants({ variant: "outline" })} download>
             <Download aria-hidden />

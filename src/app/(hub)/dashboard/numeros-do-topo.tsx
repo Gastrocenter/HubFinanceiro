@@ -6,8 +6,10 @@ import { variacao } from "@/dominio/variacao";
 import { LinhaDeVariacao, avisoDoMes } from "@/components/linha-de-variacao";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinkDaTela, Regime } from "./bloco";
-import { lerIndicadoresDoMes, lerReceitaDoMes, lerResultado, mesCorrente } from "./dados";
-import { linkDasVencidas, linkDoIndicador } from "./links";
+import { TriangleAlert } from "lucide-react";
+import { INICIO_DO_DRE, type Regime as RegimeDoDre } from "@/dre/dre";
+import { lerDreDoIntervalo, lerIndicadoresDoMes, lerMesParcial, lerReceitaDoMes, lerResultado, mesCorrente } from "./dados";
+import { linkDasVencidas, linkDoDre, linkDoIndicador } from "./links";
 
 /** Que número cada perfil vê: cada um confere a permissão da tela dona (issue 54). */
 export type PodeVerNumeros = { receita: boolean; contas: boolean; indicadores: boolean };
@@ -64,25 +66,35 @@ function Numero({
  * - margem de contribuição: a linha do DRE gerencial (caixa);
  * - posição financeira: o resultado previsto, realizado + a receber − a pagar até o fim do mês. O vencido fica fora do
  *   previsto e aparece à parte, como no glossário.
+ * Na competência (issue 50), o resultado do mês passa a ser o resultado antes do investimento do DRE por competência, e
+ * a margem de contribuição sai do mesmo DRE; mês com repasse em aberto ganha o aviso de parcial, com a quantidade.
  */
 export async function NumerosDoTopo({
   selecao,
   query,
   hoje,
+  regime,
   pode,
 }: {
   selecao: Selecao;
   query: string;
   hoje: string;
+  regime: RegimeDoDre;
   pode: PodeVerNumeros;
 }) {
-  const [resultado, resultadoAntes, receita, receitaAntes, indicadores, indicadoresAntes] = await Promise.all([
+  const competencia = regime === "competencia";
+  const dreDe = (mes: string) =>
+    pode.contas && competencia && mes >= INICIO_DO_DRE ? lerDreDoIntervalo(selecao.aba, mes, mes, "competencia") : null;
+  const [resultado, resultadoAntes, receita, receitaAntes, indicadores, indicadoresAntes, dre, dreAntes, parcial] = await Promise.all([
     pode.contas ? lerResultado(selecao.mes, selecao.aba) : null,
     pode.contas ? lerResultado(selecao.comparar, selecao.aba) : null,
     pode.receita ? lerReceitaDoMes(selecao.mes, selecao.aba) : null,
     pode.receita ? lerReceitaDoMes(selecao.comparar, selecao.aba) : null,
-    pode.indicadores ? lerIndicadoresDoMes(selecao.mes, selecao.aba) : null,
-    pode.indicadores ? lerIndicadoresDoMes(selecao.comparar, selecao.aba) : null,
+    pode.indicadores ? lerIndicadoresDoMes(selecao.mes, selecao.aba, regime) : null,
+    pode.indicadores ? lerIndicadoresDoMes(selecao.comparar, selecao.aba, regime) : null,
+    dreDe(selecao.mes),
+    dreDe(selecao.comparar),
+    pode.contas && competencia && selecao.mes >= INICIO_DO_DRE ? lerMesParcial(selecao.mes, selecao.aba) : null,
   ]);
   const mes = rotuloDoMes(selecao.mes);
   const contra = rotuloDoMes(selecao.comparar);
@@ -100,9 +112,20 @@ export async function NumerosDoTopo({
   );
   const comparadoTemContas = resultadoAntes !== null && resultadoAntes.contas > 0;
   const comparadoTemProducao = receitaAntes !== null && receitaAntes.procedimentos > 0;
+  const resultadoCompetencia = dre ? dre.antesDoInvestimento[selecao.mes] : null;
+  const resultadoCompetenciaAntes = dreAntes ? dreAntes.antesDoInvestimento[selecao.comparar] : null;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="flex flex-col gap-3">
+      {parcial && (
+        <p role="status" className="flex gap-2 rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          {mes} ainda é parcial na competência: {parcial.semRepasse.toLocaleString("pt-BR")} de{" "}
+          {parcial.procedimentos.toLocaleString("pt-BR")} procedimentos estão sem repasse. O resultado e a margem vão mudar
+          quando o repasse fechar; o Hub não estima o que falta.
+        </p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {receita && (
         <Numero
           titulo="Faturamento líquido"
@@ -125,7 +148,30 @@ export async function NumerosDoTopo({
         </Numero>
       )}
 
-      {resultado && (
+      {resultado && competencia && (
+        <Numero
+          titulo="Resultado do mês"
+          regime="competência"
+          valor={resultadoCompetencia === null ? "—" : formatarReais(resultadoCompetencia)}
+          variacao={
+            resultadoCompetencia === null
+              ? undefined
+              : linha(
+                  arredondarParaCentavos(resultadoCompetencia),
+                  resultadoCompetenciaAntes === null ? null : arredondarParaCentavos(resultadoCompetenciaAntes),
+                )
+          }
+          link={{ href: linkDoDre(query, regime), rotulo: "Abrir o DRE" }}
+        >
+          <p>
+            {resultadoCompetencia === null
+              ? "O DRE por competência começa em outubro de 2026."
+              : `Produção e repasse médico de ${mes}, e as contas lançadas no mês, antes do investimento`}
+          </p>
+        </Numero>
+      )}
+
+      {resultado && !competencia && (
         <Numero
           titulo="Resultado do mês"
           regime="caixa"
@@ -145,7 +191,7 @@ export async function NumerosDoTopo({
       {indicadores && (
         <Numero
           titulo="Margem de contribuição"
-          regime="caixa"
+          regime={competencia ? "competência" : "caixa"}
           valor={indicadores.percentualDeContribuicao?.texto ?? "—"}
           variacao={
             indicadores.margemDeContribuicao !== null &&
@@ -159,7 +205,7 @@ export async function NumerosDoTopo({
           <p>
             {indicadores.margemDeContribuicao === null
               ? "Ainda sem cálculo neste mês: o DRE gerencial não tem esse mês."
-              : `${formatarCentavos(indicadores.margemDeContribuicao)} sobre a receita recebida, depois dos custos variáveis`}
+              : `${formatarCentavos(indicadores.margemDeContribuicao)} sobre a ${competencia ? "produção líquida" : "receita recebida"}, depois dos custos variáveis`}
           </p>
         </Numero>
       )}
@@ -192,6 +238,7 @@ export async function NumerosDoTopo({
           </p>
         </Numero>
       )}
+      </div>
     </div>
   );
 }

@@ -4,8 +4,10 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarOff, Minus, TriangleA
 import { cn } from "cn";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { levarSelecao, ROTULO_DA_ABA, type Selecao } from "@/dominio/selecao";
+import type { Regime } from "@/dre/dre";
 import {
   CHAVES_DA_LISTA,
+  FONTES_DO_INDICADOR,
   INDICADORES,
   INDICADORES_DO_TOPO,
   tomDaComparacao,
@@ -19,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { lerIndicadoresDoMes, lerTendencia, mesCorrente, MESES_DA_TENDENCIA } from "./dados";
 import { FalhaDoBloco } from "./falha-do-bloco";
 import { GraficoDoIndicador, type PontoDoIndicador } from "./grafico-do-indicador";
+import { linkDoDre } from "./links";
 
 export function IndicadorCarregando() {
   return (
@@ -60,11 +63,21 @@ function comIndicador(query: string, chave: ChaveDoIndicador): string {
  * no endereço (`?indicador=`), então o link compartilhado abre no mesmo indicador. Faturamento e margem já são números
  * do topo (23/12/2026): o cartão abre o detalhe deles aqui, mas a lista não os repete.
  */
-export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: Selecao; query: string; escolhido: ChaveDoIndicador }) {
+export async function IndicadorEmFoco({
+  selecao,
+  query,
+  escolhido,
+  regime,
+}: {
+  selecao: Selecao;
+  query: string;
+  escolhido: ChaveDoIndicador;
+  regime: Regime;
+}) {
   // Só o mês e o comparado: a tendência vem à parte, depois, e só com o que o indicador escolhido usa.
   const [atual, anterior] = await Promise.all([
-    lerIndicadoresDoMes(selecao.mes, selecao.aba),
-    lerIndicadoresDoMes(selecao.comparar, selecao.aba),
+    lerIndicadoresDoMes(selecao.mes, selecao.aba, regime),
+    lerIndicadoresDoMes(selecao.comparar, selecao.aba, regime),
   ]);
 
   if (atual.procedimentos === 0) {
@@ -149,7 +162,7 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
             </p>
           </div>
           <Link
-            href={levarSelecao(indicador.dona.caminho, query)}
+            href={indicador.dona.caminho === "/dre" ? linkDoDre(query, regime) : levarSelecao(indicador.dona.caminho, query)}
             className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
           >
             {indicador.dona.rotulo}
@@ -168,13 +181,20 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
 
         <FalhaDoBloco titulo="a tendência">
           <Suspense fallback={<Skeleton className="h-56 rounded-xl" />}>
-            <Tendencia selecao={selecao} escolhido={escolhido} />
+            <Tendencia selecao={selecao} escolhido={escolhido} regime={regime} />
           </Suspense>
         </FalhaDoBloco>
 
         <div className="rounded-xl bg-muted/60 p-4">
           <h4 className="text-sm font-medium">Como calculamos</h4>
           <p className="mt-1 text-sm text-muted-foreground">{indicador.premissa}</p>
+          {FONTES_DO_INDICADOR[escolhido].includes("dre") && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {regime === "competencia"
+                ? "Pelo DRE por competência: a produção e o repasse médico no mês do atendimento, as outras contas no mês da inclusão."
+                : "Pelo DRE de caixa: cada conta no mês em que foi paga ou recebida."}
+            </p>
+          )}
         </div>
       </article>
     </div>
@@ -185,9 +205,9 @@ export async function IndicadorEmFoco({ selecao, query, escolhido }: { selecao: 
  * A tendência do indicador escolhido nos últimos meses. Carrega depois do resto do bloco e lê só as fontes dele
  * (`lerTendencia`): se demorar ou falhar, a lista e o número do mês já estão na tela.
  */
-async function Tendencia({ selecao, escolhido }: { selecao: Selecao; escolhido: ChaveDoIndicador }) {
+async function Tendencia({ selecao, escolhido, regime }: { selecao: Selecao; escolhido: ChaveDoIndicador; regime: Regime }) {
   const indicador = INDICADORES[escolhido];
-  const tendencia = await lerTendencia(selecao.mes, selecao.aba, escolhido);
+  const tendencia = await lerTendencia(selecao.mes, selecao.aba, escolhido, regime);
   const pontos: PontoDoIndicador[] = tendencia.map(({ mes, indicadores }) => {
     const l = indicador.ler(indicadores);
     // Mês sem produção não tem indicador: buraco na linha, não zero.

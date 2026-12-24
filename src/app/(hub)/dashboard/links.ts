@@ -1,7 +1,8 @@
 import { comFiltros, lerFiltros } from "@/contas/filtros";
 import { periodoDoMes } from "@/contas/periodo";
 import type { Natureza } from "@/contas/consultar-contas";
-import type { Selecao } from "@/dominio/selecao";
+import { levarSelecao, type Selecao } from "@/dominio/selecao";
+import type { Regime } from "@/dre/dre";
 
 /**
  * A tela de contas com o realizado de categorias no mês e na aba da seleção: pagas (ou recebidas) pela data de
@@ -31,4 +32,9 @@ export function linkDoAbertoNoMes(natureza: Natureza, selecao: Selecao, hoje: st
 /** As contas vencidas da natureza, de todos os meses (o recorte "vencidas" da fila de trabalho). */
 export function linkDasVencidas(natureza: Natureza, selecao: Selecao, hoje: string): string {
   return comFiltros(`/contas/${natureza}`, lerFiltros({}, hoje), { ...selecao, fila: "vencidas" }, hoje);
+}
+
+/** O DRE com a seleção do Dashboard e, na competência, o mesmo regime (issue 50). */
+export function linkDoDre(query: string, regime: Regime): string {
+  return levarSelecao(regime === "competencia" ? "/dre?regime=competencia" : "/dre", query);
 }

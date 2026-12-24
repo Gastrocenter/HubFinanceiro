@@ -5,6 +5,8 @@ import { hojeEmSaoPaulo, levarSelecao, lerSelecao, paraQuery, valores, type Busc
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { saudacao } from "@/painel/dashboard";
 import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
+import { lerRegime } from "@/dre/dre";
+import { SeletorDeRegime } from "@/components/seletor-de-regime";
 import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Secao } from "./bloco";
@@ -40,6 +42,7 @@ function Caixa({ children, titulo, altura = "h-80" }: { children: React.ReactNod
  * 4. despesas por categoria;
  * 5. produção por unidade e por profissional;
  * 6. os indicadores gerenciais, um em foco por vez.
+ * O botão Caixa × Competência (issue 50) fica no cabeçalho; caixa é o padrão.
  * Vencimentos não voltam (decisão de 18/12/2026, mantida em 23/12): o vencido aparece só como risco, na posição
  * financeira, e leva para Contas. Cada bloco só aparece para quem abre a tela dona dele. Superfície neutra só aqui.
  */
@@ -58,6 +61,9 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const temIndicadores = contas && receita && repasse;
   const mes = rotuloDoMes(selecao.mes);
   const escolhido = lerIndicadorEscolhido(valores(endereco, "indicador")[0]);
+  // Caixa × Competência (issue 50, decisão de 16/12/2026): muda o resultado do mês, a margem de contribuição e o ponto
+  // de equilíbrio. Entradas e saídas, despesas e posição financeira são caixa por natureza; o faturamento, competência.
+  const regime = lerRegime(valores(endereco, "regime")[0]);
   const temProducao = receita || (selecao.aba === "todas" && (contas || repasse));
 
   return (
@@ -70,6 +76,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         {temNumeros && (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
             <AbasDeUnidade hoje={hoje} />
+            {contas && <SeletorDeRegime regime={regime} caminho="/dashboard" query={query} rotulo="Regime do resultado e das margens" />}
             <ControleDePeriodo hoje={hoje} comparar />
           </div>
         )}
@@ -83,7 +90,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
             <section aria-label={`Números de ${mes}`}>
               <FalhaDoBloco titulo="os números do mês">
                 <Suspense fallback={<NumerosCarregando />}>
-                  <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} pode={{ receita, contas, indicadores: temIndicadores }} />
+                  <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} regime={regime} pode={{ receita, contas, indicadores: temIndicadores }} />
                 </Suspense>
               </FalhaDoBloco>
             </section>
@@ -136,7 +143,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
             >
               <FalhaDoBloco titulo="os indicadores">
                 <Suspense fallback={<IndicadorCarregando />}>
-                  <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} />
+                  <IndicadorEmFoco selecao={selecao} query={query} escolhido={escolhido} regime={regime} />
                 </Suspense>
               </FalhaDoBloco>
             </Secao>

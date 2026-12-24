@@ -66,7 +66,12 @@ O Yuri mandou o DRE de caixa da Sabin na planilha da clínica.
 - As despesas da Sabin têm diferenças pequenas com a planilha (pessoal, administrativas, mat/med, lanches). A regra da conta bancária não as fecha; ficam para conferir com a Sabrina.
 - Só o DRE (e o que lê dele, como os indicadores do Dashboard) usa a regra nova. O resto do painel por unidade continua pela unidade do plano de contas.
 
+## Botão no Dashboard (23/12/2026)
+- O cabeçalho do Dashboard ganhou Caixa × Competência (`?regime=competencia`, mesmo parâmetro do DRE), para quem vê contas. Caixa continua o padrão.
+- Na competência mudam três números: o resultado do mês (o resultado antes do investimento do DRE por competência), a margem de contribuição e o ponto de equilíbrio (com a tendência). Mês parcial ganha o aviso com a quantidade de procedimentos sem repasse.
+- Não mudam: o faturamento (já é competência), entradas e saídas, despesas por categoria e posição financeira (caixa por natureza). Cada número continua com o selo do regime.
+- Os links para o DRE levam o regime. O assistente continua no caixa.
+
 Falta:
-- O botão no Dashboard (decisão de 16/12).
 - Um mês fechado conferido com a Sabrina (critério de aceite).
 - A resposta sobre o "Pagto Direto para o Médico".
