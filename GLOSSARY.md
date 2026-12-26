@@ -13,7 +13,7 @@ Sistema de gestão clínica e fonte operacional dos dados (atendimentos, procedi
 _Avoid_: PD (exceto na chave de idempotência)
 
 **Omie**:
-ERP financeiro/contábil contratado e ainda não usado. Entra depois da validação do Hub como registro do dinheiro: recebe do Hub o que o usuário enviar e devolve a baixa e a conciliação bancária (ADR-0006).
+ERP financeiro/contábil contratado e ainda não usado. Entra depois da validação do Hub como registro do dinheiro: recebe do Hub o que o usuário enviar e devolve a baixa (ADR-0006). O extrato bancário é lido do Omie, e a conciliação é feita no Hub, que a marca de volta no Omie (ADR-0009).
 _Avoid_: ERP
 
 **App do Omie**:
