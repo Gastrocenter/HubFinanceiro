@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { arredondarParaCentavos, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { levarSelecao, type Selecao } from "@/dominio/selecao";
@@ -6,11 +5,12 @@ import { variacao, type Variacao } from "@/dominio/variacao";
 import { avisoDoMes } from "@/components/linha-de-variacao";
 import { cn } from "cn";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LinkDaTela, Regime } from "./bloco";
+import { LinkDaTela } from "./bloco";
+import { InfoDoNumero } from "./info-do-numero";
 import { ArrowDownRight, ArrowUpRight, Equal, FileText, Minus, Percent, Receipt, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
 import { INICIO_DO_DRE, type Regime as RegimeDoDre } from "@/dre/dre";
 import { lerDreDoIntervalo, lerIndicadoresDoMes, lerMesParcial, lerReceitaDoMes, lerResultado, mesCorrente } from "./dados";
-import { linkDasVencidas, linkDoDre, linkDoIndicador } from "./links";
+import { linkDoDre, linkDoIndicador } from "./links";
 
 /** Que número cada perfil vê: cada um confere a permissão da tela dona (issue 54). */
 export type PodeVerNumeros = { receita: boolean; contas: boolean; indicadores: boolean };
@@ -101,19 +101,21 @@ function Numero({
         <h3 className="flex min-w-0 items-center gap-2 font-heading text-base leading-snug font-medium">
           <Icone className="size-[1.125rem] shrink-0" strokeWidth={1.7} aria-hidden />
           <span className="truncate">{titulo}</span>
+          <InfoDoNumero titulo={titulo}>
+            {children}
+            <p className="opacity-75">
+              {regime === "caixa" ? "Caixa: pelo dia do pagamento ou recebimento." : "Competência: pelo mês do procedimento."}
+            </p>
+          </InfoDoNumero>
         </h3>
         {pilula}
       </header>
       <p className="mt-1 font-heading text-[1.75rem] leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums">
         {valor}
       </p>
-      <div className="flex flex-col gap-2 text-sm text-muted-foreground">{children}</div>
-      <footer className="mt-auto flex items-center justify-between gap-2 pt-1">
-        <LinkDaTela href={link.href} className="text-xs">
-          {link.rotulo}
-        </LinkDaTela>
-        <Regime tipo={regime} />
-      </footer>
+      <LinkDaTela href={link.href} className="mt-auto self-start pt-1 text-xs">
+        {link.rotulo}
+      </LinkDaTela>
     </article>
   );
 }
@@ -132,13 +134,11 @@ function Numero({
 export async function NumerosDoTopo({
   selecao,
   query,
-  hoje,
   regime,
   pode,
 }: {
   selecao: Selecao;
   query: string;
-  hoje: string;
   regime: RegimeDoDre;
   pode: PodeVerNumeros;
 }) {
@@ -288,16 +288,10 @@ export async function NumerosDoTopo({
             Previsto até o fim de {mes}: realizado + {formatarReais(resultado.aReceber)} a receber −{" "}
             {formatarReais(resultado.aPagar)} a pagar
           </p>
-          <p className="border-t pt-2 text-xs">
+          <p>
             {/* O vencido não entra no previsto (glossário): é risco, mostrado à parte. */}
-            Fora do previsto, vencido em aberto:{" "}
-            <Link href={linkDasVencidas("pagar", selecao, hoje)} className="font-medium text-foreground underline-offset-2 hover:underline">
-              {formatarReais(resultado.vencidoAPagar)} a pagar
-            </Link>{" "}
-            ·{" "}
-            <Link href={linkDasVencidas("receber", selecao, hoje)} className="font-medium text-foreground underline-offset-2 hover:underline">
-              {formatarReais(resultado.vencidoAReceber)} a receber
-            </Link>
+            Fora do previsto, vencido em aberto: {formatarReais(resultado.vencidoAPagar)} a pagar e{" "}
+            {formatarReais(resultado.vencidoAReceber)} a receber.
           </p>
         </Numero>
       )}

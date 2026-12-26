@@ -90,7 +90,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
             <section aria-label={`Números de ${mes}`}>
               <FalhaDoBloco titulo="os números do mês">
                 <Suspense fallback={<NumerosCarregando />}>
-                  <NumerosDoTopo selecao={selecao} query={query} hoje={hoje} regime={regime} pode={{ receita, contas, indicadores: temIndicadores }} />
+                  <NumerosDoTopo selecao={selecao} query={query} regime={regime} pode={{ receita, contas, indicadores: temIndicadores }} />
                 </Suspense>
               </FalhaDoBloco>
             </section>
