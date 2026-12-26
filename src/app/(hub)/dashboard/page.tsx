@@ -70,7 +70,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
     <>
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight md:text-[1.75rem]">Dashboard</h1>
+          <h1 className="font-heading text-[1.75rem] leading-tight font-medium tracking-tight md:text-[2.125rem]">Dashboard</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{saudacao(horaEmSaoPaulo())}. Este é o financeiro da clínica em {mes}.</p>
         </div>
         {temNumeros && (
@@ -85,7 +85,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       {!temNumeros ? (
         <p className="mt-6 text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
       ) : (
-        <div className="mt-6 flex flex-col gap-10">
+        <div className="mt-6 flex flex-col gap-4">
           {(contas || receita) && (
             <section aria-label={`Números de ${mes}`}>
               <FalhaDoBloco titulo="os números do mês">
@@ -111,7 +111,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           )}
 
           {(contas || temProducao) && (
-            <div className="grid items-stretch gap-x-4 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               {contas && (
                 <Secao id="despesas" titulo="Despesas por categoria" descricao="As maiores do mês, pelo pago.">
                   <Caixa titulo="as despesas">
@@ -139,7 +139,8 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
               id="indicadores"
               titulo="Indicadores gerenciais"
               descricao={`Escolha um para ver a tendência e a conta. Comparado com ${rotuloDoMes(selecao.comparar)}.`}
-              className="scroll-mt-20"
+              painel={false}
+              className="scroll-mt-20 pt-3"
             >
               <FalhaDoBloco titulo="os indicadores">
                 <Suspense fallback={<IndicadorCarregando />}>
@@ -156,7 +157,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
 export default function Dashboard({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <div className="dashboard-neutro mx-auto w-full min-w-0 max-w-7xl bg-background p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
+    <div className="dashboard-finora mx-auto w-full min-w-0 max-w-7xl bg-background p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <Suspense
         fallback={
           <div className="flex flex-col gap-4">

@@ -2,9 +2,12 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "cn";
 
-/** A superfície de todo bloco da Dashboard: branca, borda fina, sem sombra pesada (superfície neutra, 23/12/2026). */
+/**
+ * O conteúdo de um bloco. A superfície (painel creme, sem borda) é a da `Secao`, como a `.box` do finora (26/12/2026);
+ * aqui fica só o arranjo de dentro.
+ */
 export function Superficie({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("min-w-0 rounded-2xl border bg-card p-4 sm:p-5", className)}>{children}</div>;
+  return <div className={cn("min-w-0", className)}>{children}</div>;
 }
 
 /** O link para a tela dona de um bloco: texto curto e seta, sempre no mesmo lugar. */
@@ -23,12 +26,16 @@ export function LinkDaTela({ href, children, className }: { href: string; childr
   );
 }
 
-/** Uma seção numerada da tela: título, uma frase do que ela mostra e o link para a tela dona. */
+/**
+ * Um bloco da tela no padrão do finora: painel creme sem borda, cantos de 20px, e o título, a frase do que ele mostra e o
+ * link para a tela dona dentro do painel. `painel={false}` deixa só o cabeçalho, para o bloco cujos itens já são painéis.
+ */
 export function Secao({
   id,
   titulo,
   descricao,
   link,
+  painel = true,
   className,
   children,
 }: {
@@ -36,14 +43,18 @@ export function Secao({
   titulo: string;
   descricao?: React.ReactNode;
   link?: { href: string; rotulo: string };
+  painel?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cn("flex min-w-0 flex-col gap-3", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <section
+      aria-labelledby={id}
+      className={cn("flex min-w-0 flex-col gap-4", painel && "rounded-[1.25rem] bg-card p-4 sm:p-[1.125rem]", className)}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id={id} className="text-base font-semibold tracking-tight sm:text-lg">
+          <h2 id={id} className="font-heading text-xl leading-tight font-medium tracking-tight">
             {titulo}
           </h2>
           {descricao && <p className="mt-0.5 text-sm text-muted-foreground">{descricao}</p>}

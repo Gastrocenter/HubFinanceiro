@@ -103,7 +103,7 @@ export async function EntradasESaidas({ selecao, hoje }: { selecao: Selecao; hoj
         <GraficoDeEntradasESaidas dados={dados} hoje={hoje} porUnidadePossivel={selecao.aba === "todas"} />
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ver como tabela</summary>
-          <div className="mt-3 overflow-x-auto rounded-xl border">
+          <div className="mt-3 overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 function Aviso({ titulo }: { titulo: string }, { error, retry }: ErrorInfo) {
   const codigo = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : null;
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-[1.25rem] bg-card p-4 sm:p-[1.125rem]">
       <div className="flex items-start gap-2">
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         <div>

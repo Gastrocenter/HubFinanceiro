@@ -80,7 +80,7 @@ async function TabelaPorUnidade({ selecao, colunas }: { selecao: Selecao; coluna
   ];
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-x-auto">
         <Table className="min-w-[44rem]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -153,7 +153,7 @@ async function TabelaPorProfissional({ selecao }: { selecao: Selecao }) {
   );
   if (maiores.length === 0) return <p className="text-sm text-muted-foreground">Nenhum procedimento neste mês.</p>;
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    <div className="overflow-x-auto">
       <Table className="min-w-[32rem]">
         <TableHeader>
           <TableRow>

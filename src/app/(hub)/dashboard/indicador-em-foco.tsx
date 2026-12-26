@@ -82,7 +82,7 @@ export async function IndicadorEmFoco({
 
   if (atual.procedimentos === 0) {
     return (
-      <Empty className="rounded-2xl border bg-card">
+      <Empty className="rounded-[1.25rem] bg-card">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarOff />
@@ -106,7 +106,7 @@ export async function IndicadorEmFoco({
   return (
     <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
       {/* No celular, a lista vira uma faixa que rola de lado: o detalhe fica logo abaixo, sem rolar oito linhas. */}
-      <nav aria-label="Escolher o indicador" className="min-w-0 rounded-2xl border bg-card p-1.5">
+      <nav aria-label="Escolher o indicador" className="min-w-0 rounded-[1.25rem] bg-card p-1.5">
         <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           {INDICADORES_DO_TOPO.includes(escolhido) && (
             <li className="shrink-0 lg:shrink">
@@ -149,7 +149,7 @@ export async function IndicadorEmFoco({
         </ul>
       </nav>
 
-      <article aria-labelledby="indicador-escolhido" className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-6">
+      <article aria-labelledby="indicador-escolhido" className="flex min-w-0 flex-col gap-4 rounded-[1.25rem] bg-card p-4 sm:p-6">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 id="indicador-escolhido" className="text-base font-medium text-muted-foreground">
