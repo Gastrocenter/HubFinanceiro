@@ -20,7 +20,7 @@ import {
   type Periodo,
 } from "@/medicos/ranking";
 import { arredondarParaCentavos } from "@/dominio/formatar-reais";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -195,7 +195,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <ControleDePeriodo hoje={hoje} />
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <AbasDeUnidade hoje={hoje} />
         <PilulasDePeriodo caminho="/medicos" query={query} periodo={periodo} />
       </div>
       <AvisoDeUnidade aba={selecao.aba} />

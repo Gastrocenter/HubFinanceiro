@@ -14,7 +14,7 @@ import {
   taxaDeGlosa,
   type ColunaDosConvenios,
 } from "@/convenios/convenios";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -149,7 +149,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <ControleDePeriodo hoje={hoje} />
       </header>
       <div>
-        <AbasDeUnidade hoje={hoje} />
         <AvisoDeUnidade aba={selecao.aba} />
       </div>
       <Suspense key={`${selecao.mes}-${selecao.aba}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>

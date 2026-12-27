@@ -13,7 +13,7 @@ import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { ROTULO_DO_PERIODO, lerPeriodo, mediaPorDia, mesesDoPeriodo, type Periodo } from "@/medicos/ranking";
 import { ROTULO_DA_SITUACAO, type TituloComSituacao } from "@/repasses/situacao";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
@@ -205,7 +205,6 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ id: string
         <ControleDePeriodo hoje={hoje} />
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <AbasDeUnidade hoje={hoje} />
         <PilulasDePeriodo caminho={`/medicos/${id}`} query={query} periodo={periodo} />
       </div>
       <Suspense key={`${mes}-${aba}-${periodo}`} fallback={<EsqueletoDeTela indicadores={3} tabelas={2} largura="max-w-7xl" />}>

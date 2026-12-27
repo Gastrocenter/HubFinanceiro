@@ -5,6 +5,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BuscaRapida } from "@/components/busca-rapida";
+import { UnidadeNoTopo } from "@/components/controle-de-periodo";
+import { hojeEmSaoPaulo } from "@/dominio/selecao";
 import { PainelDoAssistente } from "@/components/assistente/painel-do-assistente";
 import { ProvedorDoAssistente } from "@/components/assistente/provedor-do-assistente";
 import { buscaPara, menuPara } from "@/dominio/menu";
@@ -53,6 +55,10 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
                   <Trilha />
                 </Suspense>
               </div>
+              {/* A unidade à direita, antes da busca, como no finora (26/12/2026); o mês fica no cabeçalho de cada tela. */}
+              <Suspense>
+                <UnidadeNoTopo hoje={hojeEmSaoPaulo()} />
+              </Suspense>
               <Suspense>
                 <BuscaComSessao />
               </Suspense>

@@ -105,19 +105,22 @@ export function ControleDePeriodo({ hoje, className, comparar = false }: { hoje:
   );
 }
 
-/** Abas de unidade comuns (issue 12): Todas, Stella Central (com a TNI) e Albert Sabin. Trocar mantém o resto. */
+/**
+ * Abas de unidade comuns (issue 12): Todas, Stella Central (com a TNI) e Albert Sabin. Trocar mantém o resto. Desde
+ * 26/12/2026 ficam na barra do topo, num controle só com contorno, como no finora.
+ */
 export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: string }) {
   const { selecao, link } = useSelecao(hoje);
   return (
-    <nav className={cn("flex flex-wrap gap-1.5", className)} aria-label="Unidade">
+    <nav className={cn("flex shrink-0 rounded-full border-[1.5px] border-foreground/70 p-1", className)} aria-label="Unidade">
       {ABAS.map((aba) => (
         <Link
           key={aba}
           href={link({ aba })}
           aria-current={aba === selecao.aba ? "page" : undefined}
           className={cn(
-            "rounded-full px-4 py-1.5 text-xs font-semibold",
-            aba === selecao.aba ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
+            "rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap transition-colors sm:px-4",
+            aba === selecao.aba ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary",
           )}
         >
           {ROTULO_DA_ABA[aba]}
@@ -125,4 +128,13 @@ export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: s
       ))}
     </nav>
   );
+}
+
+/** As telas que separam por unidade. O detalhe de um convênio não entra: o convênio já é de uma unidade. */
+const TELAS_COM_UNIDADE = /^\/(dashboard|receita|repasses|dre|relatorios|convenios$|medicos|contas\/)/;
+
+/** A unidade na barra do topo (26/12/2026, como no finora): aparece só nas telas que separam por unidade. */
+export function UnidadeNoTopo({ hoje }: { hoje: string }) {
+  const caminho = usePathname();
+  return TELAS_COM_UNIDADE.test(caminho) ? <AbasDeUnidade hoje={hoje} /> : null;
 }

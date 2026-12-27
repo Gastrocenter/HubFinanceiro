@@ -32,7 +32,7 @@ import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, t
 import { lerProntidao, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
 import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
@@ -406,19 +406,18 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header>
-        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {natureza === "pagar"
-            ? "Do ProDoctor e lançadas no Hub. A conta em aberto é aprovada aqui antes de ir ao Omie."
-            : "Do ProDoctor. A conta vai ao Omie sem aprovação."}{" "}
-          {periodoEmTexto(filtros, t.efetivacao)}
-        </p>
-      </header>
-
-      {/* Unidade à esquerda; ações e o mês à direita (22/12/2026). Contas não compara meses: o "comparar com" fica fora. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <AbasDeUnidade hoje={hoje} />
+      {/* O título à esquerda; ações e o mês à direita, como no finora (26/12/2026). A unidade fica na barra do topo.
+          Contas não compara meses: o "comparar com" fica fora. */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {natureza === "pagar"
+              ? "Do ProDoctor e lançadas no Hub. A conta em aberto é aprovada aqui antes de ir ao Omie."
+              : "Do ProDoctor. A conta vai ao Omie sem aprovação."}{" "}
+            {periodoEmTexto(filtros, t.efetivacao)}
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Suspense fallback={null}>
             <BotaoDeNovaConta natureza={natureza} hoje={hoje} />
@@ -434,7 +433,7 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
           </a>
           <ControleDePeriodo hoje={hoje} />
         </div>
-      </div>
+      </header>
 
       <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
         <TabelaDoFiltro {...props} />

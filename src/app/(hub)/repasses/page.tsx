@@ -9,7 +9,7 @@ import { lerRepasseNoOmie, rotuloDoApp, type RepasseNoOmie } from "@/omie/aprova
 import { carregarSessao, exigirAcesso } from "@/lib/sessao";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, primeiro, type Aba, type Busca } from "@/dominio/selecao";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -110,7 +110,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
       </header>
       <div>
-        <AbasDeUnidade hoje={hoje} />
         <AvisoDeUnidade aba={aba} />
       </div>
 

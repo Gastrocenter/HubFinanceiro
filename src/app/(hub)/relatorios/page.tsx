@@ -14,7 +14,7 @@ import { periodoDoMes } from "@/contas/periodo";
 import { filtroDoBloco, linkDoBloco } from "@/contas/visao-do-mes";
 import type { Natureza } from "@/contas/consultar-contas";
 import { atrasoPorIdade } from "@/relatorios/atraso";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -166,7 +166,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           ))}
         </div>
       </header>
-      <AbasDeUnidade hoje={hoje} />
       <Suspense key={`atraso-${aba}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={2} largura="max-w-7xl" />}>
         <div className="grid gap-6 xl:grid-cols-2">
           <Atraso natureza="receber" aba={aba} hoje={hoje} />

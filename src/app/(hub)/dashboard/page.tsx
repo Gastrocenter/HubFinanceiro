@@ -7,7 +7,7 @@ import { saudacao } from "@/painel/dashboard";
 import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
 import { lerRegime } from "@/dre/dre";
 import { SeletorDeRegime } from "@/components/seletor-de-regime";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Secao } from "./bloco";
 import { FalhaDoBloco } from "./falha-do-bloco";
@@ -75,7 +75,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
         {temNumeros && (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
-            <AbasDeUnidade hoje={hoje} />
             {contas && <SeletorDeRegime regime={regime} caminho="/dashboard" query={query} rotulo="Regime do resultado e das margens" />}
             <ControleDePeriodo hoje={hoje} comparar />
           </div>

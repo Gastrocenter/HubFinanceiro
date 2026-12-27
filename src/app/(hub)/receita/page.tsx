@@ -4,7 +4,7 @@ import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
 import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -61,7 +61,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         <ControleDePeriodo hoje={hoje} />
       </header>
       <div>
-        <AbasDeUnidade hoje={hoje} />
         <AvisoDeUnidade aba={aba} />
       </div>
       {disponiveis.length === 0 ? (

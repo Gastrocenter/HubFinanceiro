@@ -23,7 +23,7 @@ import {
   type Dre,
   type Regime,
 } from "@/dre/dre";
-import { AbasDeUnidade, ControleDePeriodo } from "@/components/controle-de-periodo";
+import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { SeletorDeRegime } from "@/components/seletor-de-regime";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
@@ -364,7 +364,6 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
         </div>
       </header>
       <div className="print:hidden">
-        <AbasDeUnidade hoje={hoje} />
         <AvisoDeUnidade aba={aba} />
       </div>
       <Suspense key={`${mes}-${aba}-${regime}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
