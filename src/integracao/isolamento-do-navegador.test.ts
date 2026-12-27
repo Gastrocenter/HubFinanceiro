@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros", "categoria_omie_do_item", "departamento_omie_da_unidade", "cadastro_omie_ligado"] as const;
+const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros", "categoria_omie_do_item", "departamento_omie_da_unidade", "cadastro_omie_ligado", "omie_fila_de_envio"] as const;
 /** Visões: não aceitam escrita por natureza (o Postgres recusa antes da permissão), então só a leitura é testada. */
 const VISOES = ["categorias_omie_lancaveis"] as const;
 const filtrosDeTeste = {
@@ -39,6 +39,7 @@ const CORPO_VALIDO: Record<(typeof TABELAS)[number], Record<string, unknown>> = 
   categoria_omie_do_item: { natureza: "pagar", item: "x", codigo_omie: "1.01" },
   departamento_omie_da_unidade: { unidade: "stella", codigo_omie: "x" },
   cadastro_omie_ligado: { app: "stella", tipo: "Fornecedor", nome: "x", codigo_omie: "1" },
+  omie_fila_de_envio: { chave: "PD-X-1-1", app: "stella", natureza: "receber", origem: {}, automatico: true },
 };
 
 /** Funções com argumentos reais, pelo mesmo motivo. */
@@ -129,6 +130,11 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   prontidao_omie_das_contas: { p_ids: [1] },
   registrar_aprovacoes_omie: { p_chaves: ["PD-X-1-1"], p_valores: [1], p_decisao: "aprovado", p_motivo: null, p_usuario: null },
   conferir_de_para_do_omie: {},
+  definir_envio_automatico: { p_app: "stella", p_ligado: false, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  enfileirar_envio_automatico: {},
+  enfileirar_envio_em_massa: { p_natureza: "receber", p_aba: "todas", p_titulos: 1, p_total: 1, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  reivindicar_envios: { p_limite: 1, p_posse_segundos: 60 },
+  concluir_envios: { p_resultados: [] },
   definir_perfis_do_usuario: {
     p_usuario: "00000000-0000-0000-0000-000000000000",
     p_perfis: ["admin"],

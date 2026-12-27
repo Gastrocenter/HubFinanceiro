@@ -12,6 +12,9 @@
     },
     "src/app/api/agendamentos/processar-omie/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/agendamentos/enviar-omie/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -36,6 +39,12 @@
       "timezone": "America/Sao_Paulo",
       "jitter": 15,
       "function": "api/agendamentos/processar-omie"
+    },
+    "enviar-omie": {
+      "schedule": "*/15 * * * *",
+      "timezone": "America/Sao_Paulo",
+      "jitter": 15,
+      "function": "api/agendamentos/enviar-omie"
     }
   }
 }

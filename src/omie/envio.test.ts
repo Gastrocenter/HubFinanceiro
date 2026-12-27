@@ -6,6 +6,7 @@ import {
   motivoParaNaoEnviar,
   nomeNaFila,
   pedidoDoCliente,
+  perfilDoEnvio,
   pedidoDoTitulo,
   resumoDoEnvio,
   textoDosBloqueios,
@@ -150,6 +151,22 @@ describe("repasse médico (issue 27)", () => {
       titulos: 2,
       contas: 0,
       total: "1235",
+    });
+  });
+});
+
+describe("perfil do envio em massa (issue 57)", () => {
+  it("mostra o período, o que venceu antes de hoje e a taxa de cartão", () => {
+    const titulos = [
+      titulo({ vencimento: "2027-01-05", valor: "10" }),
+      titulo({ vencimento: "2026-08-01", valor: "20.10" }),
+      titulo({ vencimento: "2026-12-28", valor: "0.33", tipo: "taxa_de_cartao" }),
+    ];
+    expect(perfilDoEnvio(titulos, "2026-12-28")).toEqual({
+      de: "2026-08-01",
+      ate: "2027-01-05",
+      vencidos: { titulos: 1, total: "20.1" },
+      taxasDeCartao: { titulos: 1, total: "0.33" },
     });
   });
 });

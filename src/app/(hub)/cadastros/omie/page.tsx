@@ -13,8 +13,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AbasDeCadastros } from "../abas-de-cadastros";
 import { definirContaCorrenteDaUnidade, definirDepartamentoDaUnidade } from "../acoes";
 import { definirDataDeCorte, definirEnvioLigado } from "../../omie/acoes";
+import { LigarEnvioAutomatico } from "../../omie/ligar-envio-automatico";
 
-type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean };
+type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean; envio_automatico_receber: boolean };
 type Departamento = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null };
 type ContaCorrente = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null; bloqueado: string | null };
 
@@ -27,7 +28,7 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   await busca;
   const db = criarClienteAdmin();
   const [apps, departamentos, ligados, itens, ligacoesDeItem, medicosSemPj, cadastrosLigados, contasCorrentes, ccLigadas] = await Promise.all([
-    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado").order("codigo").then(({ data, error }) => {
+    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado, envio_automatico_receber").order("codigo").then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as App[];
     }),
@@ -92,7 +93,7 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
         <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           O que o Hub precisa saber para mandar uma conta ao Omie: o app (pela unidade), a categoria do Omie, o departamento
-          e o fornecedor ou cliente. Nada aqui escreve no Omie.
+          e o fornecedor ou cliente. Só o envio automático, quando ligado, manda contas ao Omie.
         </p>
       </header>
       <AbasDeCadastros atual="omie" busca="" acaoDaBusca="/cadastros/omie" semBusca prepararOmie={temPermissao(sessao.perfis, "preparar_omie")} />
@@ -191,6 +192,26 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
                     </FormularioDeAcao>
                   )}
                 </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+                  {!app.envio_automatico_receber ? (
+                    <Status tom="neutro">Automático a receber desligado</Status>
+                  ) : app.envio_ligado ? (
+                    <Status tom="sucesso">Automático a receber ligado</Status>
+                  ) : (
+                    <Status tom="atencao">Automático a receber parado: o envio está desligado</Status>
+                  )}
+                  {ehAdmin && (
+                    <LigarEnvioAutomatico
+                      app={app.codigo}
+                      nome={app.nome}
+                      ligado={app.envio_automatico_receber}
+                    />
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Com o automático ligado, a conta a receber pronta vai ao Omie depois de cada sincronização do ProDoctor. A conta a
+                  pagar continua no envio manual até existir a aprovação do pagamento.
+                </p>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {app.unidades.map((unidade) => {

@@ -264,3 +264,26 @@ export function diferencasDaOrigem(antes: Origem | null, depois: Origem | null):
     return a === d ? [] : [{ campo: rotulo, antes: a, depois: d }];
   });
 }
+
+export type PerfilDoEnvio = {
+  de: string;
+  ate: string;
+  /** Vencidos antes de hoje: a fila leva toda conta em aberto, também a de antes da data de corte (issue 26). */
+  vencidos: { titulos: number; total: ValorExato };
+  taxasDeCartao: { titulos: number; total: ValorExato };
+};
+
+/** De quando são os títulos do envio em massa, que não segue o mês da tela (issue 57). Pede ao menos um título. */
+export function perfilDoEnvio(titulos: readonly TituloDaFila[], hoje: string): PerfilDoEnvio {
+  const datas = titulos.map((t) => t.vencimento).sort();
+  const parte = (escolhidos: readonly TituloDaFila[]) => ({
+    titulos: escolhidos.length,
+    total: somarValores(escolhidos.map((t) => t.valor)),
+  });
+  return {
+    de: datas[0],
+    ate: datas[datas.length - 1],
+    vencidos: parte(titulos.filter((t) => t.vencimento < hoje)),
+    taxasDeCartao: parte(titulos.filter((t) => t.tipo === "taxa_de_cartao")),
+  };
+}

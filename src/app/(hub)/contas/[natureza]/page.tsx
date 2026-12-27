@@ -27,7 +27,7 @@ import {
 import { Download } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { hojeEmSaoPaulo, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
 import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, type Natureza, type TotaisDeContas } from "@/contas/consultar-contas";
 import { lerProntidao, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
@@ -35,6 +35,7 @@ import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
+import { EnviarEmMassa } from "../../omie/enviar-em-massa";
 import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
 import { ehContaDoHub, mudancasDaContaDoHub, numeroNaTela, type ContaDoHub, type TipoDeFornecedor } from "@/contas/conta-do-hub";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -126,6 +127,34 @@ async function BotaoDeNovaConta({ natureza, hoje }: { natureza: Natureza; hoje: 
   const sessao = await exigirAcesso("ver_contas");
   if (natureza !== "pagar" || !temPermissao(sessao.perfis, "lancar_despesa")) return null;
   return <NovaConta opcoes={await lerOpcoesDaContaDoHub()} hoje={hoje} />;
+}
+
+/** "Enviar todas as prontas" (issue 57), com o que ainda está na fila: para quem envia, com algum app ligado. */
+async function EnvioEmMassa({ natureza, aba }: { natureza: Natureza; aba: FiltrosDeContas["aba"] }) {
+  const sessao = await exigirAcesso("ver_contas");
+  if (!temPermissao(sessao.perfis, "enviar_omie")) return null;
+  const db = criarClienteAdmin();
+  const [ligados, naFila] = await Promise.all([
+    db.from("omie_apps").select("codigo", { count: "exact", head: true }).eq("envio_ligado", true),
+    db
+      .from("omie_fila_de_envio")
+      .select("chave", { count: "exact", head: true })
+      .eq("natureza", natureza)
+      .in("estado", ["pendente", "executando"]),
+  ]);
+  if (ligados.error) throw new Error(`ler apps do Omie: ${ligados.error.message}`);
+  if (naFila.error) throw new Error(`ler a fila de envio: ${naFila.error.message}`);
+  if (!ligados.count) return null;
+  return (
+    <>
+      {Boolean(naFila.count) && (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {naFila.count} {naFila.count === 1 ? "título" : "títulos"} na fila de envio
+        </span>
+      )}
+      <EnviarEmMassa natureza={natureza} aba={aba} rotuloDaUnidade={aba === "todas" ? "todas" : ROTULO_DA_ABA[aba]} />
+    </>
+  );
 }
 
 /** Uma leitura por página: o menu de categorias (à esquerda) e a tabela (à direita) dividem a mesma consulta. */
@@ -419,6 +448,9 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Suspense fallback={null}>
+            <EnvioEmMassa natureza={natureza} aba={filtros.aba} />
+          </Suspense>
           <Suspense fallback={null}>
             <BotaoDeNovaConta natureza={natureza} hoje={hoje} />
           </Suspense>

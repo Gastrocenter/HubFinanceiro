@@ -1,11 +1,14 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
+import { ABAS, hojeEmSaoPaulo, type Aba } from "@/dominio/selecao";
+import { enviarFilaAoOmie } from "@/sync/fila-de-envio-omie";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { criarClienteOmie } from "@/conectores/omie/cliente";
-import { motivoParaNaoEnviar, resumoDoEnvio, type ResumoDoEnvio } from "@/omie/envio";
+import { motivoParaNaoEnviar, perfilDoEnvio, resumoDoEnvio, type PerfilDoEnvio, type ResumoDoEnvio } from "@/omie/envio";
 import { enviarAoOmie, MAXIMO_POR_ENVIO, pedidoDeCancelamento, textoDoResultado } from "@/omie/enviar";
 import { lerFilaDasContas, lerFilaDoOmie, repositorioDoEnvio } from "@/omie/repositorio-do-envio";
 
@@ -105,6 +108,89 @@ export async function cancelarTituloNoOmie(formulario: FormData): Promise<Result
   await reconferir(db);
   refresh();
   return sucesso(titulo.natureza === "pagar" ? "Título excluído no Omie." : "Título cancelado no Omie.");
+}
+
+export type PreparoEmMassa =
+  | { ok: true; resumo: ResumoDoEnvio; perfil: PerfilDoEnvio; nomeDoApp: Record<string, string> }
+  | { ok: false; erro: string };
+
+/** Tempo para começar lote novo depois da resposta; a página vai até 300 s e a folga cobre o lote em andamento. */
+const ORCAMENTO_DO_ENVIO_MS = 180_000;
+
+/**
+ * O que a confirmação do envio em massa mostra (issue 57). O recorte é o mesmo de `enfileirar_envio_em_massa`: se um dia
+ * os dois divergirem, o banco recusa pela quantidade ou pelo total. `app` é a prévia do automático, que é por app.
+ */
+export async function prepararEnvioEmMassa(natureza: "pagar" | "receber", aba: Aba, app?: string): Promise<PreparoEmMassa> {
+  await exigirAcesso("enviar_omie");
+  const db = criarClienteAdmin();
+  const [fila, { data: apps, error }] = await Promise.all([lerFilaDoOmie(db), db.from("omie_apps").select("codigo, nome")]);
+  if (error) return { ok: false, erro: "Não foi possível ler os apps do Omie." };
+  const prontos = fila.filter(
+    (t) =>
+      t.natureza === natureza &&
+      t.tipo !== "repasse" &&
+      t.situacao !== "mudou" &&
+      (aba === "todas" || t.unidade === aba) &&
+      (app === undefined || t.app === app) &&
+      motivoParaNaoEnviar(t) === null,
+  );
+  if (prontos.length === 0) return { ok: false, erro: "Nenhuma conta pronta para enviar." };
+  return {
+    ok: true,
+    resumo: resumoDoEnvio(prontos),
+    perfil: perfilDoEnvio(prontos, hojeEmSaoPaulo()),
+    nomeDoApp: Object.fromEntries((apps ?? []).map((a) => [a.codigo, a.nome])),
+  };
+}
+
+/** Põe na fila todas as contas prontas e começa a enviar depois da resposta. O que não couber vai no agendamento. */
+export async function enviarEmMassa(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("enviar_omie");
+  const natureza = String(formulario.get("natureza") ?? "");
+  const aba = String(formulario.get("aba") ?? "");
+  const titulos = String(formulario.get("titulos") ?? "");
+  const total = String(formulario.get("total") ?? "");
+  if ((natureza !== "pagar" && natureza !== "receber") || !ABAS.includes(aba as Aba)) return falha("Pedido inválido.");
+  if (!/^[1-9]\d*$/.test(titulos) || !/^\d+(\.\d+)?$/.test(total)) return falha("Pedido inválido.");
+
+  const db = criarClienteAdmin();
+  const { data: naFila, error } = await db.rpc("enfileirar_envio_em_massa", {
+    p_natureza: natureza,
+    p_aba: aba,
+    p_titulos: Number(titulos),
+    p_total: total,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(error.message);
+  after(async () => {
+    try {
+      await enviarFilaAoOmie(db, Date.now() + ORCAMENTO_DO_ENVIO_MS);
+    } catch (erro) {
+      // Nada se perde: a posse vence e o agendamento continua a fila.
+      console.error(`envio em massa ao Omie: ${erro instanceof Error ? erro.message : String(erro)}`);
+    }
+  });
+  refresh();
+  return sucesso(`${naFila} ${naFila === 1 ? "título entrou" : "títulos entraram"} na fila de envio ao Omie.`);
+}
+
+/** Liga ou desliga o envio automático das contas a receber de um app (issue 57). Só admin; auditado no banco. */
+export async function definirEnvioAutomatico(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("preparar_omie");
+  const app = String(formulario.get("app") ?? "");
+  const ligado = formulario.get("ligado");
+  if (app === "" || (ligado !== "sim" && ligado !== "nao")) return falha("Pedido inválido.");
+
+  const { data: mudou, error } = await criarClienteAdmin().rpc("definir_envio_automatico", {
+    p_app: app,
+    p_ligado: ligado === "sim",
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(error.message);
+  if (mudou === false) return sucesso("Já estava assim.");
+  refresh();
+  return sucesso(ligado === "sim" ? "Automático ligado: as contas prontas começam a ir em até 15 minutos." : "Automático desligado.");
 }
 
 /** Liga ou desliga o envio de um app (ADR-0003). Só admin; auditado no banco. */

@@ -21,7 +21,10 @@ Cada empresa no Omie, com credenciais próprias. Há um por unidade: Stella Cent
 _Avoid_: Conta Omie, instância
 
 **Fila do Omie**:
-As contas do ProDoctor e os repasses que ainda não foram enviados ao Omie ou que mudaram depois do envio. Só o usuário do Hub, com a permissão "enviar ao Omie", manda o que está nela.
+As contas do ProDoctor e os repasses que ainda não foram enviados ao Omie ou que mudaram depois do envio. Vai pelo usuário com a permissão "enviar ao Omie" ou, na conta a receber, pelo envio automático.
+
+**Envio automático**:
+A chave, por app do Omie, que manda a conta pronta ao Omie depois de cada sincronização do ProDoctor, sem ninguém clicar (ADR-0010).
 _Avoid_: Integração automática
 
 **Data de corte**:

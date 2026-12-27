@@ -37,8 +37,8 @@ export function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Pr
   );
 }
 
-/** Grava cada resultado no banco, que audita com o usuário. Falha ao gravar para o envio: nada fica sem registro. */
-export function repositorioDoEnvio(db: SupabaseClient, usuarioId: string): RepositorioDoEnvio {
+/** Grava cada resultado no banco, que audita com o usuário (nulo: o envio automático). Falha ao gravar para o envio: nada fica sem registro. */
+export function repositorioDoEnvio(db: SupabaseClient, usuarioId: string | null): RepositorioDoEnvio {
   return {
     lerFila: (chaves) => lerFilaDoOmie(db, chaves),
     registrarEnvio: async ({ titulo, payload, codigoOmie, erro, resposta }) => {
