@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { BarraLateral, BarraLateralCarregando } from "@/components/barra-lateral";
 import { Trilha } from "@/components/trilha";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -30,6 +31,12 @@ async function BuscaComSessao() {
   return sessao ? <BuscaRapida grupos={buscaPara(sessao.perfis)} /> : null;
 }
 
+/** A unidade na barra do topo. `hoje` muda a cada dia, então é lido depois de `connection()`, na requisição. */
+async function UnidadeComHoje() {
+  await connection();
+  return <UnidadeNoTopo hoje={hojeEmSaoPaulo()} />;
+}
+
 /** O ícone e o painel do assistente só para quem pode usá-lo (issue 43); a rota confere de novo a cada pergunta. */
 async function AssistenteComSessao() {
   const sessao = await carregarSessao();
@@ -57,7 +64,7 @@ export default function HubLayout({ children }: { children: React.ReactNode }) {
               </div>
               {/* A unidade à direita, antes da busca, como no finora (26/12/2026); o mês fica no cabeçalho de cada tela. */}
               <Suspense>
-                <UnidadeNoTopo hoje={hojeEmSaoPaulo()} />
+                <UnidadeComHoje />
               </Suspense>
               <Suspense>
                 <BuscaComSessao />
