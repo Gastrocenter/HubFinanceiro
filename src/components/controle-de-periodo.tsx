@@ -119,7 +119,7 @@ export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: s
           href={link({ aba })}
           aria-current={aba === selecao.aba ? "page" : undefined}
           className={cn(
-            "rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap transition-colors sm:px-4",
+            "rounded-full px-3 py-1 text-center text-sm font-semibold whitespace-nowrap transition-colors max-sm:flex-1 sm:px-4",
             aba === selecao.aba ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-secondary",
           )}
         >
@@ -133,8 +133,11 @@ export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: s
 /** As telas que separam por unidade. O detalhe de um convênio não entra: o convênio já é de uma unidade. */
 const TELAS_COM_UNIDADE = /^\/(dashboard|receita|repasses|dre|relatorios|convenios$|medicos|contas\/)/;
 
-/** A unidade na barra do topo (26/12/2026, como no finora): aparece só nas telas que separam por unidade. */
+/**
+ * A unidade na barra do topo (26/12/2026, como no finora): aparece só nas telas que separam por unidade. No celular
+ * desce para uma linha própria, de ponta a ponta, porque não cabe ao lado da trilha, da busca e do assistente.
+ */
 export function UnidadeNoTopo({ hoje }: { hoje: string }) {
   const caminho = usePathname();
-  return TELAS_COM_UNIDADE.test(caminho) ? <AbasDeUnidade hoje={hoje} /> : null;
+  return TELAS_COM_UNIDADE.test(caminho) ? <AbasDeUnidade hoje={hoje} className="max-sm:order-last max-sm:w-full" /> : null;
 }
