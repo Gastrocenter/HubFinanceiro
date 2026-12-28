@@ -29,10 +29,12 @@ Importar só o plano de Sabin no app de Sabin, com o de-para de hoje, pode manda
 - [x] A sugestão ignora as categorias que já vêm no Omie e o nome repetido, e não troca ligação que já existe.
 - [x] Migration aplicada, advisor rodado e isolamento do navegador conferido (28/12/2026).
 - [x] Telas conferidas em produção (28/12/2026), sem a lista de sugestões, que só aparece com o plano importado.
-- [ ] Plano de Sabin importado no app dela pela contabilidade, lido pelo Hub e ligado.
+- [x] Plano de Sabin criado no app dela (28/12/2026): 14 grupos e 119 categorias, conferidos um a um contra o arquivo.
+- [ ] Plano de Sabin lido pelo Hub e ligado aos itens.
 
 Testado num Postgres local com todas as migrations do repositório: nas funções `titulos_do_omie` e `prontidao_omie`, só mudou a leitura da ligação.
 
 ## A confirmar com a contabilidade
-- Importar em Sabin só o plano de Sabin (`docs/planos-omie/omie-categorias-sabin.csv`), pela planilha do Painel do Contador, antes do primeiro lançamento com categoria (issue 23).
+- **Como o plano entrou em Sabin (28/12/2026):** a planilha do Painel do Contador recusou, porque o app já tinha movimentos com categoria (transferência e pagamento de R$ 298,00). O agente de IA do Omie gravou, em lotes de até 18. Grupos 1.05, 1.06 e 2.10 a 2.21, com "(SABIN)" no nome; as categorias ficam sem o sufixo. O Omie numera de 99 para baixo.
+- As categorias novas de Sabin estão **sem Conta do DRE** (o arquivo não trazia). Em Stella há categorias com essa conta preenchida. Só afeta o DRE do próprio Omie; decisão da contabilidade.
 - No app da Stella, a conta da TNI cai na categoria "(STELLA)" quando o item existe nos dois planos, porque o Hub tira o sufixo da unidade do item. As categorias "(TNI)" ficam sem uso nesses itens.
