@@ -19,6 +19,20 @@ Importar só o plano de Sabin no app de Sabin, com o de-para de hoje, pode manda
 - O contador de itens sem categoria passa a ser por app.
 - **Ordem:** esta mudança entra antes de importar o plano em Sabin.
 
-## A decidir
-- Contabilidade: importar em Sabin só o plano de Sabin (`docs/planos-omie/omie-categorias-sabin.csv`). A importação é pela planilha do Painel do Contador, antes do primeiro lançamento com categoria (issue 23). A API também tem `IncluirGrupoCategoria` e `IncluirCategoria`.
-- As contas da TNI vão hoje para as categorias "(STELLA)" quando o item existe nos dois planos, e não para as "(TNI)". Confirmar se é isso que a contabilidade quer.
+## Decidido (28/12/2026, com o usuário)
+- A categoria passa a ser por app, como acima.
+- A TNI fica no app da Stella.
+
+## Critérios de aceite
+- [x] O mesmo item vai para o código do app da conta; sem ligação naquele app, a conta fica bloqueada.
+- [x] Categoria que só existe num app não é aceita no outro.
+- [x] A sugestão ignora as categorias que já vêm no Omie e o nome repetido, e não troca ligação que já existe.
+- [ ] Migration aplicada, advisor rodado e isolamento do navegador conferido.
+- [ ] Telas conferidas no navegador.
+- [ ] Plano de Sabin importado no app dela pela contabilidade, lido pelo Hub e ligado.
+
+Testado num Postgres local com todas as migrations do repositório: nas funções `titulos_do_omie` e `prontidao_omie`, só mudou a leitura da ligação.
+
+## A confirmar com a contabilidade
+- Importar em Sabin só o plano de Sabin (`docs/planos-omie/omie-categorias-sabin.csv`), pela planilha do Painel do Contador, antes do primeiro lançamento com categoria (issue 23).
+- No app da Stella, a conta da TNI cai na categoria "(STELLA)" quando o item existe nos dois planos, porque o Hub tira o sufixo da unidade do item. As categorias "(TNI)" ficam sem uso nesses itens.

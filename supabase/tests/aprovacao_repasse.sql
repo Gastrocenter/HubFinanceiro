@@ -17,7 +17,8 @@ begin
                   '{"totalizadora":"N","conta_inativa":"N","transferencia":"N","conta_despesa":"S","conta_receita":"N"}'),
                  ('departamento', 'D51', '{"inativo":"N"}'),
                  ('conta_corrente', '51051', '{"inativo":"N","bloqueado":"N"}')) x(tipo, codigo, dados);
-  perform public.definir_categoria_omie_do_item('pagar', public.item_do_repasse(), '9.92.01', null);
+  perform public.definir_categoria_omie_do_item('stella', 'pagar', public.item_do_repasse(), '9.92.01', null);
+  perform public.definir_categoria_omie_do_item('sabin', 'pagar', public.item_do_repasse(), '9.92.01', null);
   perform public.definir_departamento_da_unidade('stella', 'D51', null);
   perform public.definir_conta_corrente_da_unidade('stella', '51051', null);
   update public.omie_apps set data_de_corte = '2026-10-01';

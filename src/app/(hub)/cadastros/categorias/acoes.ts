@@ -104,19 +104,22 @@ export async function trocarGrupoDoDre(formulario: FormData): Promise<ResultadoD
 }
 
 /**
- * Liga o item a uma categoria do Omie (issue 25), que vale nos dois apps; `codigo` vazio desliga. Mesma permissão das
- * categorias; o banco confere que o código é lançável na natureza, grava e audita. Depois confere as pendências.
+ * Liga o item a uma categoria de um app do Omie (issues 25 e 58); `codigo` vazio desliga. Mesma permissão das
+ * categorias; o banco confere que o código é lançável na natureza naquele app, grava e audita. Depois confere as pendências.
  */
 export async function trocarCategoriaDoOmie(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("revisar_cadastros");
   const natureza = formulario.get("natureza");
   const item = formulario.get("item");
   const codigo = String(formulario.get("codigo") ?? "");
+  const app = String(formulario.get("app") ?? "");
+  if (app === "") return falha("App do Omie inválido.");
   if (natureza !== "pagar" && natureza !== "receber") return falha("Natureza inválida.");
   if (typeof item !== "string" || item.trim() === "") return falha("Item inválido.");
 
   const db = criarClienteAdmin();
   const { data: mudou, error } = await db.rpc("definir_categoria_omie_do_item", {
+    p_app: app,
     p_natureza: natureza,
     p_item: item,
     p_codigo: codigo === "" ? null : codigo,
@@ -128,5 +131,32 @@ export async function trocarCategoriaDoOmie(formulario: FormData): Promise<Resul
   const { error: e2 } = await db.rpc("conferir_de_para_do_omie");
   refresh();
   const texto = codigo === "" ? `"${item}" ficou sem categoria do Omie.` : `"${item}" ligado à categoria ${codigo} do Omie.`;
+  return sucesso(e2 ? `${texto} As pendências do Omie serão conferidas na próxima sincronização.` : texto);
+}
+
+/** Grava as ligações sugeridas pelo nome que a pessoa deixou marcadas (issue 58): tudo ou nada, sem trocar as que existem. */
+export async function ligarCategoriasSugeridas(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const natureza = formulario.get("natureza");
+  const app = String(formulario.get("app") ?? "");
+  if ((natureza !== "pagar" && natureza !== "receber") || app === "") return falha("Pedido inválido.");
+  // "código|item": o código só tem números e pontos, então a primeira barra separa os dois.
+  const ligacoes = formulario.getAll("ligacao").map((v) => {
+    const [codigo, ...item] = String(v).split("|");
+    return { codigo, item: item.join("|") };
+  });
+  if (ligacoes.length === 0) return falha("Marque ao menos um item.");
+
+  const db = criarClienteAdmin();
+  const { data: ligados, error } = await db.rpc("ligar_categorias_omie_sugeridas", {
+    p_app: app,
+    p_natureza: natureza,
+    p_ligacoes: ligacoes,
+    p_usuario: sessao.usuarioId,
+  });
+  if (error) return falha(`Nada foi ligado: ${error.message}`);
+  const { error: e2 } = await db.rpc("conferir_de_para_do_omie");
+  refresh();
+  const texto = `${ligados} ${ligados === 1 ? "item ligado" : "itens ligados"} ao Omie.`;
   return sucesso(e2 ? `${texto} As pendências do Omie serão conferidas na próxima sincronização.` : texto);
 }

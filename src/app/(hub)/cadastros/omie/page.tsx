@@ -27,7 +27,7 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   const sessao = await exigirAcesso("revisar_cadastros");
   await busca;
   const db = criarClienteAdmin();
-  const [apps, departamentos, ligados, itens, ligacoesDeItem, medicosSemPj, cadastrosLigados, contasCorrentes, ccLigadas] = await Promise.all([
+  const [apps, departamentos, ligados, itensSemCategoria, medicosSemPj, cadastrosLigados, contasCorrentes, ccLigadas] = await Promise.all([
     db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado, envio_automatico_receber").order("codigo").then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as App[];
@@ -47,13 +47,11 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
       if (error) throw new Error(`ler departamentos das unidades: ${error.message}`);
       return new Map(((data ?? []) as { unidade: string; codigo_omie: string }[]).map((d) => [d.unidade, d.codigo_omie]));
     }),
-    lerTudo<{ natureza: string; item: string; raizes: string[]; contas: number | string }>(
-      (de, ate) => db.rpc("itens_para_categorizar").order("item").range(de, ate),
-      "itens do plano",
-    ),
-    lerTudo<{ natureza: string; item: string }>(
-      (de, ate) => db.from("categoria_omie_do_item").select("natureza, item").order("item").range(de, ate),
-      "categorias do Omie dos itens",
+    // Uma pendência aberta por item com conta e sem categoria no app (`conferir_de_para_do_omie`, app com data de corte).
+    lerTudo<{ empresa: string }>(
+      (de, ate) =>
+        db.from("pendencias").select("empresa").eq("tipo", "item_sem_categoria_do_omie").eq("estado", "aberta").order("id").range(de, ate),
+      "itens sem categoria do Omie",
     ),
     db.from("profissionais").select("id", { count: "exact", head: true }).eq("eh_medico", true).is("cnpj", null).is("cpf", null).then(({ count, error }) => {
       if (error) throw new Error(`contar médicos sem CNPJ ou CPF: ${error.message}`);
@@ -81,12 +79,6 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   ]);
   const ehAdmin = temPermissao(sessao.perfis, "preparar_omie");
 
-  // Os itens que têm conta e podem ir ao Omie (raiz 0 não vai). Transferência e transição também não vão, mas a
-  // tela de Categorias mostra o item mesmo assim; aqui é só a ordem de grandeza.
-  const usados = itens.filter((i) => Number(i.contas) > 0 && i.raizes.some((r) => r !== "0"));
-  const comOmie = new Set(ligacoesDeItem.map((l) => `${l.natureza}:${l.item}`));
-  const semOmie = usados.filter((i) => !comOmie.has(`${i.natureza}:${i.item}`));
-
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <header>
@@ -102,11 +94,15 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
         <Card>
           <CardHeader>
             <CardDescription>Itens com conta sem categoria do Omie</CardDescription>
-            <CardTitle className="text-2xl tabular-nums">
-              {semOmie.length} <span className="text-sm font-normal text-muted-foreground">de {usados.length}</span>
-            </CardTitle>
+            <CardTitle className="text-2xl tabular-nums">{itensSemCategoria.length}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm">
+          <CardContent className="flex flex-col gap-1 text-sm">
+            {apps.map((a) => (
+              <span key={a.codigo} className="flex justify-between gap-2 text-muted-foreground tabular-nums">
+                {a.nome}
+                <span>{a.data_de_corte ? itensSemCategoria.filter((i) => i.empresa === a.codigo).length : "sem corte"}</span>
+              </span>
+            ))}
             <Link href="/cadastros/categorias" className="underline underline-offset-4">
               Ligar em Categorias
             </Link>

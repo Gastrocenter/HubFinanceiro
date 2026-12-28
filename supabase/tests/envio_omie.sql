@@ -45,7 +45,7 @@ begin
      and not exists (select 1 from public.omie_envio_contas ec where ec.conta_id = c.id)
    order by c.id limit 1;
   if v_conta is null then raise exception 'sem conta a pagar em aberto de fornecedor da Stella para testar'; end if;
-  perform public.definir_categoria_omie_do_item(v_natureza, v_item, '9.91.01', null);
+  perform public.definir_categoria_omie_do_item('stella', v_natureza, v_item, '9.91.01', null);
 
   select * into v_t from public.titulos_do_omie() t where v_conta = any (t.contas);
   v_chave := v_t.chave;

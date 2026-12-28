@@ -100,19 +100,38 @@ begin
   if v_faltas <> '{categoria,departamento,conta_corrente}' then raise exception 'faltas iniciais erradas: %', v_faltas; end if;
 
   begin
-    perform public.definir_categoria_omie_do_item(v_natureza, v_item, '9.90.02', null);
+    perform public.definir_categoria_omie_do_item('stella', v_natureza, v_item, '9.90.02', null);
     raise exception 'aceitou categoria de receita num item a pagar';
   exception when raise_exception then
     if sqlerrm not like '%não aceita lançamento%' then raise; end if;
   end;
   begin
-    perform public.definir_categoria_omie_do_item(v_natureza, v_item, '9.90', null);
+    perform public.definir_categoria_omie_do_item('stella', v_natureza, v_item, '9.90', null);
     raise exception 'aceitou totalizadora';
   exception when raise_exception then
     if sqlerrm not like '%não aceita lançamento%' then raise; end if;
   end;
-  if not public.definir_categoria_omie_do_item(v_natureza, v_item, '9.90.01', null) then raise exception 'não ligou'; end if;
-  if public.definir_categoria_omie_do_item(v_natureza, v_item, '9.90.01', null) then raise exception 'religou igual'; end if;
+  if not public.definir_categoria_omie_do_item('stella', v_natureza, v_item, '9.90.01', null) then raise exception 'não ligou'; end if;
+  if public.definir_categoria_omie_do_item('stella', v_natureza, v_item, '9.90.01', null) then raise exception 'religou igual'; end if;
+  -- Issue 58: a ligação é do app. A da Stella não vale na Sabin, e a sugerida não troca a que existe.
+  if exists (select 1 from public.categoria_omie_do_item where app = 'sabin' and natureza = v_natureza and item = v_item) then
+    raise exception 'ligou nos dois apps';
+  end if;
+  begin
+    perform public.definir_categoria_omie_do_item('sabin', 'receber', v_item, '9.90.02', null);
+    raise exception 'aceitou categoria de outro app';
+  exception when raise_exception then
+    if sqlerrm = 'aceitou categoria de outro app' then raise; end if;
+  end;
+  if public.ligar_categorias_omie_sugeridas('sabin', v_natureza, jsonb_build_array(jsonb_build_object('item', v_item, 'codigo', '9.90.01')), null) <> 1 then
+    raise exception 'não ligou a sugerida';
+  end if;
+  begin
+    perform public.ligar_categorias_omie_sugeridas('sabin', v_natureza, jsonb_build_array(jsonb_build_object('item', v_item, 'codigo', '9.90.01')), null);
+    raise exception 'a sugerida trocou a que existe';
+  exception when raise_exception then
+    if sqlerrm not like '%já foi ligado%' then raise; end if;
+  end;
 
   begin
     perform public.definir_departamento_da_unidade('stella', 'D2', null);

@@ -13,7 +13,8 @@ import { temPermissao } from "@/dominio/permissoes";
 import { contemBusca, lerBusca } from "@/cadastros/busca";
 import { AbasDeCadastros } from "../abas-de-cadastros";
 import { TabelaDeItens } from "./tabela-de-itens";
-import { opcoesDeCategoriaOmie, type CategoriaOmieDoBanco } from "@/omie/de-para";
+import { doPlanoDaClinica, opcoesDeCategoriaOmie, sugerirCategoriasOmie, type CategoriaOmieDoBanco } from "@/omie/de-para";
+import { SugestoesDoOmie } from "./sugestoes-do-omie";
 
 type Filtros = { natureza?: string; q?: string };
 
@@ -45,11 +46,11 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
     ),
     // O plano do Omie lido pela issue 24, só o que aceita lançamento nesta natureza (issue 25).
     lerTudo<CategoriaOmieDoBanco>(
-      (de, ate) => db.from("categorias_omie_lancaveis").select("app, codigo, descricao").eq("natureza", natureza).order("codigo").range(de, ate),
+      (de, ate) => db.from("categorias_omie_lancaveis").select("app, codigo, descricao").eq("natureza", natureza).order("app").order("codigo").range(de, ate),
       "ler categorias do Omie",
     ),
-    lerTudo<{ item: string; codigo_omie: string }>(
-      (de, ate) => db.from("categoria_omie_do_item").select("item, codigo_omie").eq("natureza", natureza).order("item").range(de, ate),
+    lerTudo<{ app: string; item: string; codigo_omie: string }>(
+      (de, ate) => db.from("categoria_omie_do_item").select("app, item, codigo_omie").eq("natureza", natureza).order("app").order("item").range(de, ate),
       "ler categorias do Omie dos itens",
     ),
     db.from("omie_apps").select("codigo, nome").order("codigo").then(({ data, error }) => {
@@ -58,16 +59,26 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
     }),
   ]);
   const grupoDoItem = new Map(ligacoes.map((l) => [l.item, l.grupo]));
-  const omieDoItem = new Map(ligacoesOmie.map((l) => [l.item, l.codigo_omie]));
+  const omieDoItem = new Map<string, Record<string, string>>();
+  for (const l of ligacoesOmie) omieDoItem.set(l.item, { ...omieDoItem.get(l.item), [l.app]: l.codigo_omie });
   const opcoesOmie = opcoesDeCategoriaOmie(lancaveis);
   const montados = montarItens(itens, categorias);
   const resumo = montados.resumo;
   const todas = montados.linhas.map((l) => ({
     ...l,
     grupoDoDre: grupoDoItem.get(l.item) ?? null,
-    categoriaOmie: omieDoItem.get(l.item) ?? null,
+    categoriasOmie: omieDoItem.get(l.item) ?? {},
   }));
   const semGrupo = todas.filter((l) => l.grupoDoDre === null && l.contas > 0 && l.categoria !== "Transferência" && l.categoria !== "Transição de sistema");
+  // Issue 58: cada app tem o seu plano. Sem o plano da clínica no app, não há o que ligar nele.
+  const omiePorApp = apps.map((app) => {
+    const doApp = opcoesOmie[app.codigo] ?? [];
+    return {
+      app,
+      semPlano: doPlanoDaClinica(doApp).length === 0,
+      sugestoes: sugerirCategoriasOmie(todas.filter((l) => !l.categoriasOmie[app.codigo]).map((l) => l.item), doApp),
+    };
+  });
   const linhas = todas.filter((l) => contemBusca(l.item, q) || contemBusca(l.categoria ?? "", q));
   const usoPorCategoria = new Map<number, number>();
   for (const l of todas) if (l.categoriaId !== null) usoPorCategoria.set(l.categoriaId, (usoPorCategoria.get(l.categoriaId) ?? 0) + 1);
@@ -135,9 +146,24 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         categoria da despesa.
       </p>
       <p className="text-sm text-muted-foreground">
-        A categoria do Omie é onde as contas do item entram no Omie, nos dois apps. A lista é o plano lido do Omie (
-        {opcoesOmie.length} categorias que aceitam lançamento a {natureza === "pagar" ? "pagar" : "receber"}).
+        A categoria do Omie é onde as contas do item entram no Omie. Cada app tem o seu plano e a sua ligação.
       </p>
+      {omiePorApp.map(({ app, semPlano, sugestoes }) =>
+        semPlano ? (
+          <Alert key={app.codigo} variant="atencao">
+            <TriangleAlert />
+            <AlertTitle>O plano de categorias ainda não está no Omie de {app.nome}</AlertTitle>
+            <AlertDescription>
+              Só há as categorias que já vêm no Omie. A contabilidade importa o plano no app; depois da próxima leitura do Omie, as
+              sugestões de ligação aparecem aqui.
+            </AlertDescription>
+          </Alert>
+        ) : sugestoes.length > 0 ? (
+          <div key={app.codigo}>
+            <SugestoesDoOmie app={app} natureza={natureza} sugestoes={sugestoes} />
+          </div>
+        ) : null,
+      )}
       {linhas.length === 0 ? (
         <Vazio icone={Tags} titulo="Nenhum item" descricao="O plano financeiro chega do ProDoctor na próxima sincronização." />
       ) : (

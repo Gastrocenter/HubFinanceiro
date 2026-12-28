@@ -25,7 +25,8 @@ begin
                   '{"totalizadora":"N","conta_inativa":"N","transferencia":"N","conta_despesa":"S","conta_receita":"N"}'),
                  ('departamento', 'D27', '{"inativo":"N"}'),
                  ('conta_corrente', '27027', '{"inativo":"N","bloqueado":"N"}')) x(tipo, codigo, dados);
-  perform public.definir_categoria_omie_do_item('pagar', public.item_do_repasse(), '9.92.01', null);
+  perform public.definir_categoria_omie_do_item('stella', 'pagar', public.item_do_repasse(), '9.92.01', null);
+  perform public.definir_categoria_omie_do_item('sabin', 'pagar', public.item_do_repasse(), '9.92.01', null);
   perform public.definir_departamento_da_unidade('stella', 'D27', null);
   perform public.definir_departamento_da_unidade('sabin', 'D27', null);
   perform public.definir_conta_corrente_da_unidade('stella', '27027', null);

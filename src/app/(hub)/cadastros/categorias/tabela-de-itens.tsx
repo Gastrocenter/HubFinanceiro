@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { LinhaDeItem, Natureza } from "@/contas/categorias";
-import { estadoDaCategoriaOmie, type OpcaoDeCategoriaOmie } from "@/omie/de-para";
+import { estadoDaCategoriaOmie, type OpcoesPorApp } from "@/omie/de-para";
 import { trocarCategoria, trocarCategoriaDoOmie, trocarGrupoDoDre } from "./acoes";
 
 export type OpcaoDeCategoria = { id: number; nome: string };
@@ -157,8 +157,8 @@ function TrocarGrupo({ linha, natureza, grupos }: { linha: LinhaDeItem; natureza
 }
 
 /**
- * A categoria do Omie do item (issue 25): vale nos dois apps. A lista é o plano lido do Omie, só o que aceita
- * lançamento nesta natureza; a busca filtra por código ou nome.
+ * A categoria do Omie do item, app por app (issues 25 e 58). A lista é o plano lido do Omie daquele app, só o que
+ * aceita lançamento nesta natureza; a busca filtra por código ou nome.
  */
 function TrocarCategoriaOmie({
   linha,
@@ -168,18 +168,20 @@ function TrocarCategoriaOmie({
 }: {
   linha: LinhaDeItem;
   natureza: Natureza;
-  opcoes: OpcaoDeCategoriaOmie[];
+  opcoes: OpcoesPorApp;
   apps: AppDoOmie[];
 }) {
-  const atual = linha.categoriaOmie ?? "";
+  const ligadaEm = (app: string) => linha.categoriasOmie?.[app] ?? "";
+  const [app, setApp] = useState(apps[0]?.codigo ?? "");
+  const atual = ligadaEm(app);
   const [aberto, setAberto] = useState(false);
   const [escolhida, setEscolhida] = useState(atual);
   const [busca, setBusca] = useState("");
-  const nomeDoApp = new Map(apps.map((a) => [a.codigo, a.nome]));
+  const doApp = opcoes[app] ?? [];
   const termo = busca.trim().toLowerCase();
-  const visiveis = termo === "" ? opcoes : opcoes.filter((o) => o.codigo.includes(termo) || o.descricao.toLowerCase().includes(termo));
+  const visiveis = termo === "" ? doApp : doApp.filter((o) => o.codigo.includes(termo) || o.descricao.toLowerCase().includes(termo));
 
-  if (opcoes.length === 0 && atual === "") {
+  if (apps.every((a) => !opcoes[a.codigo]?.length && ligadaEm(a.codigo) === "")) {
     return (
       <Button variant="outline" size="sm" disabled title="O Omie ainda não tem categoria que aceite lançamento nesta natureza">
         Omie
@@ -207,12 +209,31 @@ function TrocarCategoriaOmie({
           <DialogHeader>
             <DialogTitle>Categoria do Omie</DialogTitle>
             <DialogDescription>
-              {linha.item}. As {linha.contas} contas do item vão ao Omie nesta categoria, nos dois apps.
+              {linha.item}. As contas do item vão ao Omie nesta categoria. Cada app tem a sua.
             </DialogDescription>
           </DialogHeader>
           <input type="hidden" name="natureza" value={natureza} />
           <input type="hidden" name="item" value={linha.item} />
           <input type="hidden" name="codigo" value={escolhida} />
+          <input type="hidden" name="app" value={app} />
+          <div role="group" aria-label="App do Omie" className="flex flex-wrap gap-1.5">
+            {apps.map((a) => (
+              <Button
+                key={a.codigo}
+                type="button"
+                size="sm"
+                variant={a.codigo === app ? "default" : "outline"}
+                aria-pressed={a.codigo === app}
+                onClick={() => {
+                  setApp(a.codigo);
+                  setEscolhida(ligadaEm(a.codigo));
+                  setBusca("");
+                }}
+              >
+                {a.nome}
+              </Button>
+            ))}
+          </div>
           <Input
             type="search"
             value={busca}
@@ -228,9 +249,6 @@ function TrocarCategoriaOmie({
                   <span>
                     <span className="font-mono text-xs text-muted-foreground">{o.codigo}</span> {o.descricao}
                   </span>
-                  {o.apps.length < apps.length && (
-                    <span className="text-xs text-muted-foreground">Só em {o.apps.map((a) => nomeDoApp.get(a) ?? a).join(", ")}</span>
-                  )}
                 </Label>
               </div>
             ))}
@@ -259,11 +277,10 @@ function TrocarCategoriaOmie({
 
 const c = colunasDe<LinhaDeItem>();
 
-function colunas(natureza: Natureza, opcoes: OpcaoDeCategoria[], grupos: OpcaoDeGrupo[], opcoesOmie: OpcaoDeCategoriaOmie[], apps: AppDoOmie[]) {
+function colunas(natureza: Natureza, opcoes: OpcaoDeCategoria[], grupos: OpcaoDeGrupo[], opcoesOmie: OpcoesPorApp, apps: AppDoOmie[]) {
   const nomeDoGrupo = new Map(grupos.map((g) => [g.slug, g.nome]));
-  const nomeDoApp = new Map(apps.map((a) => [a.codigo, a.nome]));
-  const codigosDosApps = apps.map((a) => a.codigo);
-  const omie = (l: LinhaDeItem) => estadoDaCategoriaOmie(l.categoriaOmie ?? null, opcoesOmie, codigosDosApps);
+  const omie = (l: LinhaDeItem) =>
+    apps.map((app) => ({ app, ...estadoDaCategoriaOmie(l.categoriasOmie?.[app.codigo] ?? null, opcoesOmie[app.codigo] ?? []) }));
   return c.columns([
     c.accessor("item", {
       meta: { rotulo: "Item do ProDoctor" },
@@ -309,33 +326,33 @@ function colunas(natureza: Natureza, opcoes: OpcaoDeCategoria[], grupos: OpcaoDe
           <Status tom="atencao">Sem grupo</Status>
         ),
     }),
-    c.accessor((l) => {
-      const e = omie(l);
-      return e.estado === "ligada" ? `${e.opcao.codigo} ${e.opcao.descricao}` : e.estado === "invalida" ? e.codigo : "Sem categoria do Omie";
-    }, {
+    c.accessor((l) =>
+      omie(l)
+        .map((e) => (e.estado === "ligada" ? `${e.opcao.codigo} ${e.opcao.descricao}` : e.estado === "invalida" ? e.codigo : "Sem categoria do Omie"))
+        .join(" · "), {
       id: "categoriaOmie",
       meta: { rotulo: "Categoria do Omie" },
       header: ({ column }) => <DataTableColumnHeader column={column} titulo="Categoria do Omie" />,
       cell: ({ row }) => {
-        const e = omie(row.original);
-        if (e.estado === "sem") return <Status tom="neutro">Sem categoria do Omie</Status>;
-        if (e.estado === "invalida")
-          return (
-            <Status tom="erro" title="O código não aceita mais lançamento no Omie (excluído, inativo ou totalizadora)">
-              {e.codigo} não existe mais
-            </Status>
-          );
         return (
-          <span className="flex min-w-40 flex-col gap-1 whitespace-normal">
-            <span>
-              <span className="font-mono text-xs text-muted-foreground">{e.opcao.codigo}</span> {e.opcao.descricao}
-            </span>
-            {e.faltaEm.length > 0 && (
-              <Status tom="atencao" className="w-fit">
-                Falta em {e.faltaEm.map((a) => nomeDoApp.get(a) ?? a).join(", ")}
-              </Status>
-            )}
-          </span>
+          <ul className="flex min-w-48 flex-col gap-1.5 whitespace-normal">
+            {omie(row.original).map((e) => (
+              <li key={e.app.codigo} className="flex flex-col items-start gap-0.5">
+                <span className="text-xs text-muted-foreground">{e.app.nome}</span>
+                {e.estado === "ligada" ? (
+                  <span>
+                    <span className="font-mono text-xs text-muted-foreground">{e.opcao.codigo}</span> {e.opcao.descricao}
+                  </span>
+                ) : e.estado === "invalida" ? (
+                  <Status tom="erro" title="O código não aceita mais lançamento no Omie (excluído, inativo ou totalizadora)">
+                    {e.codigo} não existe mais
+                  </Status>
+                ) : (
+                  <Status tom="neutro">Sem categoria do Omie</Status>
+                )}
+              </li>
+            ))}
+          </ul>
         );
       },
     }),
@@ -366,7 +383,7 @@ export function TabelaDeItens({
   natureza: Natureza;
   opcoes: OpcaoDeCategoria[];
   grupos: OpcaoDeGrupo[];
-  opcoesOmie: OpcaoDeCategoriaOmie[];
+  opcoesOmie: OpcoesPorApp;
   apps: AppDoOmie[];
 }) {
   // As colunas dependem das opções (vindas do servidor): refeitas só quando elas mudam.
