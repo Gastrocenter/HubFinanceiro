@@ -27,8 +27,8 @@ Importar só o plano de Sabin no app de Sabin, com o de-para de hoje, pode manda
 - [x] O mesmo item vai para o código do app da conta; sem ligação naquele app, a conta fica bloqueada.
 - [x] Categoria que só existe num app não é aceita no outro.
 - [x] A sugestão ignora as categorias que já vêm no Omie e o nome repetido, e não troca ligação que já existe.
-- [ ] Migration aplicada, advisor rodado e isolamento do navegador conferido.
-- [ ] Telas conferidas no navegador.
+- [x] Migration aplicada, advisor rodado e isolamento do navegador conferido (28/12/2026).
+- [x] Telas conferidas em produção (28/12/2026), sem a lista de sugestões, que só aparece com o plano importado.
 - [ ] Plano de Sabin importado no app dela pela contabilidade, lido pelo Hub e ligado.
 
 Testado num Postgres local com todas as migrations do repositório: nas funções `titulos_do_omie` e `prontidao_omie`, só mudou a leitura da ligação.
