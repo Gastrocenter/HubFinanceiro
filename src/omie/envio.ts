@@ -67,6 +67,7 @@ export type TituloDaFila = {
 const NOME_DO_BLOQUEIO: Record<string, string> = {
   unidade: "sem unidade",
   categoria: "sem categoria do Omie ligada",
+  categoria_de_despesa: "conta a receber num item de despesa: o Omie não aceita",
   departamento: "sem departamento da unidade",
   conta_corrente: "sem conta corrente da unidade",
   cliente: "sem fornecedor ou cliente",

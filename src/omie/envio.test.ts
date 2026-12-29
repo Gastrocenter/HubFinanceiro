@@ -195,6 +195,7 @@ describe("bloqueios e chave liga/desliga", () => {
     expect(motivoParaNaoEnviar(titulo({ bloqueios: ["categoria", "conta_corrente"] }))).toBe(
       "Sem categoria do Omie ligada e sem conta corrente da unidade.",
     );
+    expect(textoDosBloqueios(["categoria_de_despesa"])).toBe("Conta a receber num item de despesa: o Omie não aceita");
     expect(textoDosBloqueios(["unidade", "ja_enviada", "novo"])).toBe(
       "Sem unidade, uma das contas já está noutro título enviado e novo",
     );

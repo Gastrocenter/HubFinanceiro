@@ -19,6 +19,11 @@ Status: ready-for-human
 - [x] As confirmações mostram o período de vencimento, o que já venceu e a taxa de cartão (conferido na tela em 28/12/2026).
 - [ ] Um envio em massa real conferido no Omie.
 
+## Correções dos primeiros envios de Sabin (29/12/2026)
+- **Permissão no Omie:** Stella é a origem do compartilhamento de cadastros e Sabin, o destino. Sabin precisa de "Incluir" em Clientes/Fornecedores (marcado em 29/12/2026); sem ela, o Omie recusa criar o cliente. "Editar" e "Excluir" ficam desmarcados.
+- **Cadastro criado pelo Hub entra logo em `omie_registros`.** Antes, até a leitura seguinte, o segundo envio do mesmo cliente repetia o `UpsertCliente`, que o Omie recusava como alteração.
+- **Conta a receber num item de despesa não vai** (falta `categoria_de_despesa`). O Omie respondeu "Categoria não cadastrada" para Sindicatos (2.10.87), que existe e está ativa. São itens de folha; o financeiro ainda vai dizer o que são.
+
 ## Segunda entrega: aprovação do pagamento e automático a pagar
 - Conta a pagar do ProDoctor vai sem aprovação e, já no Omie, aparece como "Aguardando aprovação do pagamento".
 - Aprovar no Hub, uma ou várias, chama `AprovarPagamento`. O Hub guarda o `status_aprovacao` que o Omie devolve.

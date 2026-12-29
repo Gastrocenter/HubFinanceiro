@@ -21,6 +21,12 @@ describe("prontidão para o Omie (issue 25)", () => {
     );
   });
 
+  it("conta a receber num item de despesa não está pronta (issue 57)", () => {
+    const p = lerProntidao({ id: 1, app: "sabin", fora: false, faltas: ["categoria_de_despesa"] });
+    expect(p).toEqual({ estado: "falta", faltas: ["categoria_de_despesa"] });
+    expect(textoDaProntidao(p)).toBe("Falta item de receita (o item é de despesa)");
+  });
+
   it("falta que a tela não conhece nunca vira 'pronta'", () => {
     expect(lerProntidao({ id: 1, app: "stella", fora: false, faltas: ["nova"] }).estado).toBe("falta");
     expect(lerProntidao({ id: 1, app: null, fora: false, faltas: [] }).estado).toBe("falta");

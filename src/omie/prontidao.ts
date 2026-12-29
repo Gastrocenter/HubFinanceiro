@@ -3,7 +3,7 @@
  * tela de contas e para as pendências); aqui ela vira texto para a tela.
  */
 
-export type Falta = "unidade" | "categoria" | "departamento" | "conta_corrente" | "cliente";
+export type Falta = "unidade" | "categoria" | "categoria_de_despesa" | "departamento" | "conta_corrente" | "cliente";
 
 /**
  * Uma linha de `prontidao_omie_das_contas`. `envio` é o estado do título do Omie em que a conta está (issue 26):
@@ -36,11 +36,12 @@ export type Prontidao =
   /** A conta não está na leitura do resultado (situação fora de a pagar, paga, a receber e recebida). */
   | { estado: "desconhecida" };
 
-const ORDEM: readonly Falta[] = ["unidade", "categoria", "departamento", "conta_corrente", "cliente"];
+const ORDEM: readonly Falta[] = ["unidade", "categoria", "categoria_de_despesa", "departamento", "conta_corrente", "cliente"];
 
 const NOME_DA_FALTA: Record<Falta, string> = {
   unidade: "unidade",
   categoria: "categoria do Omie",
+  categoria_de_despesa: "item de receita (o item é de despesa)",
   departamento: "departamento",
   conta_corrente: "conta corrente",
   cliente: "fornecedor ou cliente",
