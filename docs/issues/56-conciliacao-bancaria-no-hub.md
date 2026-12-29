@@ -1,18 +1,16 @@
 # 56 — Conciliação bancária no Hub
 
-Status: needs-info
+Status: ready-for-human — tela, banco e regras prontos (29/12/2026); falta ligar a integração bancária no Omie, conferir um caso real e ligar a escrita no Omie
 
 **Tipo:** HITL no pré-requisito, depois AFK · **Depende de:** 24, 28 · **Origem:** conversa de 26/12/2026 ([ADR-0009](../adr/0009-conciliacao-bancaria-no-hub.md)), a partir da tela de conciliação do finora
 
 ## Contexto
 A conciliação bancária passa a ser feita no Hub (ADR-0009). O Hub lê o extrato de cada conta corrente no Omie, sugere o par de cada linha entre as contas do Hub e, ao conciliar, marca a linha como conciliada no Omie.
 
-## Pré-requisito (needs-info)
-**O extrato ainda não entra no Omie.** Antes de construir, o financeiro precisa definir como ele entra:
-- OFX baixado no banco e importado no Omie;
-- ou integração bancária do próprio Omie.
+## Pré-requisito
+**O extrato entra no Omie pela integração bancária do próprio Omie** (decisão do Yuri, 26/12/2026). O financeiro liga a integração no Omie, conta por conta, com os bancos da Filial e da Matriz. Isso é feito no Omie, por quem tem acesso aos bancos, e não pelo Hub.
 
-Depois disso, conferir num caso real:
+Com a integração ligada, conferir num caso real:
 - se as linhas importadas e ainda sem par aparecem no `ListarExtrato`;
 - como o código do movimento no extrato se relaciona com o código que `ConciliarLancCC` recebe.
 
@@ -29,9 +27,27 @@ Depois disso, conferir num caso real:
 - **Escrita no Omie:** conciliar chama `ConciliarLancCC` e desfazer chama `DesconciliarLancCC`. Tudo atrás da chave do envio, pela fila idempotente, com auditoria.
 - **Menu:** "Conciliação" com o número de pendentes.
 
+## Feito antes da integração (29/12/2026)
+Decidido com o usuário em 29/12/2026: construir tudo o que não depende do extrato real, ligado ao banco de verdade, sem dado inventado, e deixar a escrita no Omie para depois do caso real.
+- **Regra da sugestão** em `src/conciliacao/sugerir-par.ts`, com testes: mesmo valor em centavos e mesmo sentido, até 5 dias de distância; ganha o nome do cliente ou fornecedor no histórico do banco, depois a data mais próxima; cada conta serve a uma linha só. "Sugestão certa" (aceita em lote): nome no histórico, ou única conta do valor a até 2 dias.
+- **Banco** (`20261229170000_conciliacao_bancaria.sql`): `extrato_leituras` (bruto), `extrato_linhas` (idempotente por app, conta corrente e código do Omie), `conciliacoes` (conciliada ou ignorada com motivo; uma conta por linha) e `conta_corrente_do_prodoctor` (vazia). Funções `gravar_extrato`, `candidatas_da_conciliacao`, `conciliar_linha`, `conciliar_linhas`, `ignorar_linha` e `desfazer_conciliacao`, só para o servidor e com auditoria. O banco confere de novo valor, sentido e conta já usada. Se o valor de uma linha conciliada mudar numa nova leitura, a conciliação é desfeita e auditada.
+- **Leitor** em `src/conectores/omie/extrato.ts`, pela documentação, testado com um retorno de exemplo. Nenhuma rota ou agendamento chama o leitor ainda.
+- **Tela** `/conciliacao`, no menu Controle: escolha da conta corrente, mês no controle comum, quatro números (saldo no extrato, conciliado, falta conciliar e percentual), abas Pendentes, Conciliados e Ignorados, cartões com a sugestão, Conciliar, Outra conta, Ignorar, Desfazer e "Aceitar sugestões certas". Ver segue `ver_contas`; agir pede a permissão nova `conciliar` (admin e financeiro). Sem extrato, a tela diz que ele chega com a integração ligada.
+
+Diferenças do plano, a decidir depois:
+- "Saldo no sistema" e "diferença" viraram "conciliado" e "falta conciliar": o Hub não tem saldo de banco próprio.
+- O número de pendentes no menu ficou para depois.
+- Uma linha concilia com uma conta só. Um débito que paga várias contas juntas fica pendente por enquanto.
+- `conta_corrente_do_prodoctor` liga cada conta corrente do Omie à "conta" do ProDoctor (ex.: Banco do Brasil, Unicred (Matriz)) para filtrar os candidatos. Está vazia até o financeiro confirmar a ligação.
+
+## Falta, com a integração ligada
+1. Ler um mês real de uma conta e confirmar as duas dúvidas do pré-requisito e o sinal do valor (`extrato.ts` explica o que foi suposto).
+2. Ligar a leitura: rota ou rotina que chama `lerExtratoDaConta` com `repositorioDoExtratoNoPostgres`.
+3. Ligar a escrita: `ConciliarLancCC` e `DesconciliarLancCC` pela fila, marcando `conciliacoes.no_omie`.
+
 ## Critérios de aceite
 - [ ] Num mês real, a soma das linhas do extrato bate com o saldo do Omie de cada conta corrente.
 - [ ] Conciliar no Hub marca a linha como conciliada no Omie, e desfazer desmarca. Repetir a chamada não duplica nada.
-- [ ] Linha sem par fica pendente e não cria conta.
-- [ ] A regra da sugestão tem testes com fixtures anonimizadas.
-- [ ] O advisor de segurança do Supabase não aponta nada novo depois da migration.
+- [x] Linha sem par fica pendente e não cria conta.
+- [x] A regra da sugestão tem testes com fixtures anonimizadas.
+- [x] O advisor de segurança do Supabase não aponta nada novo depois da migration (29/12/2026: só o aviso de tabela sem policy, que é o padrão do projeto).

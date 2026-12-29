@@ -64,6 +64,13 @@ describe("temPermissao", () => {
     for (const perfil of ["aprovador", "restrito"] as const) expect(temPermissao([perfil], "enviar_omie"), perfil).toBe(false);
   });
 
+  it("conciliar o extrato: admin e financeiro; o aprovador só vê a tela", () => {
+    expect(temPermissao(["admin"], "conciliar")).toBe(true);
+    expect(temPermissao(["financeiro"], "conciliar")).toBe(true);
+    for (const perfil of ["aprovador", "restrito"] as const) expect(temPermissao([perfil], "conciliar"), perfil).toBe(false);
+    expect(temPermissao(["aprovador"], "ver_contas")).toBe(true);
+  });
+
   it("todo perfil acessa o painel inicial, e quem não tem perfil não acessa", () => {
     for (const perfil of ["admin", "financeiro", "aprovador", "restrito"] as const) {
       expect(temPermissao([perfil], "acessar_painel")).toBe(true);

@@ -36,6 +36,8 @@ const MENU: readonly SecaoDoMenu[] = [
     titulo: "Controle",
     itens: [
       { rotulo: "Conferência", href: "/conferencia", acao: "ver_conferencia" },
+      // O extrato do Omie contra as contas do Hub (issue 56, ADR-0009). Ver segue as contas; conciliar pede `conciliar`.
+      { rotulo: "Conciliação", href: "/conciliacao", acao: "ver_contas" },
       { rotulo: "Cadastros", href: "/cadastros", acao: "revisar_cadastros" },
       // Editar categorias segue a permissão de cadastros: só admin e financeiro (issue 11, D-11).
       { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros" },
@@ -71,6 +73,7 @@ const PALAVRAS: Record<string, string[]> = {
   "/contas/receber": ["receitas", "convênio", "paciente", "recebimento", "vencimento"],
   "/relatorios": ["atraso", "inadimplência", "aging", "maiores clientes", "maiores fornecedores", "exportar"],
   "/dre": ["demonstrativo", "resultado", "margem de contribuição", "lucro", "despesas", "custos"],
+  "/conciliacao": ["extrato", "banco", "conciliar", "conta corrente", "omie", "saldo"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
   "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],

@@ -5,11 +5,11 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao"]);
   });
 
   it("restrito só vê o painel, e seção sem item some", () => {
@@ -25,7 +25,7 @@ describe("menuPara", () => {
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao", "/cadastros", "/cadastros/categorias"]);
   });
 
   it("sem perfil, nenhum item", () => {
