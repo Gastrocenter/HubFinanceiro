@@ -8,7 +8,7 @@ import { formatarData, formatarDataHora } from "@/dominio/formatar-data";
 import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { temPermissao } from "@/dominio/permissoes";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
-import { hojeEmSaoPaulo, lerSelecao, primeiro, type Busca } from "@/dominio/selecao";
+import { hojeEmSaoPaulo, lerSelecao, primeiro, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
@@ -83,14 +83,15 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const podeConciliar = temPermissao(sessao.perfis, "conciliar");
   const hoje = hojeEmSaoPaulo();
   const endereco = await busca;
-  const { mes } = lerSelecao(endereco, hoje);
+  const { mes, aba } = lerSelecao(endereco, hoje);
   const atual = new URLSearchParams();
-  for (const k of ["mes", "conta", "ver"]) {
+  for (const k of ["mes", "aba", "conta", "ver"]) {
     const v = primeiro(endereco, k);
     if (v) atual.set(k, v);
   }
   const db = criarClienteAdmin();
-  const contas = await lerContasCorrentes(db);
+  // Na aba de uma unidade, só os bancos dela; em Todas, os das duas, com a unidade no nome.
+  const contas = (await lerContasCorrentes(db)).filter((c) => aba === "todas" || c.unidades.includes(aba));
   const pedida = primeiro(endereco, "conta");
   const conta = contas.find((c) => c.chave === pedida) ?? contas[0];
   const ver = (ABAS.find((a) => a.valor === primeiro(endereco, "ver"))?.valor ?? "pendentes") as AbaDaConciliacao;
@@ -106,7 +107,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           {conta && (
             <SeletorDeConta
               atual={conta.chave}
-              contas={contas.map((c) => ({ chave: c.chave, rotulo: `${c.descricao} · ${rotuloDoApp(c.app)}`, href: link(atual, { conta: c.chave, ver: "pendentes" }) }))}
+              contas={contas.map((c) => ({ chave: c.chave, rotulo: aba === "todas" ? `${c.descricao} · ${rotuloDoApp(c.app)}` : c.descricao, href: link(atual, { conta: c.chave, ver: "pendentes" }) }))}
             />
           )}
           <ControleDePeriodo hoje={hoje} />
@@ -114,7 +115,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
       </header>
 
       {contas.length === 0 ? (
-        <Vazio icone={Landmark} titulo="Nenhuma conta corrente do Omie" descricao="As contas correntes chegam com a leitura do Omie. Confira a sincronização em Conferência." />
+        <Vazio icone={Landmark} titulo={aba === "todas" ? "Nenhuma conta corrente do Omie" : `Nenhuma conta corrente do Omie em ${ROTULO_DA_ABA[aba]}`} descricao="As contas correntes chegam com a leitura do Omie. Confira a sincronização em Conferência." />
       ) : (
         <>
           <Suspense key={`${conta.chave}-${mes}-${ver}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} />}>

@@ -4,16 +4,20 @@ import type { ContaCandidata } from "@/conciliacao/sugerir-par";
 import type { EstadoDaLinha } from "@/conciliacao/resumo";
 import { lerTudo } from "@/lib/ler-tudo";
 
-/** Uma conta corrente do Omie que pode ter extrato: as dos dois apps, ativas, sem a "Caixinha" (dinheiro em espécie). */
-export type ContaCorrente = { app: string; codigo: string; descricao: string; chave: string };
+/**
+ * Uma conta corrente do Omie que pode ter extrato: as ativas, sem a "Caixinha" (dinheiro em espécie). Cada uma é da
+ * unidade do seu app (`omie_apps.unidades`): a aba de unidade mostra só os bancos dela.
+ */
+export type ContaCorrente = { app: string; codigo: string; descricao: string; chave: string; unidades: string[] };
 
 export async function lerContasCorrentes(db: SupabaseClient): Promise<ContaCorrente[]> {
-  const { data, error } = await db
-    .from("omie_registros")
-    .select("app, codigo_omie, dados")
-    .eq("tipo", "conta_corrente")
-    .eq("excluido", false);
+  const [{ data, error }, { data: apps, error: e2 }] = await Promise.all([
+    db.from("omie_registros").select("app, codigo_omie, dados").eq("tipo", "conta_corrente").eq("excluido", false),
+    db.from("omie_apps").select("codigo, unidades"),
+  ]);
   if (error) throw new Error(error.message);
+  if (e2) throw new Error(e2.message);
+  const unidadesDoApp = new Map((apps ?? []).map((a) => [a.codigo as string, (a.unidades ?? []) as string[]]));
   return (data ?? [])
     .filter((r) => {
       const d = (r.dados ?? {}) as Record<string, unknown>;
@@ -24,6 +28,7 @@ export async function lerContasCorrentes(db: SupabaseClient): Promise<ContaCorre
       codigo: r.codigo_omie as string,
       descricao: String(((r.dados ?? {}) as Record<string, unknown>).descricao ?? r.codigo_omie),
       chave: `${r.app}:${r.codigo_omie}`,
+      unidades: unidadesDoApp.get(r.app as string) ?? [],
     }))
     .sort((a, b) => a.app.localeCompare(b.app) || a.descricao.localeCompare(b.descricao, "pt-BR"));
 }

@@ -131,7 +131,7 @@ export function AbasDeUnidade({ hoje, className }: { hoje: string; className?: s
 }
 
 /** As telas que separam por unidade. O detalhe de um convênio não entra: o convênio já é de uma unidade. */
-const TELAS_COM_UNIDADE = /^\/(dashboard|receita|repasses|dre|relatorios|convenios$|medicos|contas\/)/;
+const TELAS_COM_UNIDADE = /^\/(dashboard|receita|repasses|dre|relatorios|convenios$|medicos|contas\/|conciliacao)/;
 
 /**
  * A unidade na barra do topo (26/12/2026, como no finora): aparece só nas telas que separam por unidade. No celular

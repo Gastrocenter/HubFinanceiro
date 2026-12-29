@@ -45,6 +45,14 @@ Diferenças do plano, a decidir depois:
 2. Ligar a leitura: rota ou rotina que chama `lerExtratoDaConta` com `repositorioDoExtratoNoPostgres`.
 3. Ligar a escrita: `ConciliarLancCC` e `DesconciliarLancCC` pela fila, marcando `conciliacoes.no_omie`.
 
+## Ideia para depois: IA nas linhas sem sugestão (29/12/2026)
+Conversado com o usuário em 29/12/2026. Decidir depois de ler o extrato real e medir quantas linhas a regra deixa sem sugestão: se forem poucas, a IA não compensa.
+- **Papel:** a IA sugere, não concilia. A pessoa confirma e o banco confere o valor de novo, como hoje. A regra de valor, data e nome continua sendo o primeiro passo, porque é exata, testada e não tem custo por linha.
+- **Onde ajudaria:** histórico do banco difícil de ler (ex.: "DEB AUT 0034 CIA ENERG"); um débito que paga várias contas juntas (propor a combinação que soma o valor); tarifa, transferência entre contas da clínica e aplicação (sugerir "ignorar" já com o motivo).
+- **Como seria:** um botão "Pedir sugestão à IA" nas linhas pendentes.
+- **Bloqueio de LGPD:** o histórico de PIX recebido costuma trazer nome e às vezes CPF de quem pagou, muitas vezes paciente. O ADR-0007 proíbe mandar dado de paciente ao provedor e diz que o assistente só lê. Antes de construir: ADR novo decidindo o que vai ao provedor (ex.: só saídas e fornecedores, com nome e documento de pessoa física mascarados) e se o assistente pode propor ações.
+- **Simples, cabe no ADR-0007 sem mudança:** uma ferramenta de leitura no assistente para responder "quantas pendências tenho na conciliação?" e apontar a tela.
+
 ## Critérios de aceite
 - [ ] Num mês real, a soma das linhas do extrato bate com o saldo do Omie de cada conta corrente.
 - [ ] Conciliar no Hub marca a linha como conciliada no Omie, e desfazer desmarca. Repetir a chamada não duplica nada.
