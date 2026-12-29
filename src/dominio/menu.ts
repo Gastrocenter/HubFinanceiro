@@ -5,8 +5,8 @@ export type SecaoDoMenu = { titulo: string; itens: ItemDoMenu[] };
 export type PassoDaTrilha = { rotulo: string; href?: string };
 
 /**
- * As telas do Hub, na ordem do menu (29/12/2026): cada seção responde a uma pergunta. O dinheiro que entra e sai, o que a
- * clínica produziu, o resultado e a manutenção do Hub. Cada tela só aparece para quem tem a permissão que a página exige.
+ * As telas do Hub, na ordem do menu (29/12/2026): o dinheiro que entra e sai e o resultado, o que a
+ * clínica produziu com os relatórios, e a manutenção do Hub. Cada tela só aparece para quem tem a permissão que a página exige.
  */
 const MENU: readonly SecaoDoMenu[] = [
   {
@@ -26,6 +26,8 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
       // O extrato do Omie contra as contas do Hub (issue 56, ADR-0009). Ver segue as contas; conciliar pede `conciliar`.
       { rotulo: "Conciliação", href: "/conciliacao", acao: "ver_contas" },
+      // O DRE gerencial no formato da planilha da clínica (issue 33).
+      { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
     ],
   },
   {
@@ -36,13 +38,6 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Médicos", href: "/medicos", acao: "ver_receita" },
       { rotulo: "Convênios", href: "/convenios", acao: "ver_receita" },
       { rotulo: "Repasse médico", href: "/repasses", acao: "ver_repasse" },
-    ],
-  },
-  {
-    titulo: "Análises",
-    itens: [
-      // O DRE gerencial no formato da planilha da clínica (issue 33).
-      { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
       // Atraso por idade e maiores clientes e fornecedores (issue 34), das mesmas contas.
       { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
     ],

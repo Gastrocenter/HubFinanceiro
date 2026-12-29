@@ -1,11 +1,12 @@
 "use client";
 
-import { useTransition } from "react";
+import { Suspense, use, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronsUpDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
+import type { AvisoDoMenu } from "@/dominio/avisos-do-menu";
 import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
 import { levarSelecao } from "@/dominio/selecao";
 import { ROTULO_DO_PERFIL, type Perfil } from "@/dominio/permissoes";
@@ -80,11 +81,30 @@ function Marca() {
   );
 }
 
+type Avisos = Promise<Record<string, AvisoDoMenu>>;
+
+/** Quantas coisas esperam alguém na tela. Com o menu recolhido, só o ícone fica. */
+function Contador({ avisos, href }: { avisos: Avisos; href: string }) {
+  const aviso = use(avisos)[href];
+  if (!aviso) return null;
+  return (
+    <span
+      title={aviso.descricao}
+      className="ml-auto shrink-0 rounded-full bg-sidebar-accent px-2 py-0.5 text-[0.6875rem] leading-none font-semibold text-sidebar-accent-foreground tabular-nums group-data-[collapsible=icon]:hidden"
+    >
+      <span aria-hidden>{aviso.texto}</span>
+      <span className="sr-only">, {aviso.descricao}</span>
+    </span>
+  );
+}
+
 export function BarraLateral({
   menu,
+  avisos,
   usuario,
 }: {
   menu: SecaoDoMenu[];
+  avisos?: Avisos;
   usuario: { nome: string | null; email: string; perfis: readonly Perfil[] } | null;
 }) {
   const pathname = usePathname();
@@ -115,7 +135,12 @@ export function BarraLateral({
                     >
                       <Link href={levarSelecao(item.href, atual)} aria-current={ativo ? "page" : undefined}>
                         <Icone />
-                        <span>{item.rotulo}</span>
+                        <span className="truncate">{item.rotulo}</span>
+                        {avisos && (
+                          <Suspense fallback={null}>
+                            <Contador avisos={avisos} href={item.href} />
+                          </Suspense>
+                        )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

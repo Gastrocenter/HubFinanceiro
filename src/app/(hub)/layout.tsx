@@ -12,6 +12,7 @@ import { PainelDoAssistente } from "@/components/assistente/painel-do-assistente
 import { ProvedorDoAssistente } from "@/components/assistente/provedor-do-assistente";
 import { buscaPara, menuPara } from "@/dominio/menu";
 import { temPermissao } from "@/dominio/permissoes";
+import { contarAvisosDoMenu } from "@/lib/contar-avisos-do-menu";
 import { carregarSessao } from "@/lib/sessao";
 
 /** Lê a sessão (a mesma leitura da página, por `cache`) só para montar o menu; o acesso continua na página. */
@@ -20,6 +21,8 @@ async function BarraComSessao() {
   return (
     <BarraLateral
       menu={sessao ? menuPara(sessao.perfis) : []}
+      // Sem await: o menu aparece já, e os números entram quando o banco responde.
+      avisos={sessao ? contarAvisosDoMenu(sessao.perfis) : undefined}
       usuario={sessao ? { nome: sessao.nome, email: sessao.email, perfis: sessao.perfis } : null}
     />
   );

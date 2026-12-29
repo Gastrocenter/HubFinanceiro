@@ -5,11 +5,11 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia", "/cadastros", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/dre", "/receita", "/medicos", "/convenios", "/repasses", "/relatorios", "/conferencia", "/cadastros", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/dre", "/receita", "/medicos", "/convenios", "/repasses", "/relatorios", "/conferencia"]);
   });
 
   it("restrito só vê o painel, e seção sem item some", () => {
@@ -25,7 +25,7 @@ describe("menuPara", () => {
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia", "/cadastros"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/dre", "/receita", "/medicos", "/convenios", "/repasses", "/relatorios", "/conferencia", "/cadastros"]);
   });
 
   it("sem perfil, nenhum item", () => {
@@ -38,8 +38,8 @@ describe("buscaPara", () => {
 
   it("tem as mesmas telas do menu, na mesma ordem, mais os atalhos permitidos", () => {
     const grupos = buscaPara(["admin"]);
-    expect(grupos.map((g) => g.titulo)).toEqual(["Início", "Financeiro", "Clínica", "Análises", "Administração", "Atalhos"]);
-    expect(grupos.slice(0, 5).flatMap((g) => g.destinos.map((d) => d.href))).toEqual(hrefs(["admin"]));
+    expect(grupos.map((g) => g.titulo)).toEqual(["Início", "Financeiro", "Clínica", "Administração", "Atalhos"]);
+    expect(grupos.slice(0, 4).flatMap((g) => g.destinos.map((d) => d.href))).toEqual(hrefs(["admin"]));
   });
 
   it("atalho de cadastro só aparece para quem revisa cadastros", () => {
