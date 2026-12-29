@@ -5,27 +5,27 @@ const hrefs = (perfis: Parameters<typeof menuPara>[0]) => menuPara(perfis).flatM
 
 describe("menuPara", () => {
   it("admin vê todas as telas, usuários e auditoria inclusive", () => {
-    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao", "/cadastros", "/cadastros/categorias", "/cadastros/preparar-omie", "/admin/usuarios", "/admin/auditoria"]);
+    expect(hrefs(["admin"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia", "/cadastros", "/admin/usuarios", "/admin/auditoria"]);
   });
 
   it("aprovador não vê cadastros nem auditoria", () => {
-    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao"]);
+    expect(hrefs(["aprovador"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia"]);
   });
 
   it("restrito só vê o painel, e seção sem item some", () => {
     const menu = menuPara(["restrito"]);
-    expect(menu.map((s) => s.titulo)).toEqual(["Geral"]);
+    expect(menu.map((s) => s.titulo)).toEqual(["Início"]);
     expect(hrefs(["restrito"])).toEqual(["/dashboard"]);
   });
 
-  it("o assistente fica em Geral e o restrito não o vê (issue 43)", () => {
-    expect(trilhaDe("/assistente")).toEqual([{ rotulo: "Geral" }, { rotulo: "Assistente", href: "/assistente" }]);
+  it("o assistente fica em Início e o restrito não o vê (issue 43)", () => {
+    expect(trilhaDe("/assistente")).toEqual([{ rotulo: "Início" }, { rotulo: "Assistente", href: "/assistente" }]);
     expect(hrefs(["aprovador"])).toContain("/assistente");
     expect(hrefs(["restrito"])).not.toContain("/assistente");
   });
 
   it("perfis acumulados somam as telas, sem repetir", () => {
-    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/receita", "/medicos", "/convenios", "/repasses", "/contas/pagar", "/contas/receber", "/relatorios", "/dre", "/conferencia", "/conciliacao", "/cadastros", "/cadastros/categorias"]);
+    expect(hrefs(["aprovador", "financeiro"])).toEqual(["/dashboard", "/assistente", "/contas/pagar", "/contas/receber", "/conciliacao", "/receita", "/medicos", "/convenios", "/repasses", "/dre", "/relatorios", "/conferencia", "/cadastros"]);
   });
 
   it("sem perfil, nenhum item", () => {
@@ -38,8 +38,8 @@ describe("buscaPara", () => {
 
   it("tem as mesmas telas do menu, na mesma ordem, mais os atalhos permitidos", () => {
     const grupos = buscaPara(["admin"]);
-    expect(grupos.map((g) => g.titulo)).toEqual(["Geral", "Financeiro", "Controle", "Atalhos"]);
-    expect(grupos.slice(0, 3).flatMap((g) => g.destinos.map((d) => d.href))).toEqual(hrefs(["admin"]));
+    expect(grupos.map((g) => g.titulo)).toEqual(["Início", "Financeiro", "Clínica", "Análises", "Administração", "Atalhos"]);
+    expect(grupos.slice(0, 5).flatMap((g) => g.destinos.map((d) => d.href))).toEqual(hrefs(["admin"]));
   });
 
   it("atalho de cadastro só aparece para quem revisa cadastros", () => {
@@ -47,8 +47,14 @@ describe("buscaPara", () => {
     expect(destinos(["aprovador"]).some((h) => h.startsWith("/cadastros"))).toBe(false);
   });
 
+  it("Categorias e Preparar Omie continuam na busca, cada um com a sua permissão (issue 23)", () => {
+    expect(destinos(["financeiro"])).toContain("/cadastros/categorias");
+    expect(destinos(["financeiro"])).not.toContain("/cadastros/preparar-omie");
+    expect(destinos(["admin"])).toContain("/cadastros/preparar-omie");
+  });
+
   it("sem atalho permitido, não há grupo de atalhos", () => {
-    expect(buscaPara(["restrito"]).map((g) => g.titulo)).toEqual(["Geral"]);
+    expect(buscaPara(["restrito"]).map((g) => g.titulo)).toEqual(["Início"]);
   });
 
   it("acha o Dashboard e não acha mais Painel nem Indicadores (issue 54)", () => {
@@ -88,28 +94,27 @@ describe("itemAtivo", () => {
 });
 
 describe("trilhaDe", () => {
-  it("Preparar Omie fica em Controle e só para admin (issue 23)", () => {
-    expect(trilhaDe("/cadastros/preparar-omie")).toEqual([{ rotulo: "Controle" }, { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie" }]);
-    expect(hrefs(["financeiro"])).not.toContain("/cadastros/preparar-omie");
+  it("as abas de Cadastros e o Preparar Omie não repetem no menu e ficam na trilha de Cadastros", () => {
+    const cadastros = [{ rotulo: "Administração" }, { rotulo: "Cadastros", href: "/cadastros" }];
+    for (const h of ["/cadastros/categorias", "/cadastros/fornecedores", "/cadastros/omie", "/cadastros/preparar-omie"]) {
+      expect(hrefs(["admin"])).not.toContain(h);
+      expect(trilhaDe(h)).toEqual(cadastros);
+    }
   });
 
-  it("Dashboard fica no topo de Geral; Painel e Indicadores saíram do menu (issue 54)", () => {
-    expect(trilhaDe("/dashboard")).toEqual([{ rotulo: "Geral" }, { rotulo: "Dashboard", href: "/dashboard" }]);
+  it("Dashboard fica no topo de Início; Painel e Indicadores saíram do menu (issue 54)", () => {
+    expect(trilhaDe("/dashboard")).toEqual([{ rotulo: "Início" }, { rotulo: "Dashboard", href: "/dashboard" }]);
     expect(trilhaDe("/painel")).toEqual([]);
     expect(trilhaDe("/indicadores")).toEqual([]);
   });
 
-  it("Categorias fica em Controle, não em Cadastros e de-para", () => {
-    expect(trilhaDe("/cadastros/categorias")).toEqual([{ rotulo: "Controle" }, { rotulo: "Categorias", href: "/cadastros/categorias" }]);
-  });
-
   it("seção e tela, só a tela com link", () => {
-    expect(trilhaDe("/receita")).toEqual([{ rotulo: "Financeiro" }, { rotulo: "Receita", href: "/receita" }]);
-    expect(trilhaDe("/admin/auditoria")).toEqual([{ rotulo: "Controle" }, { rotulo: "Auditoria", href: "/admin/auditoria" }]);
+    expect(trilhaDe("/receita")).toEqual([{ rotulo: "Clínica" }, { rotulo: "Receita", href: "/receita" }]);
+    expect(trilhaDe("/admin/auditoria")).toEqual([{ rotulo: "Administração" }, { rotulo: "Auditoria", href: "/admin/auditoria" }]);
   });
 
   it("subrota fica na tela de cima", () => {
-    expect(trilhaDe("/conferencia/42")).toEqual([{ rotulo: "Controle" }, { rotulo: "Conferência", href: "/conferencia" }]);
+    expect(trilhaDe("/conferencia/42")).toEqual([{ rotulo: "Administração" }, { rotulo: "Conferência", href: "/conferencia" }]);
   });
 
   it("rota fora do menu não tem trilha", () => {

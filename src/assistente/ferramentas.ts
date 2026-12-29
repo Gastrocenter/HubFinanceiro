@@ -7,7 +7,7 @@ import {
   type Ferramenta,
 } from "@/dominio/assistente";
 import { formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
-import { menuPara } from "@/dominio/menu";
+import { buscaPara } from "@/dominio/menu";
 import { ehMes, hojeEmSaoPaulo, type Aba } from "@/dominio/selecao";
 import type { Perfil } from "@/dominio/permissoes";
 import { somarValores } from "@/dominio/valor";
@@ -81,8 +81,9 @@ export function ferramentasDoAssistente(perfis: readonly Perfil[]): FerramentasD
       execute: async ({ assunto }) => {
         registrar("onde_ir");
         if (!podeUsarFerramenta(perfis, "onde_ir")) return SEM_PERMISSAO;
-        const telas = menuPara(perfis).flatMap((secao) =>
-          secao.itens.map((item) => ({ rotulo: item.rotulo, href: item.href, secao: secao.titulo })),
+        // A lista da busca: as telas do menu e as que só se abrem por dentro de outra (Categorias, Preparar Omie).
+        const telas = buscaPara(perfis).flatMap((grupo) =>
+          grupo.destinos.map((d) => ({ rotulo: d.rotulo, href: d.href, secao: grupo.titulo })),
         );
         const termo = (assunto ?? "").trim().toLowerCase();
         const encontradas = termo

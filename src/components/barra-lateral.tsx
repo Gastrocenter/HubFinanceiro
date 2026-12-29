@@ -97,10 +97,10 @@ export function BarraLateral({
     <Sidebar variant="floating" collapsible="icon">
       <Marca />
 
-      <SidebarContent>
+      <SidebarContent className="gap-0.5">
         {menu.map((secao) => (
-          <SidebarGroup key={secao.titulo}>
-            <SidebarGroupLabel>{secao.titulo}</SidebarGroupLabel>
+          <SidebarGroup key={secao.titulo} className="py-1">
+            <SidebarGroupLabel className="h-7 group-data-[collapsible=icon]:-mt-7">{secao.titulo}</SidebarGroupLabel>
             <SidebarMenu>
               {secao.itens.map((item) => {
                 const Icone = iconeDe(item.href) ?? LayoutDashboard;
@@ -111,7 +111,7 @@ export function BarraLateral({
                       asChild
                       isActive={ativo}
                       tooltip={item.rotulo}
-                      className="h-9 gap-3 rounded-l-none rounded-r-[10px] border-l-2 border-transparent px-2.5 data-[active=true]:border-sidebar-primary data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary group-data-[collapsible=icon]:rounded-[10px] group-data-[collapsible=icon]:border-l-0"
+                      className="h-8 gap-3 rounded-l-none rounded-r-[10px] border-l-2 border-transparent px-2.5 data-[active=true]:border-sidebar-primary data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary group-data-[collapsible=icon]:rounded-[10px] group-data-[collapsible=icon]:border-l-0"
                     >
                       <Link href={levarSelecao(item.href, atual)} aria-current={ativo ? "page" : undefined}>
                         <Icone />

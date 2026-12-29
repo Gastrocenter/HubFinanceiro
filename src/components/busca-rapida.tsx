@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, Building2, FileText, LayoutDashboard, Loader2, LogOut, Search, Settings, Stethoscope, Users } from "lucide-react";
+import { Building2, FileText, LayoutDashboard, Loader2, LogOut, Search, Stethoscope, Users } from "lucide-react";
 import { buscarNoHub } from "@/app/(hub)/acoes-da-busca";
 import { textoDaBusca, type GrupoDeAchados } from "@/dominio/busca-no-hub";
 import { sair } from "@/app/login/acoes";
@@ -27,10 +27,10 @@ function useEhMac() {
   return useSyncExternalStore(nada, () => /Mac|iPhone|iPad/.test(navigator.userAgent), () => true);
 }
 
-/** Ícones do topo, à direita da busca. */
+/** Ícones do topo, à direita da busca: os mesmos do menu. */
 const REDONDOS = [
-  { href: "/conferencia", rotulo: "Conferência e pendências", Icone: Bell },
-  { href: "/cadastros", rotulo: "Cadastros", Icone: Settings },
+  { href: "/conferencia", rotulo: "Conferência e pendências" },
+  { href: "/cadastros", rotulo: "Cadastros" },
 ];
 
 /** O ícone de cada grupo de dados achados. */
@@ -133,17 +133,20 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
             <Kbd>K</Kbd>
           </KbdGroup>
         </button>
-        {redondos.map(({ href, rotulo, Icone }) => (
-          <Link
-            key={href}
-            href={levarSelecao(href, atual)}
-            aria-label={rotulo}
-            title={rotulo}
-            className="grid size-9 place-items-center rounded-full text-foreground outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-brand-300"
-          >
-            <Icone className="size-4" aria-hidden />
-          </Link>
-        ))}
+        {redondos.map(({ href, rotulo }) => {
+          const Icone = iconeDe(href) ?? LayoutDashboard;
+          return (
+            <Link
+              key={href}
+              href={levarSelecao(href, atual)}
+              aria-label={rotulo}
+              title={rotulo}
+              className="grid size-9 place-items-center rounded-full text-foreground outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-brand-300"
+            >
+              <Icone className="size-4" aria-hidden />
+            </Link>
+          );
+        })}
       </div>
 
       <CommandDialog open={aberta} onOpenChange={abrirOuFechar}>

@@ -4,10 +4,13 @@ export type ItemDoMenu = { rotulo: string; href: string; acao: Acao };
 export type SecaoDoMenu = { titulo: string; itens: ItemDoMenu[] };
 export type PassoDaTrilha = { rotulo: string; href?: string };
 
-/** As telas do Hub, na ordem do menu. Cada uma só aparece para quem tem a permissão que a própria página exige. */
+/**
+ * As telas do Hub, na ordem do menu (29/12/2026): cada seção responde a uma pergunta. O dinheiro que entra e sai, o que a
+ * clínica produziu, o resultado e a manutenção do Hub. Cada tela só aparece para quem tem a permissão que a página exige.
+ */
 const MENU: readonly SecaoDoMenu[] = [
   {
-    titulo: "Geral",
+    titulo: "Início",
     itens: [
       // O Painel e os Indicadores numa tela só (issue 54). Cada bloco confere a permissão da tela dona.
       { rotulo: "Dashboard", href: "/dashboard", acao: "acessar_painel" },
@@ -18,31 +21,38 @@ const MENU: readonly SecaoDoMenu[] = [
   {
     titulo: "Financeiro",
     itens: [
+      // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
+      { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
+      { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
+      // O extrato do Omie contra as contas do Hub (issue 56, ADR-0009). Ver segue as contas; conciliar pede `conciliar`.
+      { rotulo: "Conciliação", href: "/conciliacao", acao: "ver_contas" },
+    ],
+  },
+  {
+    titulo: "Clínica",
+    itens: [
       { rotulo: "Receita", href: "/receita", acao: "ver_receita" },
       // Produção por médico e por convênio (issues 35 e 36): a mesma receita, por outro corte.
       { rotulo: "Médicos", href: "/medicos", acao: "ver_receita" },
       { rotulo: "Convênios", href: "/convenios", acao: "ver_receita" },
-      { rotulo: "Repasses", href: "/repasses", acao: "ver_repasse" },
-      // Páginas separadas (issue 11, D-1); `/contas` redireciona para "a pagar".
-      { rotulo: "Contas a pagar", href: "/contas/pagar", acao: "ver_contas" },
-      { rotulo: "Contas a receber", href: "/contas/receber", acao: "ver_contas" },
-      // Atraso por idade e maiores clientes e fornecedores (issue 34), das mesmas contas.
-      { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
-      // O DRE gerencial no formato da planilha da clínica (issue 33).
-      { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
+      { rotulo: "Repasse médico", href: "/repasses", acao: "ver_repasse" },
     ],
   },
   {
-    titulo: "Controle",
+    titulo: "Análises",
+    itens: [
+      // O DRE gerencial no formato da planilha da clínica (issue 33).
+      { rotulo: "DRE gerencial", href: "/dre", acao: "ver_contas" },
+      // Atraso por idade e maiores clientes e fornecedores (issue 34), das mesmas contas.
+      { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
+    ],
+  },
+  {
+    titulo: "Administração",
     itens: [
       { rotulo: "Conferência", href: "/conferencia", acao: "ver_conferencia" },
-      // O extrato do Omie contra as contas do Hub (issue 56, ADR-0009). Ver segue as contas; conciliar pede `conciliar`.
-      { rotulo: "Conciliação", href: "/conciliacao", acao: "ver_contas" },
+      // Categorias, Fornecedores e Omie são abas daqui, e Preparar Omie um botão: não repetem no menu, só na busca.
       { rotulo: "Cadastros", href: "/cadastros", acao: "revisar_cadastros" },
-      // Editar categorias segue a permissão de cadastros: só admin e financeiro (issue 11, D-11).
-      { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros" },
-      // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
-      { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie" },
       // Issue 29: quem entra no Hub e com qual perfil. Só admin.
       { rotulo: "Usuários", href: "/admin/usuarios", acao: "gerenciar_usuarios" },
       { rotulo: "Auditoria", href: "/admin/auditoria", acao: "ver_auditoria" },
@@ -76,8 +86,6 @@ const PALAVRAS: Record<string, string[]> = {
   "/conciliacao": ["extrato", "banco", "conciliar", "conta corrente", "omie", "saldo"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
-  "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa"],
-  "/cadastros/preparar-omie": ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"],
   "/admin/usuarios": ["usuário", "acesso", "convidar", "perfil", "senha", "desativar"],
   "/admin/auditoria": ["log", "histórico", "quem fez"],
 };
@@ -89,6 +97,10 @@ const ATALHOS: readonly (DestinoDaBusca & { acao: Acao })[] = [
   { rotulo: "Convênios", href: "/cadastros?tipo=convenio&filtro=todos", acao: "revisar_cadastros", palavras: ["plano", "operadora"] },
   { rotulo: "Unidades", href: "/cadastros?tipo=unidade&filtro=todos", acao: "revisar_cadastros", palavras: ["local", "clínica"] },
   { rotulo: "Fornecedores", href: "/cadastros/fornecedores", acao: "revisar_cadastros", palavras: ["prestador", "cadastro", "cnpj"] },
+  { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros", palavras: ["plano financeiro", "item", "sem categoria", "imposto", "despesa"] },
+  { rotulo: "Omie: ligações e envio", href: "/cadastros/omie", acao: "revisar_cadastros", palavras: ["automático", "departamento", "conta corrente", "app"] },
+  // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
+  { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie", palavras: ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"] },
 ];
 
 /** O que a busca rápida oferece a quem tem estes perfis: as telas do menu, por seção, e os atalhos permitidos. */
