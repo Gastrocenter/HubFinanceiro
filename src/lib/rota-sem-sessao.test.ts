@@ -24,6 +24,11 @@ describe("ehRotaSemSessao", () => {
     expect(ficaForaDaSessao("/login")).toBe(false);
   });
 
+  it("libera os ícones do Hub, e só eles", () => {
+    for (const caminho of ["/icon.png", "/apple-icon.png"]) expect(ficaForaDaSessao(caminho), caminho).toBe(true);
+    for (const caminho of ["/icon", "/icon.pngx", "/contas/icon.png"]) expect(ehRotaSemSessao(caminho), caminho).toBe(false);
+  });
+
   it("exige sessão no resto, inclusive na raiz e em rotas que só contêm o nome", () => {
     for (const caminho of ["/", "/dashboard", "/admin/login", "/api/x/agendamentos", "/contas"]) {
       expect(ehRotaSemSessao(caminho), caminho).toBe(false);
