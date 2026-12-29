@@ -14,6 +14,8 @@ const TELAS: readonly { href: string; numero: keyof NumerosDoMenu; um: string; v
   { href: "/contas/receber", numero: "receberVencidas", um: "conta vencida", varios: "contas vencidas" },
   { href: "/conciliacao", numero: "aConciliar", um: "movimento a conciliar", varios: "movimentos a conciliar" },
   { href: "/conferencia", numero: "pendencias", um: "pendência aberta", varios: "pendências abertas" },
+  // A Conferência mora em Configurações: o número também aparece no item do menu, para não ficar escondido.
+  { href: "/configuracoes", numero: "pendencias", um: "pendência aberta na Conferência", varios: "pendências abertas na Conferência" },
 ];
 
 /** O aviso de cada tela, pelo endereço dela. Zero ou contagem que falhou não viram aviso: o menu fica sem o número. */

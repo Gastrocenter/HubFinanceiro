@@ -10,10 +10,9 @@ import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao"
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AbasDeCadastros } from "../abas-de-cadastros";
 import { definirContaCorrenteDaUnidade, definirDepartamentoDaUnidade } from "../acoes";
-import { definirDataDeCorte, definirEnvioLigado } from "../../omie/acoes";
-import { LigarEnvioAutomatico } from "../../omie/ligar-envio-automatico";
+import { definirDataDeCorte, definirEnvioLigado } from "@/app/(hub)/omie/acoes";
+import { LigarEnvioAutomatico } from "@/app/(hub)/omie/ligar-envio-automatico";
 
 type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean; envio_automatico_receber: boolean };
 type Departamento = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null };
@@ -82,13 +81,12 @@ async function Conteudo({ busca }: { busca: Promise<{ q?: string }> }) {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <header>
-        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Ligações e envio ao Omie</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           O que o Hub precisa saber para mandar uma conta ao Omie: o app (pela unidade), a categoria do Omie, o departamento
           e o fornecedor ou cliente. Só o envio automático, quando ligado, manda contas ao Omie.
         </p>
       </header>
-      <AbasDeCadastros atual="omie" busca="" acaoDaBusca="/cadastros/omie" semBusca prepararOmie={temPermissao(sessao.perfis, "preparar_omie")} />
 
       <section className="grid gap-3 sm:grid-cols-3">
         <Card>

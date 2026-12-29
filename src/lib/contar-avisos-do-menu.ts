@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { lerTotais } from "@/contas/consultar-contas";
 import { filtrosDoPrazo } from "@/contas/fila-de-trabalho";
 import { lerFiltros } from "@/contas/filtros";
@@ -10,8 +11,9 @@ import { criarClienteAdmin } from "./supabase/admin";
 /**
  * Os números do menu, das duas unidades e de todos os meses. Só conta o que o perfil pode ver. As vencidas usam a mesma
  * função do banco que a fila de Contas, para baterem com a tela. Nunca falha: um número que não veio só não aparece.
+ * `cache`: o menu lateral e o de Configurações dividem a contagem da requisição (os `perfis` são os da mesma sessão).
  */
-export async function contarAvisosDoMenu(perfis: readonly Perfil[]): Promise<Record<string, AvisoDoMenu>> {
+export const contarAvisosDoMenu = cache(async (perfis: readonly Perfil[]): Promise<Record<string, AvisoDoMenu>> => {
   const tentar = async (pode: boolean, contar: () => Promise<number>) => {
     if (!pode) return null;
     try {
@@ -47,4 +49,4 @@ export async function contarAvisosDoMenu(perfis: readonly Perfil[]): Promise<Rec
     }),
   ]);
   return avisosDoMenu({ pagarVencidas, receberVencidas, aConciliar, pendencias });
-}
+});

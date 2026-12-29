@@ -8,6 +8,7 @@ describe("avisosDoMenu", () => {
       "/contas/receber": { texto: "1", descricao: "1 conta vencida" },
       "/conciliacao": { texto: "2", descricao: "2 movimentos a conciliar" },
       "/conferencia": { texto: "1", descricao: "1 pendência aberta" },
+      "/configuracoes": { texto: "1", descricao: "1 pendência aberta na Conferência" },
     });
   });
 

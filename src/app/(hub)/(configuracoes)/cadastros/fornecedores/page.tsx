@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { Truck } from "lucide-react";
 import { formatarData } from "@/dominio/formatar-data";
 import { formatarReais } from "@/dominio/formatar-reais";
-import { temPermissao } from "@/dominio/permissoes";
 import { ROTULO_DA_ABA, hojeEmSaoPaulo } from "@/dominio/selecao";
 import { somarValores } from "@/dominio/valor";
 import { exigirAcesso } from "@/lib/sessao";
@@ -14,7 +13,7 @@ import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Pilulas } from "@/components/pilulas";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Vazio } from "@/components/vazio";
-import { AbasDeCadastros } from "../abas-de-cadastros";
+import { BuscaDeCadastros } from "../abas-de-cadastros";
 import { periodoDasPlanilhas } from "../preparar-omie/dados";
 import { CadastroNoOmie, ProvedorDoOmie, type ClienteDoOmie } from "./cadastro-no-omie";
 
@@ -29,7 +28,7 @@ type Filtros = { q?: string; lado?: string };
  * editar continua no ProDoctor; aqui só se liga o nome a um cadastro que já existe no Omie, por app.
  */
 async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
-  const sessao = await exigirAcesso("revisar_cadastros");
+  await exigirAcesso("revisar_cadastros");
   const filtros = await busca;
   const q = lerBusca(filtros);
   const lado: Lado = filtros.lado === "clientes" ? "clientes" : "fornecedores";
@@ -75,19 +74,17 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <header>
-        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Fornecedores</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {lado === "fornecedores" ? "Fornecedores e prestadores" : "Convênios"} das contas do ProDoctor, de {formatarData(de)} a{" "}
           {formatarData(ate)}. Criar e editar continua no ProDoctor. A coluna Omie diz em que cadastro do Omie as contas vão,
           em cada app.
         </p>
       </header>
-      <AbasDeCadastros
-        atual="fornecedores"
+      <BuscaDeCadastros
         busca={q}
         acaoDaBusca="/cadastros/fornecedores"
         manter={{ lado }}
-        prepararOmie={temPermissao(sessao.perfis, "preparar_omie")}
       />
       <Pilulas
         rotulo="Lado do cadastro"

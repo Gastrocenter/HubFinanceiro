@@ -274,7 +274,7 @@ async function Demonstrativo({
           </AlertTitle>
           <AlertDescription>
             Eles entram no resultado, numa linha à parte. Escolha o grupo de cada um em{" "}
-            <Link href="/cadastros/categorias" className="underline">Cadastros → Categorias</Link>, no botão &quot;DRE&quot;.
+            <Link href="/cadastros/categorias" className="underline">Configurações → Categorias</Link>, no botão &quot;DRE&quot;.
           </AlertDescription>
         </Alert>
       )}

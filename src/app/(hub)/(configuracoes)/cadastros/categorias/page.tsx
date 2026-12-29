@@ -9,9 +9,8 @@ import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ListaDeCategorias } from "./lista-de-categorias";
 import { Pilulas } from "@/components/pilulas";
-import { temPermissao } from "@/dominio/permissoes";
 import { contemBusca, lerBusca } from "@/cadastros/busca";
-import { AbasDeCadastros } from "../abas-de-cadastros";
+import { BuscaDeCadastros } from "../abas-de-cadastros";
 import { TabelaDeItens } from "./tabela-de-itens";
 import { doPlanoDaClinica, opcoesDeCategoriaOmie, sugerirCategoriasOmie, type CategoriaOmieDoBanco } from "@/omie/de-para";
 import { SugestoesDoOmie } from "./sugestoes-do-omie";
@@ -20,7 +19,7 @@ type Filtros = { natureza?: string; q?: string };
 
 async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   // Editar categorias segue a permissão de cadastros: só admin e financeiro (D-11).
-  const sessao = await exigirAcesso("revisar_cadastros");
+  await exigirAcesso("revisar_cadastros");
   const filtros = await busca;
   const natureza: Natureza = lerNatureza(filtros.natureza);
   const q = lerBusca(filtros);
@@ -86,19 +85,17 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
       <header>
-        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Cadastros</h1>
+        <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Categorias</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Cada item do plano financeiro do ProDoctor, sem o sufixo da unidade, cai numa categoria do Hub. É a categoria que
           aparece nas contas a pagar e a receber.
         </p>
       </header>
 
-      <AbasDeCadastros
-        atual="categorias"
+      <BuscaDeCadastros
         busca={q}
         acaoDaBusca="/cadastros/categorias"
         manter={{ natureza }}
-        prepararOmie={temPermissao(sessao.perfis, "preparar_omie")}
       />
       <Pilulas
         rotulo="Lista de categorias"

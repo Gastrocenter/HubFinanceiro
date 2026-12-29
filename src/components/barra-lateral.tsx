@@ -1,13 +1,13 @@
 "use client";
 
-import { Suspense, use, useTransition } from "react";
+import { Suspense, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronsUpDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronsUpDown, KeyRound, LayoutDashboard, LogOut, type LucideIcon } from "lucide-react";
+import { ContadorDeAviso, type Avisos } from "@/components/contador-de-aviso";
 import { iconeDe } from "@/components/icones-do-menu";
 import { sair } from "@/app/login/acoes";
-import type { AvisoDoMenu } from "@/dominio/avisos-do-menu";
-import { itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
+import { ehDeConfiguracoes, HREF_DE_CONFIGURACOES, itemAtivo, type SecaoDoMenu } from "@/dominio/menu";
 import { levarSelecao } from "@/dominio/selecao";
 import { ROTULO_DO_PERFIL, type Perfil } from "@/dominio/permissoes";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -81,20 +81,27 @@ function Marca() {
   );
 }
 
-type Avisos = Promise<Record<string, AvisoDoMenu>>;
-
-/** Quantas coisas esperam alguém na tela. Com o menu recolhido, só o ícone fica. */
-function Contador({ avisos, href }: { avisos: Avisos; href: string }) {
-  const aviso = use(avisos)[href];
-  if (!aviso) return null;
+/** Um item do menu, com o contador do que espera alguém na tela. Com o menu recolhido, só o ícone fica. */
+function ItemDaBarra({ href, rotulo, Icone, ativo, atual, avisos }: { href: string; rotulo: string; Icone: LucideIcon; ativo: boolean; atual: string; avisos?: Avisos }) {
   return (
-    <span
-      title={aviso.descricao}
-      className="ml-auto shrink-0 rounded-full bg-sidebar-accent px-2 py-0.5 text-[0.6875rem] leading-none font-semibold text-sidebar-accent-foreground tabular-nums group-data-[collapsible=icon]:hidden"
-    >
-      <span aria-hidden>{aviso.texto}</span>
-      <span className="sr-only">, {aviso.descricao}</span>
-    </span>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={ativo}
+        tooltip={rotulo}
+        className="h-8 gap-3 rounded-l-none rounded-r-[10px] border-l-2 border-transparent px-2.5 data-[active=true]:border-sidebar-primary data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary group-data-[collapsible=icon]:rounded-[10px] group-data-[collapsible=icon]:border-l-0"
+      >
+        <Link href={levarSelecao(href, atual)} aria-current={ativo ? "page" : undefined}>
+          <Icone />
+          <span className="truncate">{rotulo}</span>
+          {avisos && (
+            <Suspense fallback={null}>
+              <ContadorDeAviso avisos={avisos} href={href} className="bg-sidebar-accent text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden" />
+            </Suspense>
+          )}
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
@@ -125,26 +132,7 @@ export function BarraLateral({
               {secao.itens.map((item) => {
                 const Icone = iconeDe(item.href) ?? LayoutDashboard;
                 const ativo = item.href === hrefAtivo;
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={ativo}
-                      tooltip={item.rotulo}
-                      className="h-8 gap-3 rounded-l-none rounded-r-[10px] border-l-2 border-transparent px-2.5 data-[active=true]:border-sidebar-primary data-[active=true]:bg-transparent data-[active=true]:text-sidebar-primary group-data-[collapsible=icon]:rounded-[10px] group-data-[collapsible=icon]:border-l-0"
-                    >
-                      <Link href={levarSelecao(item.href, atual)} aria-current={ativo ? "page" : undefined}>
-                        <Icone />
-                        <span className="truncate">{item.rotulo}</span>
-                        {avisos && (
-                          <Suspense fallback={null}>
-                            <Contador avisos={avisos} href={item.href} />
-                          </Suspense>
-                        )}
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
+                return <ItemDaBarra key={item.href} href={item.href} rotulo={item.rotulo} Icone={Icone} ativo={ativo} atual={atual} avisos={avisos} />;
               })}
             </SidebarMenu>
           </SidebarGroup>
@@ -154,6 +142,14 @@ export function BarraLateral({
       {usuario && (
         <SidebarFooter>
           <SidebarMenu>
+            <ItemDaBarra
+              href={HREF_DE_CONFIGURACOES}
+              rotulo="Configurações"
+              Icone={iconeDe(HREF_DE_CONFIGURACOES) ?? LayoutDashboard}
+              ativo={ehDeConfiguracoes(pathname)}
+              atual={atual}
+              avisos={avisos}
+            />
             <SidebarMenuItem>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

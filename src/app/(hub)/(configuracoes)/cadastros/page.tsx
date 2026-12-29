@@ -13,9 +13,8 @@ import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Pilulas } from "@/components/pilulas";
-import { temPermissao } from "@/dominio/permissoes";
 import { lerBusca, trechoParaIlike } from "@/cadastros/busca";
-import { AbasDeCadastros } from "./abas-de-cadastros";
+import { AbasDeCadastros, BuscaDeCadastros } from "./abas-de-cadastros";
 import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
 
 const TIPOS = [
@@ -69,7 +68,7 @@ function href(tipo: Tipo, filtro: Filtro, q = "") {
 }
 
 async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
-  const sessao = await exigirAcesso("revisar_cadastros");
+  await exigirAcesso("revisar_cadastros");
   const filtros = await busca;
   const q = lerBusca(filtros);
   const tipo: Tipo = TIPOS.some((t) => t.valor === filtros.tipo) ? (filtros.tipo as Tipo) : "profissional";
@@ -108,12 +107,11 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         </p>
       </header>
 
-      <AbasDeCadastros
-        atual={tipo}
+      <AbasDeCadastros atual={tipo} />
+      <BuscaDeCadastros
         busca={q}
         acaoDaBusca="/cadastros"
         manter={{ tipo, filtro }}
-        prepararOmie={temPermissao(sessao.perfis, "preparar_omie")}
       />
       <Pilulas
         rotulo="Situação do de-para"

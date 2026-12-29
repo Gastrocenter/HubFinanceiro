@@ -5,8 +5,8 @@ export type SecaoDoMenu = { titulo: string; itens: ItemDoMenu[] };
 export type PassoDaTrilha = { rotulo: string; href?: string };
 
 /**
- * As telas do Hub, na ordem do menu (29/12/2026): o dinheiro que entra e sai e o resultado, o que a
- * clínica produziu com os relatórios, e a manutenção do Hub. Cada tela só aparece para quem tem a permissão que a página exige.
+ * As telas do Hub, na ordem do menu (29/12/2026): o dinheiro que entra e sai e o resultado; o que a clínica produziu e os
+ * relatórios. A manutenção do Hub fica em `CONFIGURACOES`. Cada tela só aparece para quem tem a permissão que a página exige.
  */
 const MENU: readonly SecaoDoMenu[] = [
   {
@@ -42,24 +42,53 @@ const MENU: readonly SecaoDoMenu[] = [
       { rotulo: "Relatórios", href: "/relatorios", acao: "ver_contas" },
     ],
   },
+];
+
+export type ItemDeConfiguracoes = ItemDoMenu & { descricao: string };
+export type SecaoDeConfiguracoes = { titulo: string; itens: ItemDeConfiguracoes[] };
+
+/** O endereço da página que reúne as telas abaixo; no menu lateral ela fica no rodapé. */
+export const HREF_DE_CONFIGURACOES = "/configuracoes";
+
+/** As telas de Configurações (29/12/2026), que antes eram a seção Administração do menu. */
+const CONFIGURACOES: readonly SecaoDeConfiguracoes[] = [
   {
-    titulo: "Administração",
+    titulo: "Dados do Hub",
     itens: [
-      { rotulo: "Conferência", href: "/conferencia", acao: "ver_conferencia" },
-      // Categorias, Fornecedores e Omie são abas daqui, e Preparar Omie um botão: não repetem no menu, só na busca.
-      { rotulo: "Cadastros", href: "/cadastros", acao: "revisar_cadastros" },
+      { rotulo: "Conferência", href: "/conferencia", acao: "ver_conferencia", descricao: "Pendências para resolver e a sincronização com o ProDoctor e o Omie" },
+      { rotulo: "Cadastros", href: "/cadastros", acao: "revisar_cadastros", descricao: "Profissionais, convênios e unidades que vêm do ProDoctor" },
+      { rotulo: "Fornecedores", href: "/cadastros/fornecedores", acao: "revisar_cadastros", descricao: "Quem a clínica paga e de quem recebe, e o cadastro de cada um no Omie" },
+      { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros", descricao: "Em que categoria e grupo do DRE cai cada item do plano financeiro" },
+    ],
+  },
+  {
+    titulo: "Omie",
+    itens: [
+      { rotulo: "Ligações e envio", href: "/cadastros/omie", acao: "revisar_cadastros", descricao: "Envio automático, departamento e conta corrente de cada unidade" },
+      // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
+      { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie", descricao: "Planilhas para a contabilidade montar os apps do Omie" },
+    ],
+  },
+  {
+    titulo: "Acesso",
+    itens: [
       // Issue 29: quem entra no Hub e com qual perfil. Só admin.
-      { rotulo: "Usuários", href: "/admin/usuarios", acao: "gerenciar_usuarios" },
-      { rotulo: "Auditoria", href: "/admin/auditoria", acao: "ver_auditoria" },
+      { rotulo: "Usuários", href: "/admin/usuarios", acao: "gerenciar_usuarios", descricao: "Quem entra no Hub e com qual perfil" },
+      { rotulo: "Auditoria", href: "/admin/auditoria", acao: "ver_auditoria", descricao: "Quem fez o quê, e quando" },
+      { rotulo: "Minha conta", href: "/conta", acao: "acessar_painel", descricao: "Seu nome e sua senha" },
     ],
   },
 ];
 
+const permitidas = <I extends ItemDoMenu, S extends { itens: I[] }>(secoes: readonly S[], perfis: readonly Perfil[]): S[] =>
+  secoes.map((s) => ({ ...s, itens: s.itens.filter((i) => temPermissao(perfis, i.acao)) })).filter((s) => s.itens.length > 0);
+
+/** As telas de Configurações que estes perfis podem abrir. */
+export const configuracoesPara = (perfis: readonly Perfil[]): SecaoDeConfiguracoes[] => permitidas(CONFIGURACOES, perfis);
+
 /** O menu de quem tem estes perfis. Esconder o item é conforto; quem decide o acesso é `exigirAcesso` na página. */
 export function menuPara(perfis: readonly Perfil[]): SecaoDoMenu[] {
-  return MENU.map((s) => ({ ...s, itens: s.itens.filter((i) => temPermissao(perfis, i.acao)) })).filter(
-    (s) => s.itens.length > 0,
-  );
+  return permitidas(MENU, perfis);
 }
 
 /** Um destino da busca rápida (⌘K): telas do menu e atalhos para filtros que já existem na URL. */
@@ -81,6 +110,11 @@ const PALAVRAS: Record<string, string[]> = {
   "/conciliacao": ["extrato", "banco", "conciliar", "conta corrente", "omie", "saldo"],
   "/conferencia": ["pendências", "sincronização", "integridade", "divergência", "prodoctor"],
   "/cadastros": ["profissionais", "convênios", "unidades", "de-para", "revisão", "fornecedores"],
+  "/cadastros/fornecedores": ["prestador", "cadastro", "cnpj", "cliente"],
+  "/cadastros/categorias": ["plano financeiro", "item", "sem categoria", "imposto", "despesa", "dre"],
+  "/cadastros/omie": ["omie", "automático", "departamento", "conta corrente", "app"],
+  "/cadastros/preparar-omie": ["planilha", "contabilidade", "exportar", "fornecedores", "implantação"],
+  "/conta": ["senha", "meu nome", "trocar senha"],
   "/admin/usuarios": ["usuário", "acesso", "convidar", "perfil", "senha", "desativar"],
   "/admin/auditoria": ["log", "histórico", "quem fez"],
 };
@@ -91,19 +125,15 @@ const ATALHOS: readonly (DestinoDaBusca & { acao: Acao })[] = [
   { rotulo: "Profissionais a revisar", href: "/cadastros?tipo=profissional&filtro=a-revisar", acao: "revisar_cadastros", palavras: ["médico", "sugestão"] },
   { rotulo: "Convênios", href: "/cadastros?tipo=convenio&filtro=todos", acao: "revisar_cadastros", palavras: ["plano", "operadora"] },
   { rotulo: "Unidades", href: "/cadastros?tipo=unidade&filtro=todos", acao: "revisar_cadastros", palavras: ["local", "clínica"] },
-  { rotulo: "Fornecedores", href: "/cadastros/fornecedores", acao: "revisar_cadastros", palavras: ["prestador", "cadastro", "cnpj"] },
-  { rotulo: "Categorias", href: "/cadastros/categorias", acao: "revisar_cadastros", palavras: ["plano financeiro", "item", "sem categoria", "imposto", "despesa"] },
-  { rotulo: "Omie: ligações e envio", href: "/cadastros/omie", acao: "revisar_cadastros", palavras: ["automático", "departamento", "conta corrente", "app"] },
-  // As planilhas para a contabilidade montar os apps do Omie (issue 23, ADR-0006).
-  { rotulo: "Preparar Omie", href: "/cadastros/preparar-omie", acao: "preparar_omie", palavras: ["omie", "planilha", "contabilidade", "exportar", "fornecedores", "implantação"] },
 ];
 
 /** O que a busca rápida oferece a quem tem estes perfis: as telas do menu, por seção, e os atalhos permitidos. */
 export function buscaPara(perfis: readonly Perfil[]): GrupoDaBusca[] {
-  const telas = menuPara(perfis).map((s) => ({
-    titulo: s.titulo,
-    destinos: s.itens.map((i) => ({ rotulo: i.rotulo, href: i.href, palavras: PALAVRAS[i.href] ?? [] })),
-  }));
+  const destinos = (itens: readonly ItemDoMenu[]) => itens.map((i) => ({ rotulo: i.rotulo, href: i.href, palavras: PALAVRAS[i.href] ?? [] }));
+  const telas = [
+    ...menuPara(perfis).map((s) => ({ titulo: s.titulo, destinos: destinos(s.itens) })),
+    { titulo: "Configurações", destinos: destinos(configuracoesPara(perfis).flatMap((s) => s.itens)) },
+  ].filter((g) => g.destinos.length > 0);
   const atalhos = ATALHOS.filter((a) => temPermissao(perfis, a.acao)).map(({ rotulo, href, palavras }) => ({ rotulo, href, palavras }));
   return atalhos.length > 0 ? [...telas, { titulo: "Atalhos", destinos: atalhos }] : telas;
 }
@@ -118,12 +148,20 @@ export function itemAtivo(pathname: string, hrefs: readonly string[]): string | 
   return hrefs.filter((h) => estaAtivo(pathname, h)).sort((a, b) => b.length - a.length)[0];
 }
 
-/** Trilha do breadcrumb: a seção (sem link) e a tela. */
+/** Trilha do breadcrumb: a seção e a tela. Configurações é uma página, então leva link; as seções do menu não. */
 export function trilhaDe(pathname: string): PassoDaTrilha[] {
-  const ativo = itemAtivo(pathname, MENU.flatMap((s) => s.itens.map((i) => i.href)));
-  for (const secao of MENU) {
-    const item = secao.itens.find((i) => i.href === ativo);
-    if (item) return [{ rotulo: secao.titulo }, { rotulo: item.rotulo, href: item.href }];
-  }
-  return [];
+  const configuracoes = { rotulo: "Configurações", href: HREF_DE_CONFIGURACOES };
+  if (pathname === HREF_DE_CONFIGURACOES) return [configuracoes];
+  const telas = [
+    ...MENU.flatMap((s) => s.itens.map((item) => ({ item, secao: { rotulo: s.titulo } as PassoDaTrilha }))),
+    ...CONFIGURACOES.flatMap((s) => s.itens.map((item) => ({ item, secao: configuracoes as PassoDaTrilha }))),
+  ];
+  const ativo = itemAtivo(pathname, telas.map((x) => x.item.href));
+  const tela = telas.find((x) => x.item.href === ativo);
+  return tela ? [tela.secao, { rotulo: tela.item.rotulo, href: tela.item.href }] : [];
+}
+
+/** A página de Configurações ou uma das telas dela: acende o item do rodapé. */
+export function ehDeConfiguracoes(pathname: string): boolean {
+  return itemAtivo(pathname, [HREF_DE_CONFIGURACOES, ...CONFIGURACOES.flatMap((s) => s.itens.map((i) => i.href))]) !== undefined;
 }
