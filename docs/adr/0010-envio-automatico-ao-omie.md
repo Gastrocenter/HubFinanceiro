@@ -23,7 +23,12 @@ Este ADR altera o ADR-0006 nesses dois pontos e mantém o resto: idempotência, 
 
 - Quais contas, além da taxa de cartão, dependem de um recebimento, e qual recebimento libera cada uma.
 - Se a operadora deposita o valor cheio e cobra a taxa depois, ou se já deposita sem a taxa. As informações divergem; falta conferir num extrato.
-- Como o Omie se comporta com `AprovarPagamento`: precisa de teste com um título real, com a exigência de aprovação ligada no app.
+- **Como fica a aprovação do pagamento.** A decisão acima supunha que `AprovarPagamento` liberaria qualquer conta enviada. Pela ajuda do Omie (artigos 5985837, 5985815 e 9232213, lidos em 30/12/2026), não libera:
+  - só aceita conta **pendente de aprovação**; conta "sem aprovação" é recusada, e conta Omie.CASH também;
+  - a conta só fica pendente quando um usuário sem a permissão de aprovar clica em "Enviar para Aprovação" no Omie (dá para fazer em lote). A API de contas a pagar não tem chamada para isso;
+  - o bloqueio vale só para usuário sem a permissão "Aprovar Pagamentos do Módulo de Finanças"; administrador paga sem aprovação.
+  - Em 30/12/2026, todos os títulos a pagar lidos dos dois apps estavam `SEM_APROVACAO`.
+  Os caminhos estão na issue 57, à espera da escolha do usuário.
 
 ## Consequences
 

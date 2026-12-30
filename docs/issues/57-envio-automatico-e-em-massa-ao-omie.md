@@ -29,7 +29,9 @@ Status: ready-for-human
 - Aprovar no Hub, uma ou várias, chama `AprovarPagamento`. O Hub guarda o `status_aprovacao` que o Omie devolve.
 - Conta que depende de um recebimento aparece como "Aguardando recebimento" e não pode ser aprovada antes da baixa dele.
 - **A taxa de cartão aponta para a venda** (conferido em 28/12/2026): `conta_pagar_receber_pai` traz o número da conta a receber em 5.789 das 5.823 taxas, e em 5.779 o vencimento é o mesmo. O título da taxa junta as vendas do dia; só deve ser liberado quando todas as contas a receber dele tiverem baixa. As 34 sem ligação precisam de liberação à mão. `lancamento_financeiro` não serve.
-- **Antes de começar:** testar `AprovarPagamento` com um título de teste; responder o que está em aberto no ADR-0010.
+- **Parada em 30/12/2026, à espera de escolha.** `AprovarPagamento` só aceita conta que alguém enviou para aprovação na tela do Omie (ver ADR-0010). Caminhos:
+  - **A. Aprovar no Hub e a conta vai sozinha ao Omie** (recomendado): o que não foi aprovado não está lá para ser pago. Sem passo manual no Omie. A previsão do Omie não mostra as contas ainda não aprovadas.
+  - **B. A conta vai direto e o Hub aprova no Omie:** alguém sem a permissão de aprovar seleciona as contas novas no Omie e clica em "Enviar para Aprovação"; depois o Hub aprova pela API. Não serve para Omie.CASH.
 
 ## Limites
 - Em 28/12/2026, a prévia dava 1.277 títulos a receber (R$ 433.164,78; 245 já vencidos, R$ 222.523,55), todos de Stella. As contas de Sabin vistas na tela estavam bloqueadas por falta de categoria do Omie (issue 58). A pagar, os 260 prontos eram todos taxa de cartão (R$ 8.812,01).
