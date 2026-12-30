@@ -218,6 +218,7 @@ function NomeQueAbre({ conta, aoAbrir, className }: { conta: ContaDaTabela; aoAb
       variant="link"
       onClick={() => aoAbrir(conta.id)}
       aria-haspopup="dialog"
+      data-abre-conta={conta.id}
       aria-label={`Ver detalhes: ${conta.pessoa}, ${formatarReais(conta.valor)}`}
       className={cn("h-auto min-h-6 justify-start p-0 text-left font-[inherit] whitespace-normal text-foreground", className)}
     >
@@ -358,7 +359,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         meta: { rotulo: "Categoria e item" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Categoria" />,
         cell: ({ row }) => (
-          <span className="inline-flex max-w-56 flex-col">
+          <span className="inline-flex max-w-40 flex-col">
             <span className="truncate" title={row.original.categoria}>{row.original.categoria}</span>
             <span className="truncate text-xs text-muted-foreground" title={row.original.item}>{row.original.item}</span>
           </span>
@@ -373,7 +374,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         meta: { rotulo: natureza === "pagar" ? "Forma de pagamento" : "Forma de recebimento" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Forma" />,
         cell: ({ row }) => (
-          <span className={cn("whitespace-nowrap", row.original.forma === SEM_FORMA && "text-muted-foreground")}>{rotuloDaForma(row.original.forma)}</span>
+          <span className={cn("block w-22 whitespace-normal", row.original.forma === SEM_FORMA && "text-muted-foreground")}>{rotuloDaForma(row.original.forma)}</span>
         ),
         sortFn: "text",
       }),

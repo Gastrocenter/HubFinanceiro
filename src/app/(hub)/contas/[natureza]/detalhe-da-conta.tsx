@@ -105,7 +105,15 @@ export function DetalheDaConta({ conta, aoFechar, rotuloEfetivacao, rotuloPessoa
   return (
     <Dialog open={conta !== null} onOpenChange={(v) => !v && aoFechar()}>
       {conta && (
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
+          onCloseAutoFocus={(e) => {
+            // Sem `DialogTrigger`, o foco se perderia: volta ao nome da conta (o da tabela ou o do cartão, o que está à vista).
+            e.preventDefault();
+            const nomes = document.querySelectorAll<HTMLElement>(`[data-abre-conta="${conta.id}"]`);
+            [...nomes].find((n) => n.offsetParent !== null)?.focus();
+          }}
+        >
           <DialogHeader className="pr-8">
             <DialogTitle className="text-lg leading-snug text-balance">
               <span className="sr-only">{rotuloPessoa}: </span>
