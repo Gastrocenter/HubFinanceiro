@@ -5,6 +5,14 @@ declare
   r public.omie_envios;
   v text;
 begin
+  -- Os que já foram excluídos de verdade voltam a "enviado" e aprovados, só para o teste.
+  update public.omie_registros x set excluido = false
+    from public.omie_envios e where e.excluido_em is not null and x.app = e.app and x.tipo = 'conta_' || e.natureza and x.codigo_omie = e.codigo_omie;
+  insert into public.omie_aprovacoes (chave, decisao, origem)
+  select e.chave, 'aprovado', e.origem from public.omie_envios e
+   where e.excluido_em is not null and exists (select 1 from public.omie_aprovacoes a where a.chave = e.chave);
+  update public.omie_envios set estado = 'enviado', excluido_em = null where estado = 'pendente' and excluido_em is not null;
+
   select e.* into p from public.omie_envios e where e.estado = 'enviado' and e.natureza = 'pagar' and e.tipo = 'conta'
      and exists (select 1 from public.omie_aprovacoes a where a.chave = e.chave)
      and exists (select 1 from public.omie_registros x where x.app = e.app and x.tipo = 'conta_pagar' and x.codigo_omie = e.codigo_omie)

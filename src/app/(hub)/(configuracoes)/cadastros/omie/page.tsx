@@ -66,9 +66,9 @@ async function Conteudo() {
           .range(de, ate),
       "contas correntes do Omie",
     ),
-    db.from("conta_corrente_omie_da_unidade").select("unidade, codigo_omie").then(({ data, error }) => {
+    db.from("conta_corrente_omie_da_unidade").select("unidade, natureza, codigo_omie").then(({ data, error }) => {
       if (error) throw new Error(`ler contas correntes das unidades: ${error.message}`);
-      return new Map(((data ?? []) as { unidade: string; codigo_omie: string }[]).map((d) => [d.unidade, d.codigo_omie]));
+      return new Map(((data ?? []) as { unidade: string; natureza: string; codigo_omie: string }[]).map((d) => [`${d.unidade}:${d.natureza}`, d.codigo_omie]));
     }),
   ]);
   const ehAdmin = temPermissao(sessao.perfis, "preparar_omie");
@@ -140,9 +140,18 @@ async function Conteudo() {
                       <EscolhaDoOmie
                         acao={definirContaCorrenteDaUnidade}
                         unidade={unidade}
-                        rotulo={`Conta corrente${de}`}
-                        ajuda="As contas entram no Omie nesta conta. Dá para trocar na hora da baixa."
-                        {...escolha(contasDoApp, ccLigadas.get(unidade) ?? null, "conta corrente")}
+                        natureza="receber"
+                        rotulo={`Conta de recebimento${de}`}
+                        ajuda="As contas a receber entram no Omie nesta conta."
+                        {...escolha(contasDoApp, ccLigadas.get(`${unidade}:receber`) ?? null, "conta corrente", "conta a receber")}
+                      />
+                      <EscolhaDoOmie
+                        acao={definirContaCorrenteDaUnidade}
+                        unidade={unidade}
+                        natureza="pagar"
+                        rotulo={`Conta de pagamento${de}`}
+                        ajuda="As contas a pagar e os repasses entram no Omie nesta conta. Para pagar pelo Omie com token, escolha a Omie.CASH."
+                        {...escolha(contasDoApp, ccLigadas.get(`${unidade}:pagar`) ?? null, "conta corrente", "conta a pagar")}
                       />
                       <EscolhaDoOmie
                         acao={definirDepartamentoDaUnidade}
@@ -197,7 +206,7 @@ async function Conteudo() {
 }
 
 /** As opções de um campo, a atual (se ainda existe no Omie) e o que está errado com ela. */
-function escolha(registros: (Departamento | ContaCorrente)[], atual: string | null, oQue: string) {
+function escolha(registros: (Departamento | ContaCorrente)[], atual: string | null, oQue: string, quais = "conta") {
   const existe = atual !== null && registros.some((r) => r.codigo_omie === atual);
   return {
     opcoes: registros.map((r) => ({ codigo: r.codigo_omie, nome: r.descricao ?? r.codigo_omie })),
@@ -206,7 +215,7 @@ function escolha(registros: (Departamento | ContaCorrente)[], atual: string | nu
       registros.length === 0
         ? `O Omie deste app ainda não tem ${oQue}. Crie no Omie; o Hub busca todo dia.`
         : atual === null
-          ? "Escolha uma opção: sem ela, nenhuma conta da unidade pode ir ao Omie."
+          ? `Escolha uma opção: sem ela, nenhuma ${quais} da unidade pode ir ao Omie.`
           : !existe
             ? "A opção que estava aqui não existe mais no Omie. Escolha outra."
             : null,

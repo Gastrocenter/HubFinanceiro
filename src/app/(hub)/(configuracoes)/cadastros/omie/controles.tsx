@@ -79,6 +79,7 @@ export function ChaveDoEnvio({ app, nome, ligado, automatico, podeMudar }: { app
 export function EscolhaDoOmie({
   acao,
   unidade,
+  natureza,
   rotulo,
   ajuda,
   opcoes,
@@ -87,6 +88,8 @@ export function EscolhaDoOmie({
 }: {
   acao: (f: FormData) => Promise<ResultadoDeAcao>;
   unidade: string;
+  /** Só na conta corrente: a de pagamento ou a de recebimento. */
+  natureza?: "pagar" | "receber";
   rotulo: string;
   ajuda: string;
   opcoes: { codigo: string; nome: string }[];
@@ -100,7 +103,7 @@ export function EscolhaDoOmie({
     <Field data-invalid={erro ? true : undefined}>
       <FieldLabel htmlFor={id}>{rotulo}</FieldLabel>
       {opcoes.length > 0 && (
-        <Select value={atual ?? ""} disabled={mudando} onValueChange={(codigo) => codigo && iniciar(() => executarAcao(acao, formulario({ unidade, codigo }), avisosPorToast))}>
+        <Select value={atual ?? ""} disabled={mudando} onValueChange={(codigo) => codigo && iniciar(() => executarAcao(acao, formulario({ unidade, codigo, ...(natureza ? { natureza } : {}) }), avisosPorToast))}>
           <SelectTrigger id={id} className="w-full" aria-invalid={erro ? true : undefined} aria-describedby={`${id}-ajuda`}>
             <SelectValue placeholder="Escolher">{opcoes.find((o) => o.codigo === atual)?.nome}</SelectValue>
           </SelectTrigger>

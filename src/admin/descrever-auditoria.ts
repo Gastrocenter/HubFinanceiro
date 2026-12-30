@@ -34,7 +34,7 @@ const ACOES: Record<string, string> = {
   cadastro_do_omie_ligado: "Ligou um cadastro ao Omie",
   cadastro_criado_no_omie: "Criou um cadastro no Omie",
   departamento_do_omie_alterado: "Mudou o departamento do Omie de uma unidade",
-  conta_corrente_do_omie_alterada: "Mudou a conta corrente do Omie de uma unidade",
+  conta_corrente_do_omie_alterada: "Mudou a conta de pagamento ou de recebimento de uma unidade no Omie",
   data_de_corte_do_omie_alterada: "Mudou a data de corte do Omie",
   envio_ao_omie_ligado: "Ligou o envio ao Omie",
   envio_ao_omie_desligado: "Desligou o envio ao Omie",

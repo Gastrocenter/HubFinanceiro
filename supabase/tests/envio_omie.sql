@@ -32,7 +32,7 @@ begin
   select count(*) into v_aud from public.auditoria where acao = 'conta_corrente_do_omie_alterada';
   if not public.definir_conta_corrente_da_unidade('stella', '26026', null) then raise exception 'não gravou a conta corrente'; end if;
   if public.definir_conta_corrente_da_unidade('stella', '26026', null) then raise exception 'regravou a mesma conta corrente'; end if;
-  if (select count(*) from public.auditoria where acao = 'conta_corrente_do_omie_alterada') <> v_aud + 1 then
+  if (select count(*) from public.auditoria where acao = 'conta_corrente_do_omie_alterada') <> v_aud + 2 then -- uma linha por natureza
     raise exception 'auditoria da conta corrente errada';
   end if;
 

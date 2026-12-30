@@ -43,6 +43,9 @@ Pedido em 30/12/2026, para apagar os envios de teste. A conta enviada que algué
 - taxa de cartão e a receber: voltam como "Excluída no Omie", com o botão de enviar; o automático não as reenvia;
 - não abre mais pendência na Conferência; o registro fica na auditoria.
 
+### Conta de pagamento e conta de recebimento
+Pedido em 30/12/2026. Em Ligações e envio, cada unidade tem duas contas correntes do Omie: a de pagamento (contas a pagar e repasse) e a de recebimento (contas a receber). A escolha antiga vale para as duas até alguém mudar. O pagamento pela Omie.CASH, com o token, é feito no Omie pelo administrador da conta: a API não aprova nem paga pela Omie.CASH (ajuda do Omie, artigos 5985837 e 6909548, lidos em 30/12/2026).
+
 O envio em massa a pagar continua mandando a taxa de cartão sem esperar a venda; a confirmação mostra quanto é.
 
 ## Limites
