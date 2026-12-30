@@ -1,6 +1,7 @@
 "use client";
 
 import { Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
@@ -12,13 +13,15 @@ export function InfoDoNumero({ titulo, children }: { titulo: string; children: R
     <TooltipProvider delayDuration={100}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-xs"
             aria-label={`Sobre ${titulo}`}
-            className="grid size-5 shrink-0 place-items-center rounded-full opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current focus-visible:outline-none"
+            // Fica em cartões de várias cores: usa a cor do texto do cartão, sem fundo próprio.
+            className="size-5 opacity-60 hover:bg-transparent hover:text-current hover:opacity-100 focus-visible:opacity-100"
           >
             <Info className="size-3.5" aria-hidden />
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="max-w-72 flex-col items-start gap-1.5 py-2 text-pretty leading-relaxed">
           {children}

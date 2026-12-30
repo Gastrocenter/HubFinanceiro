@@ -29,7 +29,7 @@ Antes de desenhar, carregue a skill `usability-hci` (`.agents/skills/usability-h
 
 ## Qual componente usar
 
-Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@latest add <nome>` e não sobrescreva os que já têm ajuste nosso.
+Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@latest add <nome>` e não sobrescreva os que já têm ajuste nosso. O lint (`eslint.config.mjs`) recusa `<button>`, `<select>`, `<textarea>`, `<table>` e `<input>` à vista feitos à mão nas telas.
 
 | Preciso de | Uso |
 |---|---|
@@ -42,7 +42,7 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | ver o detalhe sem sair da lista | `Sheet` |
 | campo de formulário para escolher um entre muitos | `CampoDeEscolha`, com busca; poucas opções, `Select` |
 | escolher um entre muitos (categoria, cadastro do Omie) | `EscolherNaLista`, com busca e "Salvar" |
-| tabela de um painel, com somas e ordem por coluna | `TabelaDeNumeros` (vem pronta do servidor); no celular vira cartão sozinha, sem os dados zerados |
+| tabela de um painel, com somas e ordem por coluna | `TabelaDeNumeros` (vem pronta do servidor); no celular vira cartão sozinha, sem os dados zerados; a coluna do "⋯" leva `noCartao: "acao"` e vai para o canto |
 | um assunto dentro da tela (título, frase, filtro ou exportar, nota) | `BlocoDaTela` |
 | levar a tela para fora | `BotaoDeExportar`; com mais de um arquivo ou impressão, `MenuDeExportar` |
 | páginas cortadas no servidor | `PaginasNoEndereco` |

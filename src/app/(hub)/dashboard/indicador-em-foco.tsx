@@ -232,6 +232,7 @@ async function Tendencia({ selecao, escolhido, regime }: { selecao: Selecao; esc
       <GraficoDoIndicador pontos={pontos} unidade={indicador.unidade} rotulo={indicador.rotulo} />
       {/* O `sr-only` direto na tabela deixa a legenda à vista: ela não respeita a largura da tabela. */}
       <div className="sr-only">
+        {/* eslint-disable-next-line no-restricted-syntax -- só para leitor de tela: não tem aparência */}
         <table>
           <caption>
             {indicador.rotulo} nos últimos {MESES_DA_TENDENCIA} meses

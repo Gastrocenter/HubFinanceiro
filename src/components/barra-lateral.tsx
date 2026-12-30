@@ -11,6 +11,7 @@ import { ehDeConfiguracoes, HREF_DE_CONFIGURACOES, itemAtivo, type SecaoDoMenu }
 import { levarSelecao } from "@/dominio/selecao";
 import { ROTULO_DO_PERFIL, type Perfil } from "@/dominio/permissoes";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,14 +49,14 @@ function iniciais(usuario: { nome: string | null; email: string }): string {
 function Recolher() {
   const { toggleSidebar, state } = useSidebar();
   return (
-    <button
-      type="button"
+    <Button
+      size="icon-xs"
       onClick={toggleSidebar}
       aria-label={state === "collapsed" ? "Abrir o menu" : "Recolher o menu"}
-      className="mx-auto hidden size-6 place-items-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground md:grid group-data-[state=expanded]:absolute group-data-[state=expanded]:top-3 group-data-[state=expanded]:right-3"
+      className="mx-auto hidden bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/85 md:inline-flex group-data-[state=expanded]:absolute group-data-[state=expanded]:top-3 group-data-[state=expanded]:right-3"
     >
       <ChevronLeft className="size-3.5 group-data-[collapsible=icon]:rotate-180" aria-hidden />
-    </button>
+    </Button>
   );
 }
 

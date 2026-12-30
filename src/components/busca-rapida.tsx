@@ -10,6 +10,7 @@ import { sair } from "@/app/login/acoes";
 import type { GrupoDaBusca } from "@/dominio/menu";
 import { levarSelecao } from "@/dominio/selecao";
 import { iconeDe } from "@/components/icones-do-menu";
+import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
   CommandEmpty,
@@ -117,12 +118,12 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
       {/* Topo discreto (22/12/2026): busca, conferência e cadastros como ícones pequenos à direita. A busca se abre
           num campo ao passar o mouse ou focar, e o clique abre a janela de busca. */}
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => setAberta(true)}
           aria-label="Buscar no Hub"
           aria-keyshortcuts={ehMac ? "Meta+K" : "Control+K"}
-          className="group flex h-9 w-9 items-center gap-2 overflow-hidden rounded-full border border-transparent px-2.5 text-sm text-muted-foreground outline-none transition-[width,background-color,border-color] duration-200 hover:w-60 hover:border-border hover:bg-card focus-visible:w-60 focus-visible:border-border focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-brand-300"
+          className="group size-9 justify-start gap-2 overflow-hidden px-2.5 font-normal text-muted-foreground transition-[width,background-color,border-color] duration-200 hover:w-60 hover:border-border hover:bg-card focus-visible:w-60 focus-visible:border-border focus-visible:bg-card"
         >
           <Search className="size-4 shrink-0 text-foreground" aria-hidden />
           <span className="truncate whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -132,7 +133,7 @@ export function BuscaRapida({ grupos }: { grupos: GrupoDaBusca[] }) {
             <Kbd>{ehMac ? "⌘" : "Ctrl"}</Kbd>
             <Kbd>K</Kbd>
           </KbdGroup>
-        </button>
+        </Button>
         {redondos.map(({ href, rotulo }) => {
           const Icone = iconeDe(href) ?? LayoutDashboard;
           return (

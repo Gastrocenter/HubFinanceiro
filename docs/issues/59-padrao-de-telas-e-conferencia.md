@@ -14,6 +14,9 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - A etiqueta de variação mostra só o percentual e o mês; a diferença em reais fica no título.
 - Convênio que não é de nenhuma unidade é marcado "Não se aplica" em Cadastros, um a um ou vários de uma vez, e para de avisar; convênio inativo no ProDoctor também não avisa (aprovado em 30/12/2026). Receita e repasse não mudam: os dois continuam só em Todas. Os avisos caíram de 225 para 51.
 - Contas: o prazo é a aba (mês inteiro, vencidas, vencem em 7 dias, pagas no mês), a etapa e a categoria ficam na barra de filtros, e período, tipo de data, situação e fornecedor em "Mais filtros". "Enviar todas as prontas" sai do topo e fica junto de onde se marca para enviar.
+- Repasses abre em "Por médico"; o resumo do mês virou a segunda aba (`?ver=resumo`; o link antigo `?resumo=1` continua valendo). Uma ação à vista por linha (Aprovar ou Enviar); extrato, PDF, comprovante e devolver ficam no "⋯".
+- Conciliação sem extrato não mostra números: zerados, eles diziam "100% conciliado" numa conta que nunca foi lida.
+- A trava de lint não vale para o login (desenho próprio), o extrato do médico (papel) e o styleguide.
 
 ## Etapas
 - [x] 1. Base: segundo menu, skill, componentes, padrão escrito
@@ -21,8 +24,8 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - [x] 3. As outras telas de Configurações
   - [x] Usuários, Ligações e envio, Auditoria
   - [x] Cadastros, Fornecedores, Categorias, Preparar Omie, Minha conta
-- [ ] 4. O resto do Hub, por gravidade
+- [x] 4. O resto do Hub, por gravidade
   - [x] Painéis: Dashboard, Receita, Convênios, Médicos, DRE, Relatórios
   - [x] Trabalho: Contas
-  - [ ] Trabalho: Conciliação, Repasses, assistente
-- [ ] 5. Lint que recusa botão, campo e tabela feitos à mão
+  - [x] Trabalho: Conciliação, Repasses, assistente
+- [x] 5. Lint que recusa botão, campo e tabela feitos à mão
