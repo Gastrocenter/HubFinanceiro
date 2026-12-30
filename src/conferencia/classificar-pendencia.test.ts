@@ -20,13 +20,13 @@ describe("classificarPendencia", () => {
       classificarPendencia({ tipo: "conta_sumiu", referencia: "1:52001", detalhes: { mes: "2026-10", vencimento: "2026-11-05", situacao: "PAGAR" } }),
     ).toEqual({
       categoria: "excluido",
-      origem: { texto: "Unidade 1, conta a pagar nº 52001", link: "/contas/pagar?aba=todas&de=2026-11-01&ate=2026-11-30" },
+      origem: { texto: "Conta a pagar nº 52001, unidade 1", link: "/contas/pagar?aba=todas&de=2026-11-01&ate=2026-11-30" },
       resolveAMao: true,
     });
     // A receber vai para a página a receber (issue 11): a página antiga mostrava as duas.
     expect(
       classificarPendencia({ tipo: "conta_sumiu", referencia: "1:9", detalhes: { vencimento: "2026-02-10", situacao: "RECEBIDA" } }).origem,
-    ).toEqual({ texto: "Unidade 1, conta a receber nº 9", link: "/contas/receber?aba=todas&de=2026-02-01&ate=2026-02-28" });
+    ).toEqual({ texto: "Conta a receber nº 9, unidade 1", link: "/contas/receber?aba=todas&de=2026-02-01&ate=2026-02-28" });
     expect(classificarPendencia({ tipo: "conta_sumiu", referencia: "1:52001", detalhes: { mes: "2026-10" } }).origem.link).toBe("/contas/pagar?aba=todas");
   });
 
@@ -137,7 +137,7 @@ describe("classificarPendencia", () => {
     ).toEqual({
       categoria: "omie",
       origem: {
-        texto: "Título PD-X-1-9 (a pagar) mudou no ProDoctor depois do envio ao Omie Stella Central: envie de novo ou cancele",
+        texto: "Conta a pagar nº 9 mudou no ProDoctor depois do envio ao Omie Stella Central: envie de novo ou cancele",
         link: "/contas/pagar?aba=todas&aprovacao=mudou",
       },
       resolveAMao: false,
@@ -149,7 +149,7 @@ describe("classificarPendencia", () => {
       classificarPendencia({ tipo: "titulo_do_omie_mudou_com_baixa", referencia: "PD-X-1-9", detalhes: { app: "sabin", natureza: "receber" } }),
     ).toEqual({
       categoria: "omie",
-      origem: { texto: "Título PD-X-1-9 (a receber) já tem baixa no Omie Sabin e mudou no ProDoctor", link: "/contas/receber?aba=todas" },
+      origem: { texto: "Conta a receber nº 9 já tem baixa no Omie Sabin e mudou no ProDoctor", link: "/contas/receber?aba=todas" },
       resolveAMao: true,
     });
   });
@@ -164,7 +164,7 @@ describe("classificarPendencia", () => {
     ).toEqual({
       categoria: "omie",
       origem: {
-        texto: "Conta PD-X-1-9 é repasse lançado à mão (Dra. Teste, 2026-10): fora da fila do Omie para não ir em dobro",
+        texto: "Dra. Teste, repasse de out/2026, conta nº 9",
         link: "/contas/pagar?aba=todas",
       },
       resolveAMao: true,
@@ -177,13 +177,13 @@ describe("classificarPendencia", () => {
     expect(naConta("paga_no_prodoctor_aberta_no_omie", { natureza: "pagar", app: "stella" })).toEqual({
       categoria: "omie",
       origem: {
-        texto: "Conta PD-STELLA_CENTRAL-1-52001 (a pagar) está paga no ProDoctor e em aberto no Omie Stella Central",
+        texto: "Conta a pagar nº 52001 está paga no ProDoctor e em aberto no Omie Stella Central",
         link: "/contas/pagar?aba=todas",
       },
       resolveAMao: true,
     });
     expect(naConta("baixada_no_omie_aberta_no_prodoctor", { natureza: "receber", app: "sabin" }).origem).toEqual({
-      texto: "Conta PD-STELLA_CENTRAL-1-52001 (a receber) tem baixa no Omie Sabin e está em aberto no ProDoctor",
+      texto: "Conta a receber nº 52001 tem baixa no Omie Sabin e está em aberto no ProDoctor",
       link: "/contas/receber?aba=todas",
     });
     expect(
@@ -192,12 +192,12 @@ describe("classificarPendencia", () => {
         referencia: "PD-STELLA_CENTRAL-1-52001",
         detalhes: { natureza: "pagar", app: "stella", valor_pago: 90.5, valor: 100 },
       }).origem.texto,
-    ).toBe("Título PD-STELLA_CENTRAL-1-52001 (a pagar): baixado R$ 90,50 no Omie Stella Central, a conta é de R$ 100,00");
+    ).toBe("Conta a pagar nº 52001: baixado R$ 90,50 no Omie Stella Central, a conta é de R$ 100,00");
     expect(
       classificarPendencia({ tipo: "titulo_excluido_no_omie", referencia: "HUB-RP-STELLA-3", detalhes: { natureza: "pagar", app: "stella" } }),
     ).toEqual({
       categoria: "omie",
-      origem: { texto: "Título HUB-RP-STELLA-3 (a pagar) foi excluído no Omie Stella Central", link: "/contas/pagar?aba=todas&aprovacao=enviada" },
+      origem: { texto: "Conta a pagar HUB-RP-STELLA-3 foi excluído no Omie Stella Central", link: "/contas/pagar?aba=todas&aprovacao=enviada" },
       resolveAMao: true,
     });
   });

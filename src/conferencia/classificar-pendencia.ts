@@ -1,4 +1,5 @@
 import { formatarReais } from "@/dominio/formatar-reais";
+import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 
 /** Como a pendência aparece no painel de conferência (issue 08). */
 export type Categoria = "excluido" | "glosa" | "de_para" | "repasse" | "omie" | "outra";
@@ -20,6 +21,9 @@ function procedimento(chave: string) {
   const [unidade, conta, linha] = chave.split(":");
   return `Unidade ${unidade}, conta ${conta}, linha ${linha}`;
 }
+
+/** "PD-STELLA_CENTRAL-1-52001" → "nº 52001", o número que a pessoa vê no ProDoctor. Título do Hub (HUB-…) fica como é. */
+const numeroDaConta = (chave: string) => (/^PD-.+-(\d+)$/.exec(chave) ? `nº ${chave.split("-").at(-1)}` : chave);
 
 const listaDeLotes = (lotes: string[]) =>
   lotes.length === 1 ? `lote ${lotes[0]}` : `lotes ${lotes.slice(0, -1).join(", ")} e ${lotes[lotes.length - 1]}`;
@@ -55,7 +59,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       return {
         categoria: "excluido",
         origem: {
-          texto: `Unidade ${unidade}, conta a ${natureza ?? "pagar/receber"} nº ${numero}`,
+          texto: `Conta a ${natureza ?? "pagar/receber"} nº ${numero}, unidade ${unidade}`,
           link: `/contas/${natureza ?? "pagar"}?aba=todas${periodo}`,
         },
         resolveAMao: true,
@@ -116,7 +120,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       return {
         categoria: "omie",
         origem: {
-          texto: `Título ${referencia} (a ${natureza}) já tem baixa no Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""} e mudou no ProDoctor`,
+          texto: `Conta a ${natureza} ${numeroDaConta(referencia)} já tem baixa no Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""} e mudou no ProDoctor`,
           link: `/contas/${natureza}?aba=todas`,
         },
         resolveAMao: true,
@@ -130,7 +134,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       return {
         categoria: "omie",
         origem: {
-          texto: `Título ${referencia} (a ${natureza}) mudou no ProDoctor depois do envio ao Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""}: envie de novo ou cancele`,
+          texto: `Conta a ${natureza} ${numeroDaConta(referencia)} mudou no ProDoctor depois do envio ao Omie${app ? ` ${NOME_DO_APP[app] ?? app}` : ""}: envie de novo ou cancele`,
           link: `/contas/${natureza}?aba=todas&aprovacao=mudou`,
         },
         resolveAMao: false,
@@ -140,11 +144,10 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       // Issue 27: a conta casa com um repasse que o Hub gera, então sai da fila do Omie. Fecha sozinha quando deixa de
       // casar; resolver à mão diz "não é o mesmo repasse" e a conta volta para a fila.
       const profissional = comoTexto(detalhes.profissional);
-      const quando = [profissional, mes].filter(Boolean).join(", ");
       return {
         categoria: "omie",
         origem: {
-          texto: `Conta ${referencia} é repasse lançado à mão${quando ? ` (${quando})` : ""}: fora da fila do Omie para não ir em dobro`,
+          texto: [profissional, mes && `repasse de ${rotuloDoMes(mes)}`, `conta ${numeroDaConta(referencia)}`].filter(Boolean).join(", "),
           link: "/contas/pagar?aba=todas",
         },
         resolveAMao: true,
@@ -162,7 +165,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
           : `tem baixa no Omie ${app} e está em aberto no ProDoctor`;
       return {
         categoria: "omie",
-        origem: { texto: `Conta ${referencia} (a ${natureza}) ${estado}`, link: `/contas/${natureza}?aba=todas` },
+        origem: { texto: `Conta a ${natureza} ${numeroDaConta(referencia)} ${estado}`, link: `/contas/${natureza}?aba=todas` },
         resolveAMao: true,
       };
     }
@@ -173,7 +176,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       return {
         categoria: "omie",
         origem: {
-          texto: `Título ${referencia} (a ${natureza}): baixado ${reais(detalhes.valor_pago)} no Omie ${app}, a conta é de ${reais(detalhes.valor)}`,
+          texto: `Conta a ${natureza} ${numeroDaConta(referencia)}: baixado ${reais(detalhes.valor_pago)} no Omie ${app}, a conta é de ${reais(detalhes.valor)}`,
           link: `/contas/${natureza}?aba=todas`,
         },
         resolveAMao: true,
@@ -184,7 +187,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
       const app = NOME_DO_APP[comoTexto(detalhes.app)] ?? comoTexto(detalhes.app);
       return {
         categoria: "omie",
-        origem: { texto: `Título ${referencia} (a ${natureza}) foi excluído no Omie ${app}`, link: `/contas/${natureza}?aba=todas&aprovacao=enviada` },
+        origem: { texto: `Conta a ${natureza} ${numeroDaConta(referencia)} foi excluído no Omie ${app}`, link: `/contas/${natureza}?aba=todas&aprovacao=enviada` },
         resolveAMao: true,
       };
     }

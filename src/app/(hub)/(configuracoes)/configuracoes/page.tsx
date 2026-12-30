@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContadorDeAviso } from "@/components/contador-de-aviso";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { iconeDe } from "@/components/icones-do-menu";
 import { configuracoesPara } from "@/dominio/menu";
 import { contarAvisosDoMenu } from "@/lib/contar-avisos-do-menu";
@@ -15,11 +16,8 @@ async function Conteudo() {
   const sessao = await exigirAcesso("acessar_painel");
   const avisos = contarAvisosDoMenu(sessao.perfis);
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-8 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header>
-        <h1 className="font-heading text-[1.75rem] font-medium md:text-[2.125rem]">Configurações</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Os dados que chegam ao Hub, a ligação com o Omie e quem tem acesso</p>
-      </header>
+    <Tela largura="leitura">
+      <CabecalhoDaTela titulo="Configurações" descricao="Os dados que chegam ao Hub, a ligação com o Omie e quem tem acesso" />
       {configuracoesPara(sessao.perfis).map((s) => (
         <section key={s.titulo} aria-label={s.titulo} className="flex flex-col gap-3">
           <h2 className="font-heading text-lg font-medium">{s.titulo}</h2>
@@ -47,7 +45,7 @@ async function Conteudo() {
           </ul>
         </section>
       ))}
-    </div>
+    </Tela>
   );
 }
 
