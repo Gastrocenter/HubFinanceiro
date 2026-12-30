@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleCheck, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import type { CartaoDoAssistente, LinhaDoCartao } from "@/dominio/resultado-do-assistente";
 
 /** Quantas linhas aparecem antes do "mostrar mais": o painel é estreito. */
@@ -103,9 +104,9 @@ export function CartaoDeResultado({ cartao }: { cartao: CartaoDoAssistente }) {
       {(escondidas > 0 || (cartao.restantes ?? 0) > 0) && (
         <footer className="flex items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
           {escondidas > 0 ? (
-            <button type="button" className="font-medium text-foreground hover:underline" onClick={() => setTodas(true)}>
+            <Button variant="ghost" size="xs" className="-ml-2" onClick={() => setTodas(true)}>
               Mostrar mais {escondidas}
-            </button>
+            </Button>
           ) : (
             <span />
           )}

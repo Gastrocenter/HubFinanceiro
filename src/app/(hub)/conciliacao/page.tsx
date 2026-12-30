@@ -1,7 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { Landmark, Link2, Wallet, ArrowLeftRight, type LucideIcon } from "lucide-react";
-import { cn } from "cn";
+import { ArrowLeftRight, CircleCheck, Landmark, Link2 } from "lucide-react";
 import { contasDoMesmoValor, sugerirPares, type LinhaDoExtrato } from "@/conciliacao/sugerir-par";
 import { resumirConciliacao } from "@/conciliacao/resumo";
 import { formatarData, formatarDataHora } from "@/dominio/formatar-data";
@@ -10,19 +8,23 @@ import { temPermissao } from "@/dominio/permissoes";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { hojeEmSaoPaulo, lerSelecao, primeiro, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
+import { AbasDaTela } from "@/components/abas-da-tela";
+import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
+import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { Vazio } from "@/components/vazio";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { rotuloDoApp } from "@/omie/aprovacao";
 import { lerCandidatas, lerContasConciliadas, lerContasCorrentes, lerLinhasDoExtrato, lerSaldoDoExtrato, type Candidata, type ContaCorrente } from "./dados";
-import { AceitarSugestoes, ListaDePendentes, SeletorDeConta, TabelaDeResolvidas, type ContaNaTela, type LinhaPendente, type LinhaResolvida } from "./linhas";
+import { AceitarSugestoes, ListaDePendentes, TabelaDeResolvidas, type ContaNaTela, type LinhaPendente, type LinhaResolvida } from "./linhas";
 
 const ABAS = [
   { valor: "pendentes", rotulo: "Pendentes" },
-  { valor: "conciliadas", rotulo: "Conciliados" },
-  { valor: "ignoradas", rotulo: "Ignorados" },
+  { valor: "conciliadas", rotulo: "Conciliadas" },
+  { valor: "ignoradas", rotulo: "Ignoradas" },
 ] as const;
 type AbaDaConciliacao = (typeof ABAS)[number]["valor"];
 
@@ -55,29 +57,6 @@ function link(atual: URLSearchParams, mudanca: Record<string, string>) {
   return `/conciliacao?${q}`;
 }
 
-/** O cartão do topo, como o `.kpi` do finora: ícone e título, valor grande, uma linha de apoio. */
-function Numero({ titulo, valor, apoio, cor, icone: Icone }: { titulo: string; valor: string; apoio: string; cor: string; icone: LucideIcon }) {
-  return (
-    <div className={cn("min-w-0 rounded-[1.25rem] px-[1.125rem] py-4", cor)}>
-      <p className="flex items-center gap-2 font-heading text-base font-medium">
-        <Icone className="size-[18px] shrink-0" aria-hidden />
-        <span className="truncate">{titulo}</span>
-      </p>
-      <p className="mt-2 mb-0.5 font-heading text-[1.75rem] font-semibold whitespace-nowrap tabular-nums">{valor}</p>
-      <small className="block text-xs opacity-70">{apoio}</small>
-    </div>
-  );
-}
-
-/** O vazio da lista, tracejado como o `.none` do finora. */
-function SemLinhas({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-[18px] border-[1.5px] border-dashed border-foreground/40 p-6 text-center text-sm text-muted-foreground">
-      {children}
-    </p>
-  );
-}
-
 async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const sessao = await exigirAcesso("ver_contas");
   const podeConciliar = temPermissao(sessao.perfis, "conciliar");
@@ -97,33 +76,34 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const ver = (ABAS.find((a) => a.valor === primeiro(endereco, "ver"))?.valor ?? "pendentes") as AbaDaConciliacao;
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-[1.75rem] font-medium md:text-[2.125rem]">Conciliação bancária</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Compare o extrato do banco, lido do Omie, com as contas do Hub</p>
-        </div>
-        <div className="flex max-w-full flex-wrap items-center gap-2">
-          {conta && (
-            <SeletorDeConta
-              atual={conta.chave}
-              contas={contas.map((c) => ({ chave: c.chave, rotulo: aba === "todas" ? `${c.descricao} · ${rotuloDoApp(c.app)}` : c.descricao, href: link(atual, { conta: c.chave, ver: "pendentes" }) }))}
-            />
-          )}
-          <ControleDePeriodo hoje={hoje} />
-        </div>
-      </header>
+    <Tela>
+      <CabecalhoDaTela titulo="Conciliação bancária" descricao="Confira cada linha do extrato do banco, lido do Omie, com a conta do Hub.">
+        {conta && (
+          <FiltroNoEndereco
+            rotulo="Conta corrente"
+            atual={conta.chave}
+            opcoes={contas.map((c) => ({
+              valor: c.chave,
+              rotulo: aba === "todas" ? `${c.descricao} · ${rotuloDoApp(c.app)}` : c.descricao,
+              href: link(atual, { conta: c.chave, ver: "pendentes" }),
+            }))}
+          />
+        )}
+        <ControleDePeriodo hoje={hoje} />
+      </CabecalhoDaTela>
 
-      {contas.length === 0 ? (
-        <Vazio icone={Landmark} titulo={aba === "todas" ? "Nenhuma conta corrente do Omie" : `Nenhuma conta corrente do Omie em ${ROTULO_DA_ABA[aba]}`} descricao="As contas correntes chegam com a leitura do Omie. Confira a sincronização em Conferência." />
+      {conta ? (
+        <Suspense key={`${conta.chave}-${mes}-${ver}`} fallback={<EsqueletoDeTela indicadores={3} tabelas={1} soConteudo />}>
+          <DaConta conta={conta} mes={mes} ver={ver} atual={atual} podeConciliar={podeConciliar} />
+        </Suspense>
       ) : (
-        <>
-          <Suspense key={`${conta.chave}-${mes}-${ver}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} />}>
-            <DaConta conta={conta} mes={mes} ver={ver} atual={atual} podeConciliar={podeConciliar} />
-          </Suspense>
-        </>
+        <Vazio
+          icone={Landmark}
+          titulo={aba === "todas" ? "Nenhuma conta corrente do Omie" : `Nenhuma conta corrente do Omie em ${ROTULO_DA_ABA[aba]}`}
+          descricao="As contas correntes chegam com a leitura do Omie. Confira a sincronização em Conferência."
+        />
       )}
-    </div>
+    </Tela>
   );
 }
 
@@ -144,6 +124,19 @@ async function DaConta({
   const de = `${mes}-01`;
   const ate = ultimoDia(mes);
   const [linhas, saldo] = await Promise.all([lerLinhasDoExtrato(db, conta.app, conta.codigo, de, ate), lerSaldoDoExtrato(db, conta.app, conta.codigo)]);
+
+  // Sem extrato não há o que somar: os números zerados diriam que está tudo conciliado.
+  if (linhas.length === 0) {
+    return saldo ? (
+      <Vazio icone={Landmark} titulo={`Sem movimentos em ${rotuloDoMes(mes)}`} descricao={`O último extrato lido desta conta vai até ${formatarData(saldo.ate)}.`} />
+    ) : (
+      <Vazio
+        icone={Landmark}
+        titulo="Nenhum extrato desta conta ainda"
+        descricao="Ele chega quando a integração bancária estiver ligada nesta conta, no Omie. Aí cada linha do banco aparece aqui, com a conta do Hub que combina com ela."
+      />
+    );
+  }
 
   const r = resumirConciliacao(linhas);
   const pendentes = linhas.filter((l) => l.estado === "pendente");
@@ -185,14 +178,8 @@ async function DaConta({
     });
     aceitar = [...sugestoes.values()].filter((s) => s.confianca === "alta").map((s) => ({ linha: s.linhaId, conta: s.contaId }));
     lista =
-      linhas.length === 0 ? (
-        <SemLinhas>
-          {saldo
-            ? `Sem movimentos em ${rotuloDoMes(mes)}. O último extrato lido desta conta vai até ${formatarData(saldo.ate)}.`
-            : "Nenhum extrato ainda. Ele chega quando a integração bancária do Omie estiver ligada nesta conta; aí cada linha aparece aqui com a sugestão de conta do Hub."}
-        </SemLinhas>
-      ) : itens.length === 0 ? (
-        <SemLinhas>Tudo conciliado nesta conta no mês.</SemLinhas>
+      itens.length === 0 ? (
+        <Vazio icone={CircleCheck} titulo="Nada pendente" descricao={`Todas as linhas de ${rotuloDoMes(mes)} desta conta já foram resolvidas.`} />
       ) : (
         <ListaDePendentes linhas={itens} podeConciliar={podeConciliar} />
       );
@@ -212,63 +199,40 @@ async function DaConta({
         noOmie: l.noOmie,
       };
     });
-    lista = <TabelaDeResolvidas linhas={itens} podeConciliar={podeConciliar} />;
+    lista = <TabelaDeResolvidas linhas={itens} ignoradas={ver === "ignoradas"} podeConciliar={podeConciliar} />;
   }
 
   return (
     <>
-      <section aria-label="Resumo do mês" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Numero
-          icone={Landmark}
-          cor="em-tile bg-tile-pink"
-          titulo="Saldo no extrato"
-          valor={saldo?.saldoAtual != null ? formatarReais(saldo.saldoAtual) : "—"}
-          apoio={saldo ? `Até ${formatarData(saldo.ate)}, conforme o Omie` : "Sem extrato lido"}
-        />
-        <Numero icone={Wallet} cor="em-tile bg-tile-olive" titulo="Conciliado" valor={formatarCentavos(r.conciliadoCentavos)} apoio={`${r.conciliadas} de ${r.linhas} linhas do extrato`} />
-        <Numero
-          icone={ArrowLeftRight}
-          cor="em-tile bg-tile-yellow"
-          titulo="Falta conciliar"
-          valor={formatarCentavos(r.pendenteCentavos)}
-          apoio={r.pendentes === 0 ? "Nada pendente" : "Resolva as pendências"}
-        />
-        <Numero
-          icone={Link2}
-          cor="bg-sidebar text-sidebar-foreground"
-          titulo="Conciliado"
-          valor={`${r.percentual ?? 100}%`}
-          apoio={`${r.pendentes} ${r.pendentes === 1 ? "pendência" : "pendências"} nesta conta`}
-        />
-      </section>
-
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <nav aria-label="Situação das linhas" className="flex flex-wrap gap-1.5">
-          {ABAS.map((a) => (
-            <Link
-              key={a.valor}
-              href={link(atual, { conta: conta.chave, ver: a.valor })}
-              aria-current={a.valor === ver ? "page" : undefined}
-              className={cn(
-                "rounded-full px-4 py-1 text-xs font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
-                a.valor === ver ? "bg-primary text-primary-foreground" : "bg-card hover:bg-border",
-              )}
-            >
-              {a.rotulo} ({contagem[a.valor]})
-            </Link>
-          ))}
-        </nav>
-        {podeConciliar && <AceitarSugestoes pares={ver === "pendentes" ? aceitar : []} />}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <BlocoDoMes fundo="amarelo" titulo="Falta conciliar" Icone={ArrowLeftRight} valor={formatarCentavos(r.pendenteCentavos)}>
+          {r.pendentes === 0 ? "Nada pendente" : `${r.pendentes} ${r.pendentes === 1 ? "linha pendente" : "linhas pendentes"}`}
+        </BlocoDoMes>
+        <BlocoDoMes fundo="oliva" titulo="Conciliado" Icone={Link2} valor={formatarCentavos(r.conciliadoCentavos)}>
+          {r.conciliadas} de {r.linhas} linhas{contagem.ignoradas > 0 && ` · ${contagem.ignoradas} ${contagem.ignoradas === 1 ? "ignorada" : "ignoradas"}`}
+        </BlocoDoMes>
+        <BlocoDoMes fundo="escuro" titulo="Saldo no extrato" Icone={Landmark} valor={saldo?.saldoAtual != null ? formatarReais(saldo.saldoAtual) : "—"}>
+          {saldo ? `Até ${formatarData(saldo.ate)}, conforme o Omie` : "O extrato não trouxe o saldo"}
+        </BlocoDoMes>
       </div>
 
-      {lista}
+      <AbasDaTela
+        rotulo="Situação das linhas"
+        atual={ver}
+        abas={ABAS.map((a) => ({ valor: a.valor, rotulo: `${a.rotulo} · ${contagem[a.valor]}`, href: link(atual, { conta: conta.chave, ver: a.valor }) }))}
+      >
+        <div className="flex flex-col gap-3">
+          {podeConciliar && aceitar.length > 0 && <AceitarSugestoes pares={aceitar} />}
+          {lista}
+        </div>
+      </AbasDaTela>
     </>
   );
 }
 
 export default function Conciliacao({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <Suspense fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
+    <Suspense fallback={<EsqueletoDeTela indicadores={3} tabelas={1} largura="max-w-7xl" />}>
       <Conteudo busca={searchParams} />
     </Suspense>
   );

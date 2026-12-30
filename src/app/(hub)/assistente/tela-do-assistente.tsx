@@ -3,6 +3,7 @@
 import { SquarePen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConversaDoAssistente } from "@/components/assistente/conversa-do-assistente";
+import { CabecalhoDaTela } from "@/components/tela";
 import { useAssistente } from "@/components/assistente/provedor-do-assistente";
 
 /**
@@ -13,12 +14,13 @@ export function TelaDoAssistente({ nome }: { nome: string | null }) {
   const { novaConversa } = useAssistente();
   return (
     <div className="flex h-[calc(100svh-3.5rem)] min-w-0 flex-col">
-      <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 pt-2">
-        <h1 className="text-2xl font-semibold">Assistente</h1>
-        <Button variant="outline" size="sm" onClick={novaConversa}>
-          <SquarePen aria-hidden />
-          Nova conversa
-        </Button>
+      <div className="mx-auto w-full max-w-3xl px-4 pt-2">
+        <CabecalhoDaTela titulo="Assistente">
+          <Button variant="outline" onClick={novaConversa}>
+            <SquarePen data-icon="inline-start" aria-hidden />
+            Nova conversa
+          </Button>
+        </CabecalhoDaTela>
       </div>
       <ConversaDoAssistente nome={nome} variante="pagina" />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Ellipsis } from "lucide-react";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import { Status, type Tom } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import type { EstadoDoRepasse, LeituraDoRepasse } from "@/omie/aprovacao";
@@ -52,26 +54,15 @@ function Campos({ r }: { r: RepasseNaLinha }) {
   );
 }
 
-function Devolver({ r, nome }: { r: RepasseNaLinha; nome: string }) {
-  const [aberto, setAberto] = useState(false);
+/** Monte só enquanto estiver aberta: cada abertura começa com o motivo vazio. */
+function Devolver({ r, nome, aoFechar }: { r: RepasseNaLinha; nome: string; aoFechar: () => void }) {
   // Controlado: o React limpa campos não controlados depois da action, e o texto se perderia num erro.
   const [motivo, setMotivo] = useState("");
   const id = `motivo-${r.chave}`;
   return (
-    <Dialog
-      open={aberto}
-      onOpenChange={(v) => {
-        setAberto(v);
-        if (!v) setMotivo("");
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Devolver o repasse de ${nome} na ${r.unidade}`}>
-          Devolver
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="sm:max-w-lg">
-        <FormularioDeAcao acao={devolverRepasse} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
+        <FormularioDeAcao acao={devolverRepasse} aoConcluir={aoFechar} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>Devolver repasse</DialogTitle>
             <DialogDescription>
@@ -132,8 +123,8 @@ function Enviar({ r, nome }: { r: RepasseNaLinha; nome: string }) {
 }
 
 /**
- * O estado de cada repasse do médico no Omie (issue 51), um por unidade, com os botões de quem pode: Aprovar e Devolver
- * para `aprovar_despesa`, Enviar para `enviar_omie`.
+ * O estado de cada repasse do médico no Omie (issue 51), um por unidade, com o próximo passo de quem pode: Aprovar para
+ * `aprovar_despesa`, Enviar para `enviar_omie`. O resto fica no menu da linha (`MenuDoRepasse`).
  */
 export function EstadoNoOmie({
   nome,
@@ -156,29 +147,14 @@ export function EstadoNoOmie({
             {variasUnidades && <span className="text-xs text-muted-foreground">{r.unidade}</span>}
             <Status tom={TOM[r.leitura.estado]}>{r.leitura.rotulo}</Status>
             {podeAprovar && r.leitura.aprovavel && (
-              <>
-                <FormularioDeAcao acao={aprovarRepasse}>
-                  <Campos r={r} />
-                  <BotaoDeEnvio variant="outline" size="sm" aria-label={`Aprovar o repasse de ${nome} na ${r.unidade}, ${r.valorTexto}`}>
-                    Aprovar
-                  </BotaoDeEnvio>
-                </FormularioDeAcao>
-                <Devolver r={r} nome={nome} />
-              </>
+              <FormularioDeAcao acao={aprovarRepasse}>
+                <Campos r={r} />
+                <BotaoDeEnvio variant="outline" size="sm" aria-label={`Aprovar o repasse de ${nome} na ${r.unidade}, ${r.valorTexto}`}>
+                  Aprovar
+                </BotaoDeEnvio>
+              </FormularioDeAcao>
             )}
             {podeEnviar && r.leitura.enviavel && <Enviar r={r} nome={nome} />}
-            {/* O comprovante anexado no título no Omie, numa aba nova (issue 28). */}
-            {r.leitura.estado === "pago" && (
-              <a
-                href={`/omie/comprovante?chave=${encodeURIComponent(r.chave)}`}
-                target="_blank"
-                rel="noopener"
-                className="text-xs underline underline-offset-4"
-                aria-label={`Comprovante do Omie do repasse de ${nome} na ${r.unidade}`}
-              >
-                Comprovante
-              </a>
-            )}
           </div>
           {(r.leitura.detalhe || r.decisao) && (
             <p className="max-w-xs text-xs text-muted-foreground">{[r.leitura.detalhe, r.decisao].filter(Boolean).join(" · ")}</p>
@@ -186,5 +162,59 @@ export function EstadoNoOmie({
         </div>
       ))}
     </div>
+  );
+}
+
+/** O menu "⋯" da linha: o extrato, o PDF do médico e, por unidade, devolver ou abrir o comprovante do Omie (issue 28). */
+export function MenuDoRepasse({ nome, extrato, pdf, repasses, podeAprovar }: {
+  nome: string;
+  extrato: string | null;
+  pdf: string | null;
+  repasses: RepasseNaLinha[];
+  podeAprovar: boolean;
+}) {
+  const [devolvendo, setDevolvendo] = useState<RepasseNaLinha | null>(null);
+  const devolver = podeAprovar ? repasses.filter((r) => r.leitura.aprovavel && r.leitura.estado !== "devolvido") : [];
+  const pagos = repasses.filter((r) => r.leitura.estado === "pago");
+  if (!extrato && devolver.length + pagos.length === 0) return null;
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`Ações de ${nome}`}>
+            <Ellipsis aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          {extrato && (
+            <DropdownMenuItem asChild>
+              <a href={extrato} target="_blank" rel="noopener">
+                Abrir o extrato
+              </a>
+            </DropdownMenuItem>
+          )}
+          {pdf && (
+            <DropdownMenuItem asChild>
+              <a href={pdf} target="_blank" rel="noopener">
+                PDF para o médico
+              </a>
+            </DropdownMenuItem>
+          )}
+          {pagos.map((r) => (
+            <DropdownMenuItem key={r.chave} asChild>
+              <a href={`/omie/comprovante?chave=${encodeURIComponent(r.chave)}`} target="_blank" rel="noopener">
+                Comprovante de {r.unidade}
+              </a>
+            </DropdownMenuItem>
+          ))}
+          {devolver.map((r) => (
+            <DropdownMenuItem key={r.chave} onSelect={() => setDevolvendo(r)}>
+              Devolver {r.unidade}, {r.valorTexto}…
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {devolvendo && <Devolver r={devolvendo} nome={nome} aoFechar={() => setDevolvendo(null)} />}
+    </>
   );
 }

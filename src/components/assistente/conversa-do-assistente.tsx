@@ -78,15 +78,10 @@ function Inicio({ nome, onEscolher }: { nome: string | null; onEscolher: (texto:
       </div>
       <div className="flex flex-col gap-2">
         {SUGESTOES.map(({ texto, Icone }) => (
-          <button
-            key={texto}
-            type="button"
-            onClick={() => onEscolher(texto)}
-            className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Icone className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Button key={texto} variant="outline" size="lg" onClick={() => onEscolher(texto)} className="h-auto min-h-10 justify-start py-2 text-left whitespace-normal">
+            <Icone data-icon="inline-start" className="text-muted-foreground" aria-hidden />
             {texto}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -165,7 +160,7 @@ function Resposta({
         })}
       </MessageContent>
       {!emAndamento && texto !== "" && (
-        <MessageActions className="-ml-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <MessageActions className="-ml-2">
           <CopiarResposta texto={texto} />
           {ultima && (
             <MessageAction tooltip="Gerar de novo" onClick={onRefazer}>

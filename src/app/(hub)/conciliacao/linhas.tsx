@@ -1,20 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Check, Link2, Undo2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link2, Undo2 } from "lucide-react";
 import { cn } from "cn";
+import { colunasDe, DadoDoCartao, DataTable, DataTableColumnHeader } from "@/components/data-table";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Textarea } from "@/components/ui/textarea";
 import { aceitarSugestoes, conciliarLinha, desfazerConciliacao, ignorarLinha } from "./acoes";
 
 /**
  * A conciliação no layout do finora (29/12/2026): cada pendência numa linha de três colunas — o extrato, as ações no
- * meio e a sugestão do Hub — e os resolvidos numa tabela. Tudo já em texto, montado no servidor.
+ * meio e a sugestão do Hub — e as resolvidas numa tabela. Tudo já em texto, montado no servidor.
  */
 export type ContaNaTela = {
   id: string;
@@ -34,10 +34,6 @@ export type LinhaPendente = Base & {
 };
 export type LinhaResolvida = Base & { par: ContaNaTela | null; motivo: string | null; quem: string; quando: string; noOmie: boolean };
 
-/** Botão em pílula, como o `.btn` do finora: preto, ou creme (`alt`) para as ações secundárias. */
-const PILULA = "rounded-full font-semibold";
-const ALT = "bg-card text-foreground hover:bg-border";
-
 /** O valor numa etiqueta: oliva para entrada, rosa para saída (o `.amount` do finora). */
 function Valor({ texto, entrada }: { texto: string; entrada: boolean }) {
   return (
@@ -49,30 +45,12 @@ function Valor({ texto, entrada }: { texto: string; entrada: boolean }) {
   );
 }
 
-export function SeletorDeConta({ contas, atual }: { contas: { chave: string; rotulo: string; href: string }[]; atual: string }) {
-  const router = useRouter();
-  return (
-    <select
-      aria-label="Conta corrente"
-      value={atual}
-      onChange={(e) => router.push(contas.find((c) => c.chave === e.target.value)?.href ?? "/conciliacao")}
-      className="h-9 max-w-full min-w-0 rounded-full border border-border bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-    >
-      {contas.map((c) => (
-        <option key={c.chave} value={c.chave}>
-          {c.rotulo}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function Conciliar({ linha, conta, rotulo = "Conciliar", alt = false }: { linha: string; conta: string; rotulo?: string; alt?: boolean }) {
+function Conciliar({ linha, conta, rotulo = "Conciliar", secundario = false }: { linha: string; conta: string; rotulo?: string; secundario?: boolean }) {
   return (
     <FormularioDeAcao acao={conciliarLinha}>
       <input type="hidden" name="linha" value={linha} />
       <input type="hidden" name="conta" value={conta} />
-      <BotaoDeEnvio size={alt ? "sm" : "default"} className={cn(PILULA, "w-full", alt && ALT)}>
+      <BotaoDeEnvio size={secundario ? "sm" : "default"} variant={secundario ? "outline" : "default"} className="w-full">
         <Link2 data-icon="inline-start" aria-hidden />
         {rotulo}
       </BotaoDeEnvio>
@@ -86,8 +64,8 @@ function BuscarConta({ l }: { l: LinhaPendente }) {
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogTrigger asChild>
-        <Button size="sm" className={cn(PILULA, ALT)}>
-          Buscar conta
+        <Button size="sm" variant="outline">
+          {l.sugestao ? "Outra conta" : "Buscar conta"}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
@@ -105,25 +83,22 @@ function BuscarConta({ l }: { l: LinhaPendente }) {
           </p>
         ) : (
           <div className="max-h-[50vh] overflow-y-auto">
-            <Table>
-              <TableBody>
-                {l.alternativas.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="tabular-nums">{c.dataTexto}</TableCell>
-                    <TableCell className="whitespace-normal">
-                      {c.nome || "Sem nome"}
-                      <small className="block text-muted-foreground">
-                        {c.descricao} · nº {c.numero} · {c.situacao}
-                      </small>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{c.valorTexto}</TableCell>
-                    <TableCell className="w-28 text-right">
-                      <Conciliar linha={l.id} conta={c.id} rotulo="Escolher" alt />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ItemGroup className="gap-2">
+              {l.alternativas.map((c) => (
+                <Item key={c.id} variant="outline" role="listitem">
+                  <ItemContent>
+                    <ItemTitle>{c.nome || "Sem nome"}</ItemTitle>
+                    <ItemDescription className="line-clamp-none">
+                      {c.descricao} · nº {c.numero} · {c.situacao.toLowerCase()} {c.dataTexto}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <span className="tabular-nums">{c.valorTexto}</span>
+                    <Conciliar linha={l.id} conta={c.id} rotulo="Escolher" secundario />
+                  </ItemActions>
+                </Item>
+              ))}
+            </ItemGroup>
           </div>
         )}
       </DialogContent>
@@ -144,8 +119,8 @@ function Ignorar({ l }: { l: LinhaPendente }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" className={cn(PILULA, ALT)}>
-          Ignorar
+        <Button size="sm" variant="ghost">
+          Ignorar…
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
@@ -166,7 +141,12 @@ function Ignorar({ l }: { l: LinhaPendente }) {
             </FieldDescription>
           </Field>
           <DialogFooter>
-            <BotaoDeEnvio className={PILULA} disabled={motivo.trim() === ""}>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <BotaoDeEnvio disabled={motivo.trim() === ""}>
               Ignorar linha
             </BotaoDeEnvio>
           </DialogFooter>
@@ -176,14 +156,17 @@ function Ignorar({ l }: { l: LinhaPendente }) {
   );
 }
 
+/** Só as sugestões certas (`sugerirPares`), e dá para desfazer linha por linha em Conciliadas. */
 export function AceitarSugestoes({ pares }: { pares: { linha: string; conta: string }[] }) {
+  const n = pares.length;
   return (
-    <FormularioDeAcao acao={aceitarSugestoes}>
+    <FormularioDeAcao acao={aceitarSugestoes} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-accent px-4 py-2 text-sm">
       <input type="hidden" name="pares" value={JSON.stringify(pares)} />
-      <BotaoDeEnvio className={PILULA} disabled={pares.length === 0} title={pares.length === 0 ? "Nenhuma sugestão certa para aceitar" : undefined}>
-        <Check data-icon="inline-start" aria-hidden />
-        Aceitar sugestões{pares.length > 0 && ` (${pares.length})`}
-      </BotaoDeEnvio>
+      <span>
+        <b className="font-medium">{n === 1 ? "1 linha tem sugestão certa." : `${n} linhas têm sugestão certa.`}</b>{" "}
+        <span className="text-muted-foreground">Dá para desfazer depois, em Conciliadas.</span>
+      </span>
+      <BotaoDeEnvio size="sm">{n === 1 ? "Conciliar" : `Conciliar as ${n}`}</BotaoDeEnvio>
     </FormularioDeAcao>
   );
 }
@@ -197,17 +180,17 @@ export function ListaDePendentes({ linhas, podeConciliar }: { linhas: LinhaPende
           <div className="flex min-w-0 items-start justify-between gap-2.5 rounded-[18px] bg-card p-3.5">
             <div className="min-w-0">
               <small className="block text-xs text-muted-foreground">{l.dataTexto} · extrato</small>
-              <b className="block truncate" title={l.historico}>
+              <b className="block break-words">
                 {l.historico}
               </b>
-              {l.documento && <small className="block truncate text-xs text-muted-foreground">Documento {l.documento}</small>}
+              {l.documento && <small className="block break-words text-xs text-muted-foreground">Documento {l.documento}</small>}
             </div>
             <Valor texto={l.valorTexto} entrada={l.entrada} />
           </div>
 
           {/* As ações */}
           {podeConciliar ? (
-            <div className="flex flex-col justify-center gap-1.5 max-md:flex-row max-md:flex-wrap">
+            <div className="flex flex-col justify-center gap-1.5 max-md:flex-row max-md:flex-wrap max-md:items-center">
               {l.sugestao && <Conciliar linha={l.id} conta={l.sugestao.id} />}
               <BuscarConta l={l} />
               <Ignorar l={l} />
@@ -223,10 +206,10 @@ export function ListaDePendentes({ linhas, podeConciliar }: { linhas: LinhaPende
                 <small className="block text-xs opacity-75">
                   {l.sugestao.confianca === "alta" ? "Sugestão certa" : "Sugestão provável"} · {l.sugestao.situacao.toLowerCase()} {l.sugestao.dataTexto}
                 </small>
-                <b className="block truncate" title={l.sugestao.descricao}>
+                <b className="block break-words">
                   {l.sugestao.descricao || `Conta nº ${l.sugestao.numero}`}
                 </b>
-                <small className="block truncate text-xs opacity-75" title={l.sugestao.motivo}>
+                <small className="block break-words text-xs opacity-75">
                   {l.sugestao.nome || "Sem nome"} · {l.sugestao.motivo}
                 </small>
               </div>
@@ -238,7 +221,7 @@ export function ListaDePendentes({ linhas, podeConciliar }: { linhas: LinhaPende
           ) : (
             <div className="grid place-content-center rounded-[18px] border-[1.5px] border-dashed border-foreground/40 p-3.5 text-center text-sm text-muted-foreground">
               {l.alternativas.length > 0
-                ? `${l.alternativas.length === 1 ? "1 conta tem" : `${l.alternativas.length} contas têm`} este valor, longe da data. Use Buscar conta.`
+                ? `${l.alternativas.length === 1 ? "1 conta tem" : `${l.alternativas.length} contas têm`} este valor, longe da data. Veja em “Buscar conta”.`
                 : "Nenhuma conta compatível no Hub"}
             </div>
           )}
@@ -248,70 +231,85 @@ export function ListaDePendentes({ linhas, podeConciliar }: { linhas: LinhaPende
   );
 }
 
-export function TabelaDeResolvidas({ linhas, podeConciliar }: { linhas: LinhaResolvida[]; podeConciliar: boolean }) {
+/** O par, ou o motivo de ter sido ignorada, e embaixo quem resolveu e quando. */
+function Resolucao({ l }: { l: LinhaResolvida }) {
   return (
-    <section className="rounded-[1.25rem] bg-card p-4 sm:p-[1.125rem]">
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Data</TableHead>
-              <TableHead>Histórico do banco</TableHead>
-              <TableHead>Conta no Hub</TableHead>
-              <TableHead className="text-right">Valor</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {linhas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                  Nenhum registro.
-                </TableCell>
-              </TableRow>
-            ) : (
-              linhas.map((l) => (
-                <TableRow key={l.id}>
-                  <TableCell className="tabular-nums">{l.dataTexto}</TableCell>
-                  <TableCell className="whitespace-normal">{l.historico}</TableCell>
-                  <TableCell className="whitespace-normal">
-                    {l.par ? (
-                      <>
-                        {l.par.descricao || `Conta nº ${l.par.numero}`}
-                        <small className="block text-muted-foreground">{l.par.nome}</small>
-                      </>
-                    ) : (
-                      <>
-                        <span className="inline-block rounded-full bg-border px-2.5 py-0.5 text-xs font-semibold">Ignorado</span>
-                        <small className="block text-muted-foreground">{l.motivo}</small>
-                      </>
-                    )}
-                    <small className="block text-muted-foreground">
-                      {l.quem}, {l.quando}
-                      {l.par && !l.noOmie && " · ainda não marcada no Omie"}
-                    </small>
-                  </TableCell>
-                  <TableCell className={cn("text-right font-semibold whitespace-nowrap tabular-nums", l.entrada ? "text-tile-alta dark:text-tile-olive" : "text-tile-queda dark:text-tile-pink")}>
-                    {l.entrada ? "" : "−"}
-                    {l.valorTexto}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {podeConciliar && !l.noOmie && (
-                      <FormularioDeAcao acao={desfazerConciliacao}>
-                        <input type="hidden" name="linha" value={l.id} />
-                        <BotaoDeEnvio size="sm" className={cn(PILULA, ALT, "bg-background")}>
-                          <Undo2 data-icon="inline-start" aria-hidden />
-                          Desfazer
-                        </BotaoDeEnvio>
-                      </FormularioDeAcao>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+    <div className="whitespace-normal">
+      {l.par ? l.par.descricao || `Conta nº ${l.par.numero}` : l.motivo}
+      {l.par?.nome && <span className="block text-xs text-muted-foreground">{l.par.nome}</span>}
+      <span className="block text-xs text-muted-foreground">
+        {l.quem}, {l.quando}
+        {l.par && !l.noOmie && " · ainda não marcada no Omie"}
+      </span>
+    </div>
+  );
+}
+
+function Desfazer({ l }: { l: LinhaResolvida }) {
+  return (
+    <FormularioDeAcao acao={desfazerConciliacao}>
+      <input type="hidden" name="linha" value={l.id} />
+      <BotaoDeEnvio size="sm" variant="outline" aria-label={`Desfazer: ${l.historico}, ${l.valorTexto}`}>
+        <Undo2 data-icon="inline-start" aria-hidden />
+        Desfazer
+      </BotaoDeEnvio>
+    </FormularioDeAcao>
+  );
+}
+
+const c = colunasDe<LinhaResolvida>();
+
+export function TabelaDeResolvidas({ linhas, ignoradas, podeConciliar }: { linhas: LinhaResolvida[]; ignoradas: boolean; podeConciliar: boolean }) {
+  const colunas = useMemo(
+    () =>
+      c.columns([
+        c.accessor("dataTexto", { header: "Data", cell: ({ getValue }) => <span className="tabular-nums">{getValue()}</span>, enableSorting: false }),
+        c.accessor("historico", {
+          header: ({ column }) => <DataTableColumnHeader column={column} titulo="Histórico do banco" />,
+          cell: ({ getValue }) => <span className="whitespace-normal">{getValue()}</span>,
+        }),
+        c.accessor((l) => [l.par?.descricao, l.par?.nome, l.par?.numero, l.motivo].filter(Boolean).join(" "), {
+          id: "resolucao",
+          header: ignoradas ? "Motivo" : "Conta no Hub",
+          cell: ({ row }) => <Resolucao l={row.original} />,
+          enableSorting: false,
+        }),
+        c.accessor("valorTexto", {
+          header: "Valor",
+          meta: { alinhar: "direita" },
+          cell: ({ row }) => <Valor texto={row.original.valorTexto} entrada={row.original.entrada} />,
+          enableSorting: false,
+        }),
+        c.display({
+          id: "acao",
+          meta: { alinhar: "direita" },
+          header: () => <span className="sr-only">Ação</span>,
+          cell: ({ row }) => (podeConciliar && !row.original.noOmie ? <Desfazer l={row.original} /> : null),
+        }),
+      ]),
+    [ignoradas, podeConciliar],
+  );
+  return (
+    <DataTable
+      columns={colunas}
+      data={linhas}
+      getRowId={(l) => l.id}
+      busca={{ placeholder: ignoradas ? "Buscar por histórico ou motivo" : "Buscar por histórico ou conta" }}
+      tamanhoPagina={25}
+      vazio={ignoradas ? "Nenhuma linha ignorada neste mês." : "Nenhuma linha conciliada neste mês."}
+      cartao={(l) => (
+        <div className="flex flex-col gap-2 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <span className="min-w-0 font-medium">{l.historico}</span>
+            <Valor texto={l.valorTexto} entrada={l.entrada} />
+          </div>
+          <DadoDoCartao rotulo="Data">{l.dataTexto}</DadoDoCartao>
+          <DadoDoCartao rotulo={ignoradas ? "Motivo" : "Conta no Hub"}>
+            <Resolucao l={l} />
+          </DadoDoCartao>
+          {podeConciliar && !l.noOmie && <Desfazer l={l} />}
+        </div>
+      )}
+    />
   );
 }

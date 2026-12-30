@@ -12,7 +12,7 @@ export type ColunaDeNumeros<L> = {
   numero?: boolean;
   celula: (linha: L) => React.ReactNode;
   /** O lugar no cartão do celular. Sem dizer, a primeira coluna é o título e as outras são dados. */
-  noCartao?: "titulo" | "legenda" | "destaque" | "dado";
+  noCartao?: "titulo" | "legenda" | "destaque" | "dado" | "acao";
   /** O cabeçalho ordena por esta coluna (com `ordenacao`). */
   ordena?: boolean;
   className?: string;
@@ -57,11 +57,11 @@ export function TabelaDeNumeros<L>({
 }) {
   const lugar = (c: ColunaDeNumeros<L>, i: number) => c.noCartao ?? (i === 0 ? "titulo" : "dado");
   const noLugar = (qual: string) => colunas.filter((c, i) => lugar(c, i) === qual);
-  const [titulos, legendas, destaques, dados] = ["titulo", "legenda", "destaque", "dado"].map(noLugar);
+  const [titulos, legendas, destaques, dados, acoes] = ["titulo", "legenda", "destaque", "dado", "acao"].map(noLugar);
   const cartao = cn("rounded-2xl p-3 text-sm", moldura ? "bg-card" : "border");
   const ordenaveis = ordenacao ? colunas.filter((c) => c.ordena) : [];
 
-  /** O corpo de um cartão: título e destaque em cima, os dados em duas colunas embaixo. */
+  /** O corpo de um cartão: título, destaque e ação em cima, os dados em duas colunas embaixo. */
   const corpoDoCartao = (titulo: React.ReactNode, valor: (c: ColunaDeNumeros<L>) => React.ReactNode, legenda?: React.ReactNode) => {
     const comValor = dados.flatMap((c) => {
       const v = valor(c);
@@ -74,11 +74,16 @@ export function TabelaDeNumeros<L>({
             {titulo}
             {legenda && <div className="text-xs font-normal text-muted-foreground">{legenda}</div>}
           </div>
-          <div className="shrink-0 text-right font-semibold tabular-nums">
+          <div className="ml-auto shrink-0 text-right font-semibold tabular-nums">
             {destaques.map((c) => (
               <div key={c.id}>{valor(c)}</div>
             ))}
           </div>
+          {acoes.map((c) => (
+            <div key={c.id} className="-mt-1 -ml-2 shrink-0 empty:hidden">
+              {valor(c)}
+            </div>
+          ))}
         </div>
         {comValor.length > 0 && (
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5">

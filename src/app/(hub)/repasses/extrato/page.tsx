@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirAcesso } from "@/lib/sessao";
 import { hojeEmSaoPaulo, lerSelecao, paraQuery, primeiro, type Busca } from "@/dominio/selecao";
+import { Tela } from "@/components/tela";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { lerRepassePorProfissional } from "../dados";
 import { ExtratoDoProfissional } from "../extrato-do-profissional";
@@ -25,12 +25,9 @@ async function Conteudo({ busca: buscaPromessa }: { busca: Promise<Busca> }) {
   voltar.delete("chave");
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <Link href={`/repasses?${voltar}`} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-        ← Repasse médico
-      </Link>
-      <ExtratoDoProfissional mes={mes} aba={aba} l={linha} />
-    </div>
+    <Tela>
+      <ExtratoDoProfissional mes={mes} aba={aba} l={linha} voltar={`/repasses?${voltar}`} />
+    </Tela>
   );
 }
 

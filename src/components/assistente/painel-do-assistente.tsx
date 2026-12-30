@@ -37,16 +37,17 @@ export function PainelDoAssistente({ nome }: { nome: string | null }) {
     <>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-lg"
             onClick={() => abrir(!aberto)}
             aria-label="Assistente"
             aria-expanded={aberto}
             aria-keyshortcuts="Meta+J Control+J"
-            className="-ml-2 grid size-9 place-items-center rounded-full text-foreground outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-brand-300 aria-expanded:bg-card"
+            className="-ml-2 rounded-full hover:bg-card aria-expanded:bg-card"
           >
-            <Sparkles className="size-4" aria-hidden />
-          </button>
+            <Sparkles aria-hidden />
+          </Button>
         </TooltipTrigger>
         <TooltipContent>Assistente · ⌘J</TooltipContent>
       </Tooltip>
