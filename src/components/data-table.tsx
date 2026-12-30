@@ -340,11 +340,11 @@ export function DataTable<TData extends RowData>({
               />
             </div>
           )}
-          {filtros}
+          {filtros && <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{filtros}</div>}
           {escolherColunas && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className={cn("ml-auto", cartao && "max-sm:hidden")}>
+                <Button variant="outline" className={cn(!filtros && "ml-auto", cartao && "max-sm:hidden")}>
                   <Columns3 data-icon="inline-start" />
                   Colunas
                 </Button>

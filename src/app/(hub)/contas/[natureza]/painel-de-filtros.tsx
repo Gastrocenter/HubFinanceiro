@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
+import { contemBusca } from "@/cadastros/busca";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -13,12 +14,14 @@ import {
   alternar,
   comFiltros,
   comPeriodo,
+  semFiltros,
   SITUACOES,
   type FiltrosDeContas,
   type SituacaoDoFiltro,
   type TipoDeData,
 } from "@/contas/filtros";
-import { ATALHOS_DE_PERIODO, periodoDoAtalho, periodoDoMes, type AtalhoDePeriodo } from "@/contas/periodo";
+import { ATALHOS_DE_PERIODO, periodoDoAtalho, type AtalhoDePeriodo } from "@/contas/periodo";
+import type { FiltroDoOmie } from "@/omie/estado-da-conta";
 
 const ROTULO_DO_ATALHO: Record<AtalhoDePeriodo, string> = {
   hoje: "Hoje",
@@ -28,10 +31,26 @@ const ROTULO_DO_ATALHO: Record<AtalhoDePeriodo, string> = {
   "mes-passado": "Mês passado",
 };
 
+export type OpcaoDeStatus = { valor: string; rotulo: string };
+export type OpcaoDeCategoria = { slug: string; nome: string };
+
+const mesmaLista = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
 /**
- * "Mais filtros" (D-6): o que se usa de vez em quando, fora da barra. Só escreve no endereço ao aplicar.
+ * O botão "Filtros" (30/12/2026): status, categoria, período e as demais condições num lugar só, ao lado de "Colunas".
+ * Só escreve no endereço ao aplicar; "Limpar" desliga tudo o que está aqui dentro.
  */
-export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa }: {
+export function PainelDeFiltros({
+  caminho,
+  filtros,
+  hoje,
+  ligados,
+  rotuloEfetivacao,
+  rotuloEfetivada,
+  rotuloPessoa,
+  status,
+  categorias,
+}: {
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
@@ -39,17 +58,42 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
   rotuloEfetivacao: string;
   rotuloEfetivada: string;
   rotuloPessoa: string;
+  status: OpcaoDeStatus[];
+  categorias: OpcaoDeCategoria[];
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [rascunho, setRascunho] = useState(filtros);
+  const [buscaCategoria, setBuscaCategoria] = useState("");
   const muda = (m: Partial<FiltrosDeContas>) => setRascunho((r) => ({ ...r, ...m }));
   const periodoValido = rascunho.de !== "" && rascunho.ate !== "" && rascunho.de <= rascunho.ate;
+  const categoriasFiltradas = categorias.filter((c) => contemBusca(c.nome, buscaCategoria));
 
-  // O período fica dentro de um mês só: ao aplicar, o mês do topo passa a ser o do fim do período (issue 12).
-  const aplicar = (f: FiltrosDeContas) => {
+  const mudancasDoRascunho = (): Partial<FiltrosDeContas> => {
+    const m: Partial<FiltrosDeContas> = {};
+    if (rascunho.de !== filtros.de || rascunho.ate !== filtros.ate) {
+      // O período fica dentro de um mês só: o mês do topo passa a ser o do fim do período (issue 12).
+      Object.assign(m, comPeriodo(filtros, rascunho));
+    }
+    if (rascunho.tipoDeData !== filtros.tipoDeData) m.tipoDeData = rascunho.tipoDeData;
+    if (!mesmaLista(rascunho.situacoes, filtros.situacoes)) m.situacoes = rascunho.situacoes;
+    if (!mesmaLista([...rascunho.categorias].sort(), [...filtros.categorias].sort())) m.categorias = rascunho.categorias;
+    if ((rascunho.fornecedor ?? null) !== (filtros.fornecedor ?? null)) m.fornecedor = rascunho.fornecedor?.trim() || null;
+    if (rascunho.aprovacao !== filtros.aprovacao) m.aprovacao = rascunho.aprovacao;
+    if (rascunho.fila !== filtros.fila) m.fila = rascunho.fila;
+    return m;
+  };
+
+  const aplicar = () => {
+    const mudanca = mudancasDoRascunho();
     setAberto(false);
-    router.push(comFiltros(caminho, f, comPeriodo(filtros, f), hoje));
+    if (Object.keys(mudanca).length === 0) return;
+    router.push(comFiltros(caminho, filtros, mudanca, hoje));
+  };
+
+  const limpar = () => {
+    setAberto(false);
+    router.push(comFiltros(caminho, filtros, semFiltros(filtros), hoje));
   };
 
   const rotuloDaSituacao: Record<SituacaoDoFiltro, string> = { aberta: "A vencer", efetivada: rotuloEfetivada, vencida: "Vencida" };
@@ -64,22 +108,66 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
       open={aberto}
       onOpenChange={(v) => {
         setAberto(v);
-        if (v) setRascunho(filtros);
+        if (v) {
+          setRascunho(filtros);
+          setBuscaCategoria("");
+        }
       }}
     >
       <SheetTrigger asChild>
         <Button variant="outline">
           <SlidersHorizontal data-icon="inline-start" />
-          Mais filtros{ligados > 0 && <span className="tabular-nums"> · {ligados}</span>}
+          Filtros{ligados > 0 && <span className="tabular-nums"> · {ligados}</span>}
         </Button>
       </SheetTrigger>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Mais filtros</SheetTitle>
-          <SheetDescription>Somam-se à etapa e à categoria da barra.</SheetDescription>
+          <SheetTitle>Filtros</SheetTitle>
+          <SheetDescription>Status, categoria, período e as demais condições da lista.</SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">Status</legend>
+            <RadioGroup
+              value={rascunho.aprovacao ?? "todas"}
+              onValueChange={(v) => muda({ aprovacao: v === "todas" ? null : (v as FiltroDoOmie) })}
+            >
+              {status.map((s) => (
+                <Label key={s.valor} className="flex items-center gap-2 font-normal">
+                  <RadioGroupItem value={s.valor} />
+                  {s.rotulo}
+                </Label>
+              ))}
+            </RadioGroup>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">Categoria</legend>
+            <Input
+              type="search"
+              value={buscaCategoria}
+              onChange={(e) => setBuscaCategoria(e.target.value)}
+              placeholder="Buscar categoria"
+              aria-label="Buscar categoria"
+            />
+            <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
+              {categoriasFiltradas.map((c) => (
+                <Label key={c.slug} className="flex items-center gap-2 font-normal">
+                  <Checkbox
+                    checked={rascunho.categorias.includes(c.slug)}
+                    onCheckedChange={() => muda({ categorias: alternar(rascunho.categorias, c.slug) })}
+                  />
+                  {c.nome}
+                </Label>
+              ))}
+              {categoriasFiltradas.length === 0 && (
+                <p className="text-xs text-muted-foreground">Nenhuma categoria com esse texto.</p>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">Nenhuma marcada mostra todas.</p>
+          </fieldset>
+
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">Período</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -147,14 +235,10 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
         </div>
 
         <SheetFooter className="flex-row justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => aplicar({ ...filtros, ...periodoDoMes(filtros.mes), tipoDeData: "vencimento", situacoes: [], fornecedor: null })}
-          >
+          <Button type="button" variant="ghost" onClick={limpar}>
             Limpar
           </Button>
-          <Button type="button" disabled={!periodoValido} onClick={() => aplicar({ ...rascunho, fornecedor: rascunho.fornecedor?.trim() || null })}>
+          <Button type="button" disabled={!periodoValido} onClick={aplicar}>
             Aplicar
           </Button>
         </SheetFooter>

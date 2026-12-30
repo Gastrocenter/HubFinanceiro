@@ -11,25 +11,18 @@ import { comFiltros, filtrosAtivos, filtrosParaBusca, lerFiltros, semFiltros, ty
 import { situacaoDaLinha } from "@/contas/visao-do-mes";
 import { etapaDaConta } from "@/contas/etapa";
 import { prazoDoVencimento } from "@/contas/prazo";
-import {
-  etapasDaFila,
-  filtrosDoPrazo,
-  mudancaDoPrazo,
-  PRAZOS,
-  prazoAtivo,
-  rotuloDoPrazo,
-  somarPorEtapa,
-} from "@/contas/fila-de-trabalho";
-import { AbasDaTela } from "@/components/abas-da-tela";
+import { etapasDaFila, somarPorEtapa } from "@/contas/fila-de-trabalho";
+import { unidadeDoPlano } from "@/contas/unidade-do-plano";
 import { BotaoDeExportar } from "@/components/botao-de-exportar";
 import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
-import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
+import { consultarContas, lerProntidaoParaOmie, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
 import { lerProntidao, pagaAntesDoComeco, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
+import { ResumoDasContas, type MetricaDoResumo } from "./resumo-das-contas";
 import { EnviarEmMassa } from "../../omie/enviar-em-massa";
 import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
 import { ehContaDoHub, mudancasDaContaDoHub, numeroNaTela, type ContaDoHub, type TipoDeFornecedor } from "@/contas/conta-do-hub";
@@ -172,9 +165,8 @@ function opcoesDeCategoria(categorias: Categoria[], filtros: FiltrosDeContas) {
 }
 
 /**
- * As abas de prazo, a barra de filtros e a tabela (30/12/2026). O prazo é a primeira pergunta (o que venceu, o que vence
- * logo, o que já foi pago) e por isso é a aba; a etapa no Omie e a categoria estreitam a mesma lista. Os totais são sempre
- * do que está na tabela.
+ * O resumo, a barra de filtros e a tabela (30/12/2026). Sem as abas de prazo: o período vem do controle do topo e o
+ * botão "Filtros" reúne status, categoria e as demais condições. Os totais são sempre do que está na tabela.
  */
 async function TabelaDoFiltro(props: DaPagina) {
   const { natureza, filtros, hoje } = props;
@@ -182,14 +174,13 @@ async function TabelaDoFiltro(props: DaPagina) {
   const t = TEXTOS[natureza];
   const { linhas, totais, resumo } = await consultar(props);
   const opcoes = opcoesDeCategoria(agrupar(resumo), filtros);
-  const ativo = prazoAtivo(filtros);
 
   const db = criarClienteAdmin();
   // A mesma sessão da página (cache da requisição): quem aprova e quem envia, cada um com seus botões (issue 51).
   const sessao = await exigirAcesso("ver_contas");
   const ids = linhas.map((l) => l.id);
   const podeLancar = natureza === "pagar" && temPermissao(sessao.perfis, "lancar_despesa");
-  const [prontidao, envios, mudaram, apps, totaisDosPrazos, doHub, opcoesDoHub] = await Promise.all([
+  const [prontidao, envios, mudaram, apps, doHub, opcoesDoHub] = await Promise.all([
     lerProntidaoParaOmie(db, ids),
     lerEnviosDasContas(db, ids),
     // Os títulos enviados que mudaram no ProDoctor: a pendência aberta da Conferência (issue 51). São poucos.
@@ -206,8 +197,6 @@ async function TabelaDoFiltro(props: DaPagina) {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean; data_de_corte: string | null }[];
     }),
-    // Os números dos prazos vêm do banco, pela mesma função dos totais; o do prazo escolhido já está em `totais`.
-    Promise.all(PRAZOS.map((p) => (p === ativo ? totais : lerTotais(db, natureza, filtrosDoPrazo(p, filtros, hoje))))),
     lerContasDoHub(db, linhas.filter((l) => ehContaDoHub(l.codigo_local)).map((l) => l.id)),
     podeLancar ? lerOpcoesDaContaDoHub() : Promise.resolve(undefined),
   ]);
@@ -238,6 +227,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       aprovacao: prontidao.get(l.id)?.aprovacao ?? null,
       envio: envios.get(l.id)?.estado ?? null,
     });
+    const unidade = unidadeDoPlano(l.codigo_local);
     return {
       id: String(l.id),
       natureza,
@@ -249,6 +239,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       efetivacaoTexto: formatarData(l.data_efetivacao),
       numero: numeroNaTela(l.codigo_local, l.numero),
       pessoa: l.fornecedor ?? "—",
+      unidade: unidade === "caixa" ? "Caixa" : ROTULO_DA_ABA[unidade],
       categoria: l.categoria,
       item: l.item || "—",
       valor: l.valor,
@@ -261,80 +252,76 @@ async function TabelaDoFiltro(props: DaPagina) {
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
   const porEtapa = somarPorEtapa(todas);
   const contagem = Object.fromEntries(Object.entries(porEtapa).map(([e, s]) => [e, s.contas])) as Record<keyof typeof porEtapa, number>;
-  // Só o que não aparece na aba nem na barra vira etiqueta: o que foi escolhido em "Mais filtros".
-  const etiquetas = filtrosAtivos(filtros, {
-    efetivada: natureza === "pagar" ? "Paga" : "Recebida",
-    efetivacao: t.efetivacao,
-    pessoa: t.pessoa,
-    nomeDaCategoria: (slug) => slug,
-  })
-    .filter((a) => !a.chave.startsWith("categoria-") && (ativo === null || a.chave === "fornecedor"))
-    .map((a) => ({ chave: a.chave, rotulo: a.rotulo, href: comFiltros(caminho, filtros, a.mudanca, hoje) }));
-  const algumFiltro = etiquetas.length > 0 || filtros.categorias.length > 0 || filtros.aprovacao !== null;
-  // Limpar volta à aba em que a pessoa está; de um período escolhido à mão, volta ao mês inteiro.
-  const limpar = algumFiltro
-    ? comFiltros(caminho, filtros, { ...semFiltros(filtros), ...mudancaDoPrazo(ativo ?? "mes", filtros) }, hoje)
-    : null;
-  const abas = [
-    ...PRAZOS.map((p, i) => ({
-      valor: p as string,
-      rotulo: `${rotuloDoPrazo(p, natureza)} · ${totaisDosPrazos[i].contas}`,
-      href: comFiltros(caminho, filtros, mudancaDoPrazo(p, filtros), hoje),
-    })),
-    ...(ativo === null ? [{ valor: "escolhido", rotulo: "Período escolhido", href: comFiltros(caminho, filtros, {}, hoje) }] : []),
+  // Todo filtro ativo vira etiqueta com "✕", para tirar sem abrir o painel; o botão "Filtros" mostra quantos são.
+  const etiquetas = [
+    ...(filtros.aprovacao
+      ? [{ chave: "aprovacao", rotulo: ROTULO_DO_FILTRO[filtros.aprovacao], href: comFiltros(caminho, filtros, { aprovacao: null }, hoje) }]
+      : []),
+    ...(filtros.fila
+      ? [
+          {
+            chave: "fila",
+            rotulo: filtros.fila === "vencidas" ? "Vencidas (todos os meses)" : "Vencem em 7 dias",
+            href: comFiltros(caminho, filtros, { fila: null }, hoje),
+          },
+        ]
+      : []),
+    ...filtrosAtivos(filtros, {
+      efetivada: natureza === "pagar" ? "Paga" : "Recebida",
+      efetivacao: t.efetivacao,
+      pessoa: t.pessoa,
+      nomeDaCategoria: (slug) => opcoes.find((o) => o.slug === slug)?.nome ?? slug,
+    }).map((a) => ({ chave: a.chave, rotulo: a.rotulo, href: comFiltros(caminho, filtros, a.mudanca, hoje) })),
   ];
-  const etapas = [
-    { valor: "todas", rotulo: "Todas as etapas", href: comFiltros(caminho, filtros, { aprovacao: null }, hoje) },
+  const algumFiltro = etiquetas.length > 0;
+  // Limpar desliga tudo o que está no botão "Filtros", mantendo a seleção comum (mês, comparação e unidade).
+  const limpar = algumFiltro ? comFiltros(caminho, filtros, semFiltros(filtros), hoje) : null;
+  const opcoesDoStatus = [
+    { valor: "todas", rotulo: `Todos os status · ${todas.length}` },
     ...etapasDaFila(natureza, contagem, filtros.aprovacao).map((e) => ({
       valor: e as string,
       rotulo: `${ROTULO_DO_FILTRO[e]} · ${porEtapa[e].contas}`,
-      href: comFiltros(caminho, filtros, { aprovacao: e }, hoje),
     })),
   ];
+  // Com um status escolhido, o total do banco é de todos os status: o resumo mostra o daquele status, somado nas linhas.
+  const metricas: MetricaDoResumo[] = filtros.aprovacao
+    ? [
+        { rotulo: "Contas", valor: String(contas.length) },
+        { rotulo: `Valor em “${ROTULO_DO_FILTRO[filtros.aprovacao]}”`, valor: formatarReais(porEtapa[filtros.aprovacao].total) },
+      ]
+    : [
+        { rotulo: "Contas", valor: String(totais.contas) },
+        { rotulo: "Em aberto", valor: formatarReais(totais.em_aberto) },
+        { rotulo: "Vencido", valor: formatarReais(totais.vencido) },
+        { rotulo: t.efetivado, valor: formatarReais(totais.efetivado) },
+      ];
 
   return (
-    <AbasDaTela rotulo="Prazo" atual={ativo ?? "escolhido"} abas={abas}>
-      <section aria-label="Contas do filtro" className="flex flex-col gap-4">
-        {/* Os totais do que está na tabela: do banco, ou da etapa escolhida (somada sobre as contas que o banco devolveu). */}
-        <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-          {periodoEmTexto(filtros, t.efetivacao)}{" "}
-          {filtros.aprovacao ? (
-            <>
-              {contas.length} {contas.length === 1 ? "conta" : "contas"} em “{ROTULO_DO_FILTRO[filtros.aprovacao]}”:{" "}
-              <b className="font-medium text-foreground">{formatarReais(porEtapa[filtros.aprovacao].total)}</b>
-            </>
-          ) : (
-            <>
-              Em aberto <b className="font-medium text-foreground">{formatarReais(totais.em_aberto)}</b> · vencido{" "}
-              <b className="font-medium text-foreground">{formatarReais(totais.vencido)}</b> · {t.efetivado.toLowerCase()}{" "}
-              <b className="font-medium text-foreground">{formatarReais(totais.efetivado)}</b>
-            </>
-          )}
-        </p>
-        <TabelaDeContas
-          contas={contas}
-          natureza={natureza}
-          caminho={caminho}
-          filtros={filtros}
-          hoje={hoje}
-          categorias={opcoes}
-          etapas={etapas}
-          etiquetas={etiquetas}
-          rotuloEfetivacao={t.efetivacao}
-          rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
-          rotuloPessoa={t.pessoa}
-          envio={envio}
-          envioEmMassa={
-            <Suspense fallback={null}>
-              <EnvioEmMassa natureza={natureza} aba={filtros.aba} />
-            </Suspense>
-          }
-          podeAprovar={podeAprovar}
-          opcoesDoHub={opcoesDoHub}
-          limparFiltros={limpar}
-        />
-      </section>
-    </AbasDaTela>
+    <section aria-label="Contas do filtro" className="flex flex-col gap-4">
+      <ResumoDasContas periodo={periodoEmTexto(filtros, t.efetivacao)} metricas={metricas} />
+      <TabelaDeContas
+        contas={contas}
+        natureza={natureza}
+        caminho={caminho}
+        filtros={filtros}
+        hoje={hoje}
+        categorias={opcoes}
+        status={opcoesDoStatus}
+        etiquetas={etiquetas}
+        rotuloEfetivacao={t.efetivacao}
+        rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
+        rotuloPessoa={t.pessoa}
+        envio={envio}
+        envioEmMassa={
+          <Suspense fallback={null}>
+            <EnvioEmMassa natureza={natureza} aba={filtros.aba} />
+          </Suspense>
+        }
+        podeAprovar={podeAprovar}
+        opcoesDoHub={opcoesDoHub}
+        limparFiltros={limpar}
+      />
+    </section>
   );
 }
 

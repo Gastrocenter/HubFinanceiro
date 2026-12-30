@@ -2,18 +2,17 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, X } from "lucide-react";
+import { Info, MoreHorizontal, X } from "lucide-react";
 import { cn } from "cn";
 import { colunasDe, DadoDoCartao, DataTable, DataTableColumnHeader } from "@/components/data-table";
-import { FiltroDeVarios } from "@/components/filtro-de-varios";
-import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
 import { Status } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { somarValores } from "@/dominio/valor";
-import { comFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import type { FiltrosDeContas } from "@/contas/filtros";
 import type { Etapa } from "@/contas/etapa";
 import type { PrazoDaConta } from "@/contas/prazo";
 import { podeAprovar as aprovavel, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
@@ -21,7 +20,7 @@ import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
 import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
 import { EditarContaDoHub, ExcluirContaDoHub, type OpcoesDaContaDoHub } from "./conta-do-hub";
-import { PainelDeFiltros } from "./painel-de-filtros";
+import { PainelDeFiltros, type OpcaoDeStatus } from "./painel-de-filtros";
 import type { ContaDoHub } from "@/contas/conta-do-hub";
 
 export type ContaDaTabela = {
@@ -35,6 +34,8 @@ export type ContaDaTabela = {
   efetivacaoTexto: string;
   numero: string;
   pessoa: string;
+  /** Unidade da conta pela raiz do código do plano ("Stella Central", "Sabin" ou "Caixa"). */
+  unidade: string;
   categoria: string;
   item: string;
   /** Texto exato (ADR-0004). */
@@ -73,15 +74,27 @@ function enviavel(conta: ContaDaTabela, envio: Envio | undefined): boolean {
   return Boolean(envio && app && envio.appsLigados.includes(app));
 }
 
-/** O selo da etapa e o detalhe numa linha (o texto inteiro fica no title). */
-function EtapaDaConta({ etapa }: { etapa: Etapa }) {
+/** O selo do status e, quando houver, o detalhe num ícone de informação (30/12/2026). */
+function StatusDaConta({ etapa }: { etapa: Etapa }) {
   return (
-    <span className="inline-flex max-w-64 flex-col items-start gap-0.5">
+    <span className="inline-flex max-w-64 items-center gap-1">
       <Status tom={etapa.tom}>{etapa.rotulo}</Status>
       {etapa.detalhe && (
-        <span className="max-w-full truncate text-xs text-muted-foreground" title={etapa.detalhe}>
-          {etapa.detalhe}
-        </span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Detalhe do status ${etapa.rotulo}: ${etapa.detalhe}`}
+              className="size-5 text-muted-foreground"
+            >
+              <Info className="size-3.5" aria-hidden />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-72 text-pretty">
+            {etapa.detalhe}
+          </TooltipContent>
+        </Tooltip>
       )}
     </span>
   );
@@ -253,15 +266,15 @@ function BarraDeSelecao({ linhas, limpar, podeAprovar, envio, envioEmMassa }: {
   );
 }
 
-export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, etapas, etiquetas, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, envioEmMassa, podeAprovar = false, opcoesDoHub, limparFiltros }: {
+export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, status, etiquetas, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, envioEmMassa, podeAprovar = false, opcoesDoHub, limparFiltros }: {
   contas: ContaDaTabela[];
   natureza: "pagar" | "receber";
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
   categorias: Opcao[];
-  /** As etapas no Omie com quantas contas cada uma tem, prontas para o filtro da barra. */
-  etapas: { valor: string; rotulo: string; href: string }[];
+  /** Os status no Omie com quantas contas cada um tem, para o painel "Filtros". */
+  status: OpcaoDeStatus[];
   etiquetas: Etiqueta[];
   rotuloEfetivacao: string;
   rotuloEfetivada: string;
@@ -312,6 +325,11 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
           </span>
         ),
       }),
+      c.accessor("unidade", {
+        meta: { rotulo: "Unidade" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Unidade" />,
+        sortFn: "text",
+      }),
       c.accessor("categoria", {
         meta: { rotulo: "Categoria e item" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Categoria" />,
@@ -334,10 +352,10 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         enableGlobalFilter: false,
       }),
       c.accessor((l) => l.etapa.ordem, {
-        id: "etapa",
-        meta: { rotulo: "Etapa" },
-        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Etapa" />,
-        cell: ({ row }) => <EtapaDaConta etapa={row.original.etapa} />,
+        id: "status",
+        meta: { rotulo: "Status" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Status" />,
+        cell: ({ row }) => <StatusDaConta etapa={row.original.etapa} />,
         sortFn: "basic",
         enableGlobalFilter: false,
       }),
@@ -353,6 +371,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
 
   const selecionavel = podeAprovar || Boolean(envio);
   return (
+    <TooltipProvider delayDuration={150}>
     <DataTable
       columns={colunas}
       data={contas}
@@ -367,24 +386,6 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº ou item` }}
       filtros={
         <>
-          <FiltroNoEndereco rotulo="Etapa" atual={filtros.aprovacao ?? "todas"} opcoes={etapas} />
-          <FiltroDeVarios
-            rotulo="Categoria"
-            todos="Todas as categorias"
-            varios="categorias"
-            opcoes={categorias.map((o) => ({ valor: o.slug, rotulo: o.nome }))}
-            marcados={filtros.categorias}
-            hrefDe={(proximas) => comFiltros(caminho, filtros, { categorias: proximas }, hoje)}
-          />
-          <PainelDeFiltros
-            caminho={caminho}
-            filtros={filtros}
-            hoje={hoje}
-            ligados={etiquetas.length}
-            rotuloEfetivacao={rotuloEfetivacao}
-            rotuloEfetivada={rotuloEfetivada}
-            rotuloPessoa={rotuloPessoa}
-          />
           {etiquetas.map((a) => (
             <Button key={a.chave} asChild variant="secondary" size="sm">
               <Link href={a.href} scroll={false} aria-label={`Tirar o filtro ${a.rotulo}`}>
@@ -400,10 +401,23 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
               </Link>
             </Button>
           )}
+          <div className="ml-auto">
+            <PainelDeFiltros
+              caminho={caminho}
+              filtros={filtros}
+              hoje={hoje}
+              ligados={etiquetas.length}
+              rotuloEfetivacao={rotuloEfetivacao}
+              rotuloEfetivada={rotuloEfetivada}
+              rotuloPessoa={rotuloPessoa}
+              status={status}
+              categorias={categorias}
+            />
+          </div>
         </>
       }
       escolherColunas
-      colunasOcultas={["entrada", "efetivacao", "numero", "item"]}
+      colunasOcultas={["entrada", "efetivacao", "numero", "item", "unidade"]}
       guardarColunasEm={`colunas-das-contas-a-${natureza}`}
       cabecalhoFixo
       atalhos
@@ -425,12 +439,13 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
             {l.categoria} · {l.item}
           </DadoDoCartao>
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <EtapaDaConta etapa={l.etapa} />
+            <StatusDaConta etapa={l.etapa} />
             <AcaoDaConta conta={l} envio={envio} podeAprovar={podeAprovar} opcoesDoHub={opcoesDoHub} />
           </div>
         </div>
       )}
-      vazio={limparFiltros ? "Nenhuma conta com esses filtros. Use “Limpar filtros” para ver as outras." : "Nenhuma conta neste prazo."}
+      vazio={limparFiltros ? "Nenhuma conta com esses filtros. Use “Limpar filtros” para ver as outras." : "Nenhuma conta neste período."}
     />
+    </TooltipProvider>
   );
 }
