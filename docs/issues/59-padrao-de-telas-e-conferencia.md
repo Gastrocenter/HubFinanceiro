@@ -12,6 +12,7 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - Receita abre no resumo (unidade e profissional); a lista de procedimentos fica na segunda aba (`?ver=procedimentos`). Link antigo com `?glosa=` ou `?pagina=` abre nela.
 - A produção por unidade do Dashboard mostra uma medida por linha: com oito medidas em colunas, ela não cabia no bloco.
 - A etiqueta de variação mostra só o percentual e o mês; a diferença em reais fica no título.
+- Convênio que não é de nenhuma unidade é marcado "Não se aplica" em Cadastros, um a um ou vários de uma vez, e para de avisar; convênio inativo no ProDoctor também não avisa (aprovado em 30/12/2026). Receita e repasse não mudam: os dois continuam só em Todas. Os avisos caíram de 225 para 51.
 
 ## Etapas
 - [x] 1. Base: segundo menu, skill, componentes, padrão escrito

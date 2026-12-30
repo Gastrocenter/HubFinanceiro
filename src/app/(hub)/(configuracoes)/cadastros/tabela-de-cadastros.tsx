@@ -24,7 +24,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ROTULO_DA_ABA } from "@/dominio/selecao";
-import { definirRecebedorDoMedico, definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
+import { definirRecebedorDoMedico, definirUnidadeDoConvenio, marcarSemUnidadeDeProposito, revisarCadastro } from "./acoes";
 
 /** Uma linha do de-para pronta para a tela; a situação já vem decidida do servidor. */
 export type LinhaDeCadastro = {
@@ -39,6 +39,8 @@ export type LinhaDeCadastro = {
   medico: boolean | null;
   /** Só para convênio (issue 13). */
   unidade: UnidadeDoConvenio;
+  /** Convênio sem unidade de propósito: não avisa. */
+  naoSeAplica: boolean;
   /** Só para profissional: quem recebe o repasse no Omie, por CNPJ ou CPF (issues 25 e 47). */
   profissionalId?: number | null;
   recebedor?: { documento: string; nome: string } | null;
@@ -167,16 +169,21 @@ function RevisaoSimples({ linha }: { linha: LinhaDeCadastro }) {
 
 /** O Radix não aceita item de valor vazio; para a ação, vazio é "sem unidade". */
 const SEM_UNIDADE = "nenhuma";
+const NAO_SE_APLICA = "nao-se-aplica";
 const UNIDADES = [
   { valor: "stella", rotulo: ROTULO_DA_ABA.stella },
   { valor: "sabin", rotulo: ROTULO_DA_ABA.sabin },
   { valor: SEM_UNIDADE, rotulo: "Sem unidade" },
+  { valor: NAO_SE_APLICA, rotulo: "Não se aplica" },
 ] as const;
+
+const unidadeAtual = (l: LinhaDeCadastro) => l.unidade ?? (l.naoSeAplica ? NAO_SE_APLICA : SEM_UNIDADE);
+const rotuloDaUnidade = (l: LinhaDeCadastro) => UNIDADES.find((u) => u.valor === unidadeAtual(l))!.rotulo;
 
 /** Escolher já salva, e o aviso confirma. Trocar muda a aba dos procedimentos do convênio (issue 13). */
 function EscolherUnidade({ linha }: { linha: LinhaDeCadastro }) {
   const [mudando, iniciar] = useTransition();
-  const atual = linha.unidade ?? SEM_UNIDADE;
+  const atual = unidadeAtual(linha);
   return (
     <Select
       value={atual}
@@ -185,15 +192,16 @@ function EscolherUnidade({ linha }: { linha: LinhaDeCadastro }) {
         if (!valor || valor === atual) return;
         const f = new FormData();
         f.set("id", String(linha.id));
-        f.set("unidade", valor === SEM_UNIDADE ? "" : valor);
-        iniciar(() => executarAcao(definirUnidadeDoConvenio, f, avisosPorToast));
+        if (valor !== NAO_SE_APLICA) f.set("unidade", valor === SEM_UNIDADE ? "" : valor);
+        iniciar(() => executarAcao(valor === NAO_SE_APLICA ? marcarSemUnidadeDeProposito : definirUnidadeDoConvenio, f, avisosPorToast));
       }}
     >
       <SelectTrigger size="sm" className="w-44" aria-label={`Unidade de ${linha.nome}`}>
-        <SelectValue>{UNIDADES.find((u) => u.valor === atual)?.rotulo}</SelectValue>
+        <SelectValue>{rotuloDaUnidade(linha)}</SelectValue>
       </SelectTrigger>
       <SelectContent position="popper">
-        {UNIDADES.map((u) => (
+        {/* De quem já tem unidade, "Não se aplica" tiraria o dinheiro da aba: primeiro se escolhe "Sem unidade". */}
+        {UNIDADES.filter((u) => u.valor !== NAO_SE_APLICA || linha.unidade === null).map((u) => (
           <SelectItem key={u.valor} value={u.valor}>
             {u.rotulo}
           </SelectItem>
@@ -270,7 +278,7 @@ const COLUNAS = {
   ]),
   convenio: c.columns([
     nome,
-    c.accessor((l) => (l.unidade ? ROTULO_DA_ABA[l.unidade] : "Sem unidade"), {
+    c.accessor((l) => rotuloDaUnidade(l), {
       id: "unidade",
       meta: { rotulo: "Unidade" },
       header: ({ column }) => <DataTableColumnHeader column={column} titulo="Unidade" />,
@@ -301,6 +309,38 @@ function Cartao({ linha, tipo }: { linha: LinhaDeCadastro; tipo: keyof typeof CO
   );
 }
 
+/** Marcar vários de uma vez: não muda dinheiro (eles já aparecem só em Todas) e dá para desfazer um por um. */
+function BarraDosSemUnidade({ linhas, limpar }: { linhas: LinhaDeCadastro[]; limpar: () => void }) {
+  if (linhas.length === 0) {
+    return <p className="text-sm text-muted-foreground">Marque os convênios que não são de nenhuma unidade para resolver vários de uma vez.</p>;
+  }
+  return (
+    <FormularioDeAcao
+      acao={marcarSemUnidadeDeProposito}
+      aoConcluir={limpar}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-accent px-4 py-2 text-sm"
+    >
+      {linhas.map((l) => (
+        <input key={l.id} type="hidden" name="id" value={l.id} />
+      ))}
+      <span aria-live="polite">
+        <b className="font-medium">
+          {linhas.length} {linhas.length === 1 ? "convênio marcado" : "convênios marcados"}.
+        </b>{" "}
+        <span className="text-muted-foreground">Param de avisar e continuam só em Todas. Nenhum valor muda.</span>
+      </span>
+      <span className="flex items-center gap-2 sm:ml-auto">
+        <Button type="button" variant="ghost" size="sm" onClick={limpar}>
+          Limpar
+        </Button>
+        <BotaoDeEnvio size="sm">Não se aplica</BotaoDeEnvio>
+      </span>
+    </FormularioDeAcao>
+  );
+}
+
+const semUnidade = (l: LinhaDeCadastro) => l.unidade === null && !l.naoSeAplica;
+
 export function TabelaDeCadastros({
   linhas,
   tipo,
@@ -312,6 +352,7 @@ export function TabelaDeCadastros({
   filtros: React.ReactNode;
   vazio: string;
 }) {
+  const emLote = tipo === "convenio" && linhas.some(semUnidade);
   return (
     <DataTable
       columns={COLUNAS[tipo]}
@@ -320,6 +361,9 @@ export function TabelaDeCadastros({
       busca={{ placeholder: "Buscar pelo nome" }}
       filtros={filtros}
       tamanhoPagina={25}
+      selecionavel={emLote}
+      podeSelecionar={semUnidade}
+      barraDeSelecao={emLote ? (marcadas, limpar) => <BarraDosSemUnidade linhas={marcadas} limpar={limpar} /> : undefined}
       cartao={(l) => <Cartao linha={l} tipo={tipo} />}
       vazio={vazio}
     />

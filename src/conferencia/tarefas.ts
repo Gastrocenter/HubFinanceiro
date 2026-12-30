@@ -39,7 +39,7 @@ const TEXTOS: Record<string, Texto> = {
   convenio_sem_unidade: {
     um: "convênio sem unidade",
     varios: "convênios sem unidade",
-    porque: "A receita e os repasses deles só aparecem em Todas, nunca em Stella Central ou Sabin.",
+    porque: "A receita e os repasses deles só aparecem em Todas, nunca em Stella Central ou Sabin. Se for assim mesmo, marque “Não se aplica”.",
     abrir: "Escolher a unidade",
   },
   item_sem_categoria: {

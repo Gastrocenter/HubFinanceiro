@@ -27,6 +27,7 @@ describe("alvoDoEvento", () => {
 
   it("unidade tirada e nome interno viram texto de gente", () => {
     expect(alvo({ nome: "Convênio X", antes: "stella", depois: null })).toBe("Convênio X · era “Stella Central”, agora nenhum");
+    expect(alvo({ nome: "Convênio X", antes: null, depois: "nao_se_aplica" })).toBe("Convênio X · agora “Não se aplica”");
     expect(alvo({ item: "Sobreaviso", antes: null, depois: "despesa_com_pessoal" })).toBe("Sobreaviso · agora “Despesa com pessoal”");
   });
 

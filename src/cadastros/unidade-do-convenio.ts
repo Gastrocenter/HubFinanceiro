@@ -1,6 +1,7 @@
 import type { Aba } from "@/dominio/selecao";
 
-/** Unidade de um convênio (issue 13). `null` = sem unidade: só aparece na aba Todas, e vira pendência. */
+/** Unidade de um convênio (issue 13). `null` = sem unidade: só aparece na aba Todas, e vira pendência
+ * enquanto estiver ativo no ProDoctor e não for marcado "Não se aplica" em Cadastros (issue 59). */
 export type UnidadeDoConvenio = Exclude<Aba, "todas"> | null;
 
 const SABIN_SINAI = /sabin\s*sinai/iu;

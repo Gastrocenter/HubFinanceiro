@@ -47,6 +47,23 @@ export async function definirUnidadeDoConvenio(formulario: FormData): Promise<Re
 }
 
 /**
+ * Marca "Não se aplica" em um ou vários convênios sem unidade (issue 59): param de avisar e continuam só em Todas. O
+ * banco pula o que já tem unidade, porque tirá-la mudaria a aba do dinheiro. Auditado no banco, um por convênio.
+ */
+export async function marcarSemUnidadeDeProposito(formulario: FormData): Promise<ResultadoDeAcao> {
+  const sessao = await exigirAcesso("revisar_cadastros");
+  const ids = formulario.getAll("id").map(Number);
+  if (ids.length === 0 || ids.length > 1000 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) return falha("Convênios inválidos.");
+
+  const { data, error } = await criarClienteAdmin().rpc("marcar_convenios_sem_unidade", { p_de_para_ids: ids, p_usuario: sessao.usuarioId });
+  if (error) return falha(`Não foi possível marcar: ${error.message}`);
+  refresh();
+  const quantos = Number(data);
+  if (quantos === 0) return falha("Nada foi marcado: esses convênios já têm unidade ou já estavam marcados.");
+  return sucesso(quantos === 1 ? "Convênio marcado: não avisa mais que falta a unidade." : `${quantos} convênios marcados: não avisam mais que falta a unidade.`);
+}
+
+/**
  * Aceita, de uma vez, as sugestões de médico / não médico que estavam na tela. Recalcula as sugestões no servidor
  * e aplica só as exibidas que não mudaram desde então (code-review item 6). Exige a confirmação marcada e audita
  * cada marcação (D-J).

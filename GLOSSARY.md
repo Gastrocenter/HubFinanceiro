@@ -46,7 +46,7 @@ Clínica física do grupo: Stella Central (com a TNI dentro) ou Albert Sabin. To
 _Avoid_: Filial, local
 
 **Unidade do convênio**:
-A unidade a que um convênio pertence, preenchida pelo sufixo do nome ("Unidade Sabin", "U Sabin") e corrigida à mão em Cadastros. Convênio sem unidade vira pendência "a revisar".
+A unidade a que um convênio pertence, preenchida pelo sufixo do nome ("Unidade Sabin", "U Sabin") e corrigida à mão em Cadastros. Convênio ativo sem unidade vira pendência "a revisar", até ganhar uma ou ser marcado "Não se aplica" (o que paga direto ao médico, por exemplo).
 
 **Profissional**:
 Pessoa cadastrada como "usuário" no ProDoctor (médico, técnico, funcionário). O ProDoctor não diz quem é médico.

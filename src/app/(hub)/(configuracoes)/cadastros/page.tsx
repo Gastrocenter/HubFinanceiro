@@ -37,7 +37,7 @@ type Linha = {
   visto_na_ultima_sync: boolean;
   revisado_em: string | null;
   profissionais: { id: number; eh_medico: boolean | null; cnpj: string | null; cpf: string | null; razao_social: string | null } | null;
-  convenios: { unidade: UnidadeDoConvenio } | null;
+  convenios: { unidade: UnidadeDoConvenio; unidade_nao_se_aplica: boolean } | null;
 };
 
 /** O documento e o nome de quem recebe o repasse: o banco garante um só documento e os dois juntos. */
@@ -72,8 +72,8 @@ const FILTROS: Filtro[] = [
     valor: "sem-unidade",
     rotulo: "Sem unidade",
     so: "convenio",
-    passa: (l) => l.visto_na_ultima_sync && !l.convenios?.unidade,
-    vazio: { titulo: "Todo convênio tem unidade", descricao: "Convênio novo sem unidade reconhecível no nome aparece aqui na próxima sincronização." },
+    passa: (l) => emUso(l) && !l.convenios?.unidade && !l.convenios?.unidade_nao_se_aplica,
+    vazio: { titulo: "Nenhum convênio esperando a unidade", descricao: "Convênio novo sem unidade reconhecível no nome aparece aqui na próxima sincronização." },
   },
   {
     valor: "sem-recebedor",
@@ -87,7 +87,7 @@ const FILTROS: Filtro[] = [
 
 const DESCRICAO: Record<Tipo, string> = {
   profissional: "Só quem é médico entra no ranking de Médicos. Sem o CNPJ ou CPF de quem recebe, o repasse não vai ao Omie.",
-  convenio: "A unidade do convênio decide em que aba entram a receita e os repasses dele. Sem unidade, ele aparece só em Todas.",
+  convenio: "A unidade do convênio decide em que aba entram a receita e os repasses dele. Sem unidade, ele aparece só em Todas; se é assim mesmo, marque “Não se aplica” e ele para de avisar.",
   unidade: "Os locais de atendimento do ProDoctor.",
 };
 
@@ -107,7 +107,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
         db
           .from("de_para")
           .select(
-            "id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(id, eh_medico, cnpj, cpf, razao_social), convenios(unidade)",
+            "id, empresa, codigo_origem, nome_origem, ativo, visto_na_ultima_sync, revisado_em, profissionais(id, eh_medico, cnpj, cpf, razao_social), convenios(unidade, unidade_nao_se_aplica)",
           )
           .eq("tipo", tipo)
           .order("nome_origem")
@@ -196,6 +196,7 @@ async function Conteudo({ busca }: { busca: Promise<Filtros> }) {
                 profissionalId: l.profissionais?.id ?? null,
                 recebedor: recebedorDe(l.profissionais),
                 unidade: l.convenios?.unidade ?? null,
+                naoSeAplica: l.convenios?.unidade_nao_se_aplica ?? false,
               }))}
             />
           )}

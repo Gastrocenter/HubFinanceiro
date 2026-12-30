@@ -173,6 +173,7 @@ function textoDoValor(campo: string, valor: unknown, app: string | null, nomes: 
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(t)) return rotuloDoMes(t);
   if (campo === "antes" || campo === "depois") {
     if (UNIDADES[t]) return UNIDADES[t];
+    if (t === "nao_se_aplica") return "Não se aplica";
     if (app && CODIGO_DO_OMIE.test(t)) return nomes.omie.get(`${app}|${t}`) ?? `código ${t}`;
     if (/^[a-z]+(_[a-z]+)+$/.test(t)) return legivel(t);
   }

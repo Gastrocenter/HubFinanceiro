@@ -88,6 +88,7 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   conferir_itens_sem_categoria: {},
   conferir_convenios_sem_unidade: {},
   definir_unidade_do_convenio: { p_de_para_id: 1, p_unidade: "sabin", p_usuario: "00000000-0000-0000-0000-000000000000" },
+  marcar_convenios_sem_unidade: { p_de_para_ids: [1], p_usuario: "00000000-0000-0000-0000-000000000000" },
   convenio_na_aba: { p_unidade: "sabin", p_aba: "todas" },
   validar_aba: { p_aba: "todas" },
   resultado_do_mes: { p_mes: "2026-10", p_aba: "todas", p_hoje: "2026-10-15" },
