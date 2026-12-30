@@ -134,6 +134,7 @@ const FUNCOES: Record<string, Record<string, unknown>> = {
   conferir_de_para_do_omie: {},
   definir_envio_automatico: { p_app: "stella", p_ligado: false, p_usuario: "00000000-0000-0000-0000-000000000000", p_natureza: "pagar" },
   prontos_para_o_automatico: {},
+  soltar_excluidos_do_omie: {},
   baixas_do_omie_das_contas: {},
   enfileirar_envio_automatico: {},
   enfileirar_envio_em_massa: { p_natureza: "receber", p_aba: "todas", p_titulos: 1, p_total: 1, p_usuario: "00000000-0000-0000-0000-000000000000" },

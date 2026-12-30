@@ -43,6 +43,7 @@ const ACOES: Record<string, string> = {
   envio_em_massa_pedido: "Pediu o envio em massa ao Omie",
   titulo_enviado_ao_omie: "Enviou uma conta ao Omie",
   titulo_cancelado_no_omie: "Cancelou uma conta no Omie",
+  titulo_excluido_no_omie: "Conta excluída no Omie voltou a poder ser enviada",
   erro_no_envio_ao_omie: "Erro ao enviar ao Omie",
   conta_aprovada: "Aprovou uma conta",
   conta_lancada: "Lançou uma conta no Hub",

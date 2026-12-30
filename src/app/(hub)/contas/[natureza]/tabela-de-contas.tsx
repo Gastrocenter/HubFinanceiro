@@ -69,7 +69,7 @@ const paraAprovar = (conta: ContaDaTabela): ContaParaAprovar | null =>
 /** A conta pode ir ao Omie agora: pronta, com erro ou mudou, de um app com o envio ligado. */
 function enviavel(conta: ContaDaTabela, envio: Envio | undefined): boolean {
   const e = conta.omie;
-  const app = e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou" ? e.app : null;
+  const app = e.estado === "aprovada" || e.estado === "erro" || e.estado === "mudou" || e.estado === "excluida" ? e.app : null;
   return Boolean(envio && app && envio.appsLigados.includes(app));
 }
 

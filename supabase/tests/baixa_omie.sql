@@ -146,12 +146,13 @@ begin
   if (select data_baixa from public.omie_baixas where codigo_titulo = '928002') is not null then raise exception 'baixa cancelada ficou com data'; end if;
   if (select c.efetivada from public.contas_do_resultado('stella') c where c.id = v_b.id) then raise exception 'conta de baixa cancelada continuou paga'; end if;
 
-  -- Título excluído no Omie: pendência no título, e a conta não acusa "paga no ProDoctor, aberta no Omie".
+  -- Título excluído no Omie: volta a poder ser enviado (issue 57), sem pendência, e a conta não acusa "paga no ProDoctor, aberta no Omie".
   insert into public.omie_registros (app, tipo, codigo_omie, descricao, dados, excluido)
   values ('stella', 'conta_pagar', '928001', 'Teste 28', '{}', true);
   perform public.conferir_envios_do_omie();
-  if (select count(*) from public.pendencias where tipo = 'titulo_excluido_no_omie' and estado = 'aberta' and referencia = 'PD-TESTE28-1') <> 1 then
-    raise exception 'título excluído no Omie não virou pendência';
+  if not exists (select 1 from public.omie_envios where chave = 'PD-TESTE28-1' and estado = 'pendente' and excluido_em is not null)
+     or exists (select 1 from public.pendencias where tipo = 'titulo_excluido_no_omie' and estado = 'aberta' and referencia = 'PD-TESTE28-1') then
+    raise exception 'título excluído no Omie não foi solto';
   end if;
   if exists (select 1 from public.pendencias where tipo = 'paga_no_prodoctor_aberta_no_omie' and estado = 'aberta'
                                                and detalhes ->> 'conta_id' = v_a.id::text) then

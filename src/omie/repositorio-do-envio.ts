@@ -83,11 +83,11 @@ export async function lerEnviosDasContas(db: SupabaseClient, ids: readonly numbe
     lotes.map((lote) =>
       db
         .from("omie_envio_contas")
-        .select("conta_id, envio:omie_envios!inner(chave, estado, ultimo_erro, app, natureza, codigo_omie)")
+        .select("conta_id, envio:omie_envios!inner(chave, estado, ultimo_erro, excluido_em, app, natureza, codigo_omie)")
         .in("conta_id", lote),
     ),
   );
-  type Envio = { chave: string; estado: EnvioDaConta["estado"]; ultimo_erro: string | null; app: string; natureza: string; codigo_omie: string | null };
+  type Envio = { chave: string; estado: EnvioDaConta["estado"]; ultimo_erro: string | null; excluido_em: string | null; app: string; natureza: string; codigo_omie: string | null };
   const porConta = new Map<number, EnvioDaConta>();
   const titulo = new Map<number, Envio>();
   for (const { data, error } of respostas) {
@@ -96,7 +96,7 @@ export async function lerEnviosDasContas(db: SupabaseClient, ids: readonly numbe
       // A conta pode ter um título cancelado e um novo: vale o enviado, depois o pendente, por último o cancelado.
       const atual = porConta.get(Number(l.conta_id));
       if (atual && PESO[atual.estado] >= PESO[l.envio.estado]) continue;
-      porConta.set(Number(l.conta_id), { chave: l.envio.chave, estado: l.envio.estado, erro: l.envio.ultimo_erro });
+      porConta.set(Number(l.conta_id), { chave: l.envio.chave, estado: l.envio.estado, erro: l.envio.ultimo_erro, excluidaEm: l.envio.excluido_em });
       titulo.set(Number(l.conta_id), l.envio);
     }
   }

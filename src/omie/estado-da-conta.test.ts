@@ -144,6 +144,19 @@ describe("filtro do Omie", () => {
     expect(lerFiltroDoOmie(undefined)).toBeNull();
   });
 
+  it("excluída no Omie: a que não pede aprovação volta com o envio; a pagar volta para aprovação e, aprovada, segue", () => {
+    const envio = { chave: "k", estado: "pendente", erro: null, excluidaEm: "2026-12-30T12:00:00Z" } as const;
+    const pronta = { estado: "pronta", app: "stella" } as const;
+    const excluida = estadoDaContaNoOmie(pronta, envio);
+    expect(excluida).toEqual({ estado: "excluida", app: "stella" });
+    expect(rotuloDoEstado(excluida)).toBe("Excluída no Omie");
+    expect(podeIrAoOmie(excluida)).toBe(true);
+    expect(passaNoFiltro(excluida, "aprovada")).toBe(true);
+    expect(estadoDaContaNoOmie(pronta, envio, false, aprovacao("devolvida", { motivo: "Excluída no Omie" })).estado).toBe("devolvida");
+    expect(estadoDaContaNoOmie(pronta, envio, false, aprovacao("aprovada")).estado).toBe("aprovada");
+    expect(estadoDaContaNoOmie(pronta, { ...envio, erro: "x" }).estado).toBe("erro");
+  });
+
   it("sem filtro passa tudo; com filtro, só o estado", () => {
     const aprovada = estadoDaContaNoOmie({ estado: "pronta", app: "stella" });
     expect(passaNoFiltro(aprovada, null)).toBe(true);

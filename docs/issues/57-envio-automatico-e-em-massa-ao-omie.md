@@ -36,6 +36,13 @@ Caminho escolhido em 30/12/2026 (ver ADR-0010): aprovar no Hub manda a conta ao 
 
 Conferido em 30/12/2026, só lendo: a taxa em aberto sempre tem a venda ainda a receber (2.172 contas), e o ProDoctor baixa as duas juntas (3.652). Ligar a chave naquele dia mandaria 8 contas já aprovadas, R$ 68.830,51, todas com vencimento em 01/12.
 
+### Conta excluída no Omie
+Pedido em 30/12/2026, para apagar os envios de teste. A conta enviada que alguém exclui no Omie volta a poder ser enviada:
+
+- a pagar com aprovação: volta "Devolvida", com o motivo e a data; aprovada de novo, segue o caminho normal;
+- taxa de cartão e a receber: voltam como "Excluída no Omie", com o botão de enviar; o automático não as reenvia;
+- não abre mais pendência na Conferência; o registro fica na auditoria.
+
 O envio em massa a pagar continua mandando a taxa de cartão sem esperar a venda; a confirmação mostra quanto é.
 
 ## Limites

@@ -33,6 +33,8 @@ function ressalvaDoPago(e: EstadoDaContaNoOmie): string | null {
       return "mudou depois de ir ao Omie";
     case "erro":
       return `erro no envio ao Omie: ${e.erro}`;
+    case "excluida":
+      return "excluída no Omie";
     case "fora":
       return "Não vai ao Omie";
     case "desconhecida":
@@ -70,6 +72,8 @@ export function etapaDaConta(c: ContaParaEtapa, efetivado: "Pago" | "Recebido"):
       return { rotulo, tom: "atencao", detalhe: e.motivo, ordem: 2, paga: false };
     case "erro":
       return { rotulo, tom: "erro", detalhe: e.erro, ordem: 3, paga: false };
+    case "excluida":
+      return { rotulo, tom: "atencao", detalhe: "Envie de novo, se for o caso.", ordem: 4, paga: false };
     case "mudou":
       return { rotulo, tom: "atencao", detalhe: "Envie de novo para atualizar o Omie, ou cancele lá.", ordem: 4, paga: false };
     case "aprovada":

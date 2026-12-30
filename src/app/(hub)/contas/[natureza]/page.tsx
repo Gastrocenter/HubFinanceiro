@@ -58,17 +58,20 @@ function agrupar(resumo: LinhaDoResumo[]): Categoria[] {
 }
 
 /** A aprovação da conta a pagar em aberto (21/12/2026), com o nome de quem decidiu. Sem ela, a conta não passa por aprovação. */
+const quandoFoi = (linha: ProntidaoDoBanco) => (linha.decidido_em ? ` em ${formatarDataHora(linha.decidido_em)}` : "");
+
 function aprovacaoDa(linha: ProntidaoDoBanco | undefined, nomes: Map<string, string>): AprovacaoDaConta | undefined {
   if (!linha?.aprovacao || !linha.chave || !linha.valor) return undefined;
   const quem = (linha.decidido_por && nomes.get(linha.decidido_por)) ?? "alguém";
-  const quando = linha.decidido_em ? ` em ${formatarDataHora(linha.decidido_em)}` : "";
+  // Sem usuário: devolvida pelo próprio Hub, porque alguém a excluiu no Omie. O motivo já diz isso.
+  const devolvida = linha.decidido_por ? `Devolvida por ${quem}${quandoFoi(linha)}` : `Devolvida pelo Hub${quandoFoi(linha)}`;
   return {
     chave: linha.chave,
     valor: linha.valor,
     situacao: linha.aprovacao,
     motivo: linha.motivo ?? null,
     decisao:
-      linha.aprovacao === "aprovada" ? `Aprovada por ${quem}${quando}` : linha.aprovacao === "devolvida" ? `Devolvida por ${quem}${quando}` : null,
+      linha.aprovacao === "aprovada" ? `Aprovada por ${quem}${quandoFoi(linha)}` : linha.aprovacao === "devolvida" ? devolvida : null,
   };
 }
 

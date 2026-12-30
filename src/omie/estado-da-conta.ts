@@ -29,7 +29,7 @@ export function lerFiltroDoOmie(valor: string | undefined): FiltroDoOmie | null 
 }
 
 /** O último envio do título que contém a conta, e a data da baixa no Omie (`omie_baixas`), se já foi paga lá. */
-export type EnvioDaConta = { chave: string; estado: "pendente" | "enviado" | "cancelado"; erro: string | null; pagoEm?: string | null };
+export type EnvioDaConta = { chave: string; estado: "pendente" | "enviado" | "cancelado"; erro: string | null; pagoEm?: string | null; excluidaEm?: string | null };
 
 /**
  * A aprovação da conta a pagar em aberto (`prontidao_omie_das_contas`). Sem ela (undefined), a conta não passa por
@@ -60,6 +60,8 @@ export type EstadoDaContaNoOmie =
   | { estado: "bloqueada"; motivo: string }
   /** O último envio deu erro; pode ir de novo. */
   | { estado: "erro"; app: string; erro: string }
+  /** Foi enviada e alguém a excluiu no Omie (30/12/2026): pode ir de novo, só à mão. */
+  | { estado: "excluida"; app: string }
   /** Está no Omie e mudou no ProDoctor depois (pendência aberta na Conferência): enviar de novo ou cancelar. */
   | { estado: "mudou"; app: string | null; chave: string }
   /** Está no Omie (issue 28): em aberto, ou paga lá em `pagoEm` ("AAAA-MM-DD"), com o comprovante anexado no título. */
@@ -83,6 +85,8 @@ export function estadoDaContaNoOmie(p: Prontidao, envio?: EnvioDaConta, mudou = 
   // Bloqueada vence o erro: enquanto falta algo, reenviar daria o mesmo erro.
   if (p.estado === "falta") return { estado: "bloqueada", motivo: textoDaProntidao(p) };
   if (envio?.estado === "pendente" && envio.erro) return { estado: "erro", app: p.app, erro: envio.erro };
+  // A conta a pagar volta devolvida e, aprovada de novo, segue como qualquer aprovada.
+  if (envio?.estado === "pendente" && envio.excluidaEm && !aprovacao) return { estado: "excluida", app: p.app };
   return aprovacao ? { estado: "aprovada", app: p.app, decisao: aprovacao.decisao } : { estado: "aprovada", app: p.app };
 }
 
@@ -102,6 +106,8 @@ export function rotuloDoEstado(e: EstadoDaContaNoOmie): string {
       return "Bloqueada";
     case "erro":
       return "Erro no envio";
+    case "excluida":
+      return "Excluída no Omie";
     case "mudou":
       return "Mudou no ProDoctor";
     case "enviada":
@@ -110,13 +116,14 @@ export function rotuloDoEstado(e: EstadoDaContaNoOmie): string {
 }
 
 /** Se a conta pode ir ao Omie agora (pelo botão da linha ou no lote). */
-export const podeIrAoOmie = (e: EstadoDaContaNoOmie): e is Extract<EstadoDaContaNoOmie, { estado: "aprovada" | "erro" }> =>
-  e.estado === "aprovada" || e.estado === "erro";
+export const podeIrAoOmie = (e: EstadoDaContaNoOmie): e is Extract<EstadoDaContaNoOmie, { estado: "aprovada" | "erro" | "excluida" }> =>
+  e.estado === "aprovada" || e.estado === "erro" || e.estado === "excluida";
 
 /** Se quem aprova pode aprovar ou devolver a conta agora (na linha ou marcando várias). */
 export const podeAprovar = (e: EstadoDaContaNoOmie): e is Extract<EstadoDaContaNoOmie, { estado: "esperando" | "devolvida" }> =>
   e.estado === "esperando" || e.estado === "devolvida";
 
 export function passaNoFiltro(e: EstadoDaContaNoOmie, filtro: FiltroDoOmie | null): boolean {
-  return filtro === null || e.estado === filtro;
+  // A excluída no Omie está pronta para ir de novo: aparece em "Prontas para enviar".
+  return filtro === null || e.estado === filtro || (filtro === "aprovada" && e.estado === "excluida");
 }
