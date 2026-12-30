@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useId, useState, useTransition } from "react";
+import { Ellipsis } from "lucide-react";
 import { formatarDocumento, LIMITE_DA_RAZAO_SOCIAL } from "@/cadastros/documento";
-import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
-import { Status, type Tom } from "@/components/status";
-import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
 import type { SinaisComSugestao } from "@/cadastros/sinais";
 import type { UnidadeDoConvenio } from "@/cadastros/unidade-do-convenio";
+import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
+import { avisosPorToast, BotaoDeEnvio, executarAcao, FormularioDeAcao } from "@/components/formulario-de-acao";
+import { Status, type Tom } from "@/components/status";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ROTULO_DA_ABA } from "@/dominio/selecao";
 import { definirRecebedorDoMedico, definirUnidadeDoConvenio, revisarCadastro } from "./acoes";
 
@@ -21,6 +33,7 @@ export type LinhaDeCadastro = {
   codigo: string;
   /** `null` é ativo e visto na última sincronização (sem etiqueta). */
   situacao: { tom: Tom; texto: string } | null;
+  /** Só enquanto falta revisar. */
   sinais: SinaisComSugestao | null;
   revisado: boolean;
   medico: boolean | null;
@@ -32,51 +45,32 @@ export type LinhaDeCadastro = {
 };
 
 /** O CNPJ ou CPF de quem recebe o repasse: sem ele, o repasse do médico não pode ir ao Omie (issue 27). */
-function RecebedorDoMedico({ linha }: { linha: LinhaDeCadastro }) {
-  const [aberto, setAberto] = useState(false);
-  if (linha.medico !== true || !linha.profissionalId) return <span className="text-muted-foreground/70">—</span>;
+function QuemRecebe({ linha, aoFechar }: { linha: LinhaDeCadastro; aoFechar: () => void }) {
+  const id = useId();
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <div className="flex min-w-40 flex-col items-start gap-1 text-xs whitespace-normal">
-        {linha.recebedor ? (
-          <>
-            <span className="font-mono">{formatarDocumento(linha.recebedor.documento)}</span>
-            <span className="text-muted-foreground">{linha.recebedor.nome}</span>
-          </>
-        ) : (
-          <Status tom="atencao">Sem CNPJ ou CPF</Status>
-        )}
-        <DialogTrigger asChild>
-          <Button variant="outline" size="sm" aria-label={`CNPJ ou CPF de ${linha.nome}`}>
-            {linha.recebedor ? "Trocar" : "Cadastrar"}
-          </Button>
-        </DialogTrigger>
-      </div>
+    <Dialog open onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent className="sm:max-w-md">
-        <FormularioDeAcao acao={definirRecebedorDoMedico} aoConcluir={() => setAberto(false)} className="flex flex-col gap-4">
+        <FormularioDeAcao acao={definirRecebedorDoMedico} aoConcluir={aoFechar} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Quem recebe o repasse</DialogTitle>
-            <DialogDescription>
-              {linha.nome}. Use o CNPJ da empresa (ou do grupo, como a EquipeDoc) ou o CPF do médico. É o fornecedor do repasse no Omie. Deixe os dois campos vazios para apagar.
-            </DialogDescription>
+            <DialogTitle>Quem recebe o repasse de {linha.nome}</DialogTitle>
+            <DialogDescription>É o fornecedor do repasse no Omie. Para apagar, deixe os dois campos vazios: o repasse deixa de ir ao Omie.</DialogDescription>
           </DialogHeader>
-          <input type="hidden" name="profissional" value={linha.profissionalId} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`documento-${linha.id}`}>CNPJ ou CPF</Label>
+          <input type="hidden" name="profissional" value={linha.profissionalId ?? ""} />
+          <Field>
+            <FieldLabel htmlFor={`${id}-documento`}>CNPJ ou CPF</FieldLabel>
             <Input
-              id={`documento-${linha.id}`}
+              id={`${id}-documento`}
               name="documento"
               defaultValue={linha.recebedor ? formatarDocumento(linha.recebedor.documento) : ""}
-              placeholder="00.000.000/0000-00 ou 000.000.000-00"
               autoComplete="off"
               spellCheck={false}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`razao-${linha.id}`}>Razão social ou nome completo</Label>
-            <Input id={`razao-${linha.id}`} name="nome" defaultValue={linha.recebedor?.nome ?? ""} maxLength={LIMITE_DA_RAZAO_SOCIAL} />
-          </div>
-          <p className="text-xs text-muted-foreground">O número é conferido pelos dígitos verificadores. A mudança fica no log de auditoria com o seu usuário; o CPF aparece lá com parte escondida.</p>
+            <FieldDescription>O CNPJ da empresa ou do grupo (como a EquipeDoc), ou o CPF do médico.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-nome`}>Razão social ou nome completo</FieldLabel>
+            <Input id={`${id}-nome`} name="nome" defaultValue={linha.recebedor?.nome ?? ""} maxLength={LIMITE_DA_RAZAO_SOCIAL} />
+          </Field>
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="ghost">
@@ -91,167 +85,243 @@ function RecebedorDoMedico({ linha }: { linha: LinhaDeCadastro }) {
   );
 }
 
-function Sinais({ sinais }: { sinais: SinaisComSugestao | null }) {
-  if (!sinais) return <span className="text-muted-foreground/70">—</span>;
-  const rotulo = sinais.sugestao === "medico" ? "Médico" : sinais.sugestao === "nao_medico" ? "Não é médico" : "Revisar";
-  const tom: Tom = sinais.sugestao === "medico" ? "info" : sinais.sugestao === "nao_medico" ? "neutro" : "atencao";
+/** Trocar quem é médico muda o ranking de Médicos: confirma antes. */
+function MudarParaMedico({ linha, aoFechar }: { linha: LinhaDeCadastro; aoFechar: () => void }) {
+  const vira = linha.medico !== true;
   return (
-    <div className="flex min-w-56 flex-col gap-1 text-xs whitespace-normal">
-      <Status tom={tom} className="w-fit">{rotulo}</Status>
-      <p className="text-muted-foreground">{sinais.motivo}</p>
-      <p className="text-muted-foreground">
-        {sinais.procedimentos} procedimentos em {sinais.meses} meses
-      </p>
+    <AlertDialog open onOpenChange={(v) => !v && aoFechar()}>
+      <AlertDialogContent>
+        <FormularioDeAcao acao={revisarCadastro} aoConcluir={aoFechar} className="flex flex-col gap-5">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{vira ? `${linha.nome} é médico?` : `${linha.nome} não é médico?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {vira ? "Entra no ranking de Médicos, e dá para informar quem recebe o repasse." : "Sai do ranking de Médicos."} Dá para voltar atrás aqui
+              mesmo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <input type="hidden" name="id" value={linha.id} />
+          <input type="hidden" name="medico" value={vira ? "sim" : "nao"} />
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Cancelar</AlertDialogCancel>
+            <BotaoDeEnvio>{vira ? "Marcar como médico" : "Marcar como não médico"}</BotaoDeEnvio>
+          </AlertDialogFooter>
+        </FormularioDeAcao>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Falta revisar: as duas respostas à vista, com a sugerida em destaque. Já revisado: uma ação, ou o menu. */
+function AcoesDoProfissional({ linha }: { linha: LinhaDeCadastro }) {
+  const [janela, setJanela] = useState<"recebe" | "medico" | null>(null);
+  const fechar = () => setJanela(null);
+  if (!linha.revisado) {
+    return (
+      <FormularioDeAcao acao={revisarCadastro} className="flex flex-wrap gap-2 sm:justify-end">
+        <input type="hidden" name="id" value={linha.id} />
+        <BotaoDeEnvio name="medico" value="sim" size="sm" variant={linha.sinais?.sugestao === "medico" ? "default" : "outline"}>
+          É médico
+        </BotaoDeEnvio>
+        <BotaoDeEnvio name="medico" value="nao" size="sm" variant={linha.sinais?.sugestao === "nao_medico" ? "default" : "outline"}>
+          Não é médico
+        </BotaoDeEnvio>
+      </FormularioDeAcao>
+    );
+  }
+  const podeReceber = linha.medico === true && !!linha.profissionalId;
+  return (
+    <div className="flex items-center gap-2 sm:justify-end">
+      {podeReceber && !linha.recebedor && (
+        <Button size="sm" variant="outline" onClick={() => setJanela("recebe")} aria-label={`Informar o CNPJ ou CPF de ${linha.nome}`}>
+          Informar CNPJ ou CPF
+        </Button>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`Ações de ${linha.nome}`}>
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          {podeReceber && linha.recebedor && <DropdownMenuItem onSelect={() => setJanela("recebe")}>Mudar quem recebe o repasse</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => setJanela("medico")}>{linha.medico ? "Marcar como não médico" : "Marcar como médico"}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {janela === "recebe" && <QuemRecebe linha={linha} aoFechar={fechar} />}
+      {janela === "medico" && <MudarParaMedico linha={linha} aoFechar={fechar} />}
     </div>
   );
 }
 
-function RevisaoDeProfissional({ linha }: { linha: LinhaDeCadastro }) {
-  return (
-    <FormularioDeAcao acao={revisarCadastro} className="flex items-center gap-2">
-      <input type="hidden" name="id" value={linha.id} />
-      {linha.revisado && (
-        <span className="text-xs text-muted-foreground">{linha.medico ? "Médico" : "Não é médico"}</span>
-      )}
-      <BotaoDeEnvio
-        name="medico"
-        value="sim"
-        size="sm"
-        variant={linha.revisado && linha.medico === true ? "default" : "outline"}
-        aria-pressed={linha.revisado && linha.medico === true}
-      >
-        É médico
-      </BotaoDeEnvio>
-      <BotaoDeEnvio
-        name="medico"
-        value="nao"
-        size="sm"
-        variant={linha.revisado && linha.medico === false ? "default" : "outline"}
-        aria-pressed={linha.revisado && linha.medico === false}
-      >
-        Não é médico
-      </BotaoDeEnvio>
-    </FormularioDeAcao>
-  );
-}
-
 function RevisaoSimples({ linha }: { linha: LinhaDeCadastro }) {
-  if (linha.revisado) return <Status tom="sucesso">Confirmado</Status>;
+  if (linha.revisado) return null;
   return (
-    <FormularioDeAcao acao={revisarCadastro}>
+    <FormularioDeAcao acao={revisarCadastro} className="flex sm:justify-end">
       <input type="hidden" name="id" value={linha.id} />
       <BotaoDeEnvio size="sm" variant="outline">
-        Confirmar
+        Confirmar cadastro
       </BotaoDeEnvio>
     </FormularioDeAcao>
   );
 }
 
-const OPCOES_DE_UNIDADE = [
+/** O Radix não aceita item de valor vazio; para a ação, vazio é "sem unidade". */
+const SEM_UNIDADE = "nenhuma";
+const UNIDADES = [
   { valor: "stella", rotulo: ROTULO_DA_ABA.stella },
   { valor: "sabin", rotulo: ROTULO_DA_ABA.sabin },
-  { valor: "", rotulo: "Sem unidade" },
+  { valor: SEM_UNIDADE, rotulo: "Sem unidade" },
 ] as const;
 
-/** A unidade do convênio, com a escolhida marcada. Trocar audita e muda a aba dos procedimentos dele (issue 13). */
-function UnidadeDoConvenioNaTabela({ linha }: { linha: LinhaDeCadastro }) {
-  const atual = linha.unidade ?? "";
+/** Escolher já salva, e o aviso confirma. Trocar muda a aba dos procedimentos do convênio (issue 13). */
+function EscolherUnidade({ linha }: { linha: LinhaDeCadastro }) {
+  const [mudando, iniciar] = useTransition();
+  const atual = linha.unidade ?? SEM_UNIDADE;
   return (
-    <FormularioDeAcao acao={definirUnidadeDoConvenio} className="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="id" value={linha.id} />
-      {linha.unidade === null && <Status tom="atencao">Sem unidade</Status>}
-      {OPCOES_DE_UNIDADE.filter((o) => o.valor !== "" || linha.unidade !== null).map((o) => (
-        <BotaoDeEnvio
-          key={o.valor}
-          name="unidade"
-          value={o.valor}
-          size="sm"
-          variant={o.valor === atual ? "default" : "outline"}
-          aria-pressed={o.valor === atual}
-        >
-          {o.rotulo}
-        </BotaoDeEnvio>
-      ))}
-    </FormularioDeAcao>
+    <Select
+      value={atual}
+      disabled={mudando}
+      onValueChange={(valor) => {
+        if (!valor || valor === atual) return;
+        const f = new FormData();
+        f.set("id", String(linha.id));
+        f.set("unidade", valor === SEM_UNIDADE ? "" : valor);
+        iniciar(() => executarAcao(definirUnidadeDoConvenio, f, avisosPorToast));
+      }}
+    >
+      <SelectTrigger size="sm" className="w-44" aria-label={`Unidade de ${linha.nome}`}>
+        <SelectValue>{UNIDADES.find((u) => u.valor === atual)?.rotulo}</SelectValue>
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {UNIDADES.map((u) => (
+          <SelectItem key={u.valor} value={u.valor}>
+            {u.rotulo}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function Nome({ linha }: { linha: LinhaDeCadastro }) {
+  return (
+    <span className="flex min-w-48 flex-col items-start gap-1 whitespace-normal">
+      <span className="font-medium">{linha.nome}</span>
+      {linha.situacao && <Status tom={linha.situacao.tom}>{linha.situacao.texto}</Status>}
+    </span>
+  );
+}
+
+function Papel({ linha }: { linha: LinhaDeCadastro }) {
+  if (linha.revisado) return <span>{linha.medico ? "Médico" : "Não é médico"}</span>;
+  const s = linha.sinais;
+  return (
+    <span className="flex min-w-40 flex-col items-start gap-1 whitespace-normal">
+      <Status tom="atencao">A revisar</Status>
+      {s && (
+        <span className="text-xs text-muted-foreground">
+          {s.sugestao === "medico" ? "Parece médico: " : s.sugestao === "nao_medico" ? "Não parece médico: " : ""}
+          {s.motivo[0].toLowerCase() + s.motivo.slice(1)}
+          {s.procedimentos > 0 && ` · ${s.procedimentos} procedimentos em ${s.meses} ${s.meses === 1 ? "mês" : "meses"}`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Recebedor({ linha }: { linha: LinhaDeCadastro }) {
+  if (linha.medico !== true) return <span className="text-muted-foreground">Só para médicos</span>;
+  if (!linha.recebedor) return <Status tom="atencao">Falta o CNPJ ou CPF</Status>;
+  return (
+    <span className="flex min-w-48 flex-col whitespace-normal">
+      <span>{linha.recebedor.nome}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{formatarDocumento(linha.recebedor.documento)}</span>
+    </span>
   );
 }
 
 const c = colunasDe<LinhaDeCadastro>();
 
-const nome = c.accessor("nome", {
+const nome = c.accessor((l) => `${l.nome} ${l.codigo}`, {
+  id: "nome",
   meta: { rotulo: "Nome" },
   header: ({ column }) => <DataTableColumnHeader column={column} titulo="Nome" />,
-  cell: ({ getValue }) => <span className="block min-w-48 whitespace-normal">{getValue()}</span>,
-});
-const codigo = c.accessor("codigo", {
-  meta: { rotulo: "Código" },
-  header: "Código",
-  enableSorting: false,
-  cell: ({ getValue }) => <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>,
-});
-const situacao = c.accessor((l) => l.situacao?.texto ?? "Ativo", {
-  id: "situacao",
-  meta: { rotulo: "Situação" },
-  header: ({ column }) => <DataTableColumnHeader column={column} titulo="Situação" />,
-  cell: ({ row }) => {
-    const s = row.original.situacao;
-    return s ? <Status tom={s.tom}>{s.texto}</Status> : <span className="text-xs text-muted-foreground">Ativo</span>;
-  },
+  cell: ({ row }) => <Nome linha={row.original} />,
 });
 
-const colunasDeProfissional = c.columns([
-  nome,
-  codigo,
-  situacao,
-  c.accessor((l) => (l.sinais ? `${l.sinais.motivo} ${l.sinais.especialidades.join(" ")}` : ""), {
-    id: "sugestao",
-    meta: { rotulo: "Sugestão" },
-    header: "Sugestão",
-    enableSorting: false,
-    cell: ({ row }) => <Sinais sinais={row.original.sinais} />,
-  }),
-  c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoDeProfissional linha={row.original} /> }),
-  c.accessor((l) => (l.recebedor ? `${l.recebedor.documento} ${l.recebedor.nome}` : ""), {
-    id: "recebedor",
-    meta: { rotulo: "CNPJ ou CPF (repasse)" },
-    header: "CNPJ ou CPF (repasse)",
-    enableSorting: false,
-    cell: ({ row }) => <RecebedorDoMedico linha={row.original} />,
-  }),
-]);
+const revisao = c.display({ id: "revisao", header: () => <span className="sr-only">Ações</span>, cell: ({ row }) => <RevisaoSimples linha={row.original} /> });
 
-const colunasDeConvenio = c.columns([
-  nome,
-  codigo,
-  situacao,
-  c.accessor((l) => (l.unidade ? ROTULO_DA_ABA[l.unidade] : "Sem unidade"), {
-    id: "unidade",
-    meta: { rotulo: "Unidade" },
-    header: ({ column }) => <DataTableColumnHeader column={column} titulo="Unidade" />,
-    cell: ({ row }) => <UnidadeDoConvenioNaTabela linha={row.original} />,
-  }),
-  c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoSimples linha={row.original} /> }),
-]);
+const COLUNAS = {
+  profissional: c.columns([
+    nome,
+    c.accessor((l) => (l.revisado ? (l.medico ? "Médico" : "Não é médico") : `A revisar ${l.sinais?.motivo ?? ""}`), {
+      id: "papel",
+      meta: { rotulo: "É médico?" },
+      header: ({ column }) => <DataTableColumnHeader column={column} titulo="É médico?" />,
+      cell: ({ row }) => <Papel linha={row.original} />,
+    }),
+    c.accessor((l) => (l.recebedor ? `${l.recebedor.nome} ${l.recebedor.documento}` : ""), {
+      id: "recebedor",
+      meta: { rotulo: "Quem recebe o repasse" },
+      header: ({ column }) => <DataTableColumnHeader column={column} titulo="Quem recebe o repasse" />,
+      cell: ({ row }) => <Recebedor linha={row.original} />,
+    }),
+    c.display({ id: "acoes", header: () => <span className="sr-only">Ações</span>, cell: ({ row }) => <AcoesDoProfissional linha={row.original} /> }),
+  ]),
+  convenio: c.columns([
+    nome,
+    c.accessor((l) => (l.unidade ? ROTULO_DA_ABA[l.unidade] : "Sem unidade"), {
+      id: "unidade",
+      meta: { rotulo: "Unidade" },
+      header: ({ column }) => <DataTableColumnHeader column={column} titulo="Unidade" />,
+      cell: ({ row }) => <EscolherUnidade linha={row.original} />,
+    }),
+    revisao,
+  ]),
+  unidade: c.columns([nome, revisao]),
+};
 
-const colunasSimples = c.columns([
-  nome,
-  codigo,
-  situacao,
-  c.display({ id: "revisao", header: "Revisão", enableHiding: false, cell: ({ row }) => <RevisaoSimples linha={row.original} /> }),
-]);
+function Cartao({ linha, tipo }: { linha: LinhaDeCadastro; tipo: keyof typeof COLUNAS }) {
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <Nome linha={linha} />
+        {tipo === "profissional" && linha.revisado && <AcoesDoProfissional linha={linha} />}
+      </div>
+      {tipo === "profissional" && (
+        <>
+          <Papel linha={linha} />
+          {linha.medico === true && linha.recebedor && <Recebedor linha={linha} />}
+          {!linha.revisado && <AcoesDoProfissional linha={linha} />}
+        </>
+      )}
+      {tipo === "convenio" && <EscolherUnidade linha={linha} />}
+      {tipo !== "profissional" && <RevisaoSimples linha={linha} />}
+    </div>
+  );
+}
 
-const COLUNAS = { profissional: colunasDeProfissional, convenio: colunasDeConvenio, unidade: colunasSimples };
-
-export function TabelaDeCadastros({ linhas, tipo }: { linhas: LinhaDeCadastro[]; tipo: keyof typeof COLUNAS }) {
+export function TabelaDeCadastros({
+  linhas,
+  tipo,
+  filtros,
+  vazio,
+}: {
+  linhas: LinhaDeCadastro[];
+  tipo: keyof typeof COLUNAS;
+  filtros: React.ReactNode;
+  vazio: string;
+}) {
   return (
     <DataTable
-      className="mt-3"
       columns={COLUNAS[tipo]}
       data={linhas}
       getRowId={(l) => String(l.id)}
-      busca={{ placeholder: "Buscar nome, código ou especialidade…" }}
+      busca={{ placeholder: "Buscar pelo nome" }}
+      filtros={filtros}
       tamanhoPagina={25}
-      vazio="Nenhum cadastro com esse texto."
+      cartao={(l) => <Cartao linha={l} tipo={tipo} />}
+      vazio={vazio}
     />
   );
 }

@@ -6,7 +6,8 @@ import { exigirAcesso } from "@/lib/sessao";
 import { PLANILHAS_DO_OMIE } from "@/omie/planilhas";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { lerPlanilha, periodoDasPlanilhas } from "./dados";
@@ -19,21 +20,20 @@ async function Conteudo() {
   const avisos = planilhas.flatMap((p) => (p.conteudo.aviso ? [{ tipo: p.tipo, aviso: p.conteudo.aviso }] : []));
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl p-8">
-      <h1 className="text-2xl font-semibold">Preparar Omie</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        O que o Hub já sabe, para a contabilidade montar os dois apps do Omie (um por unidade) antes do primeiro
-        lançamento. Totais de {rotuloDoMes(mes)} até hoje. Nenhuma planilha traz dado de paciente.
-      </p>
+    <Tela largura="leitura">
+      <CabecalhoDaTela
+        titulo="Preparar Omie"
+        descricao={`Planilhas para a contabilidade montar os dois apps do Omie, um por unidade. Totais de ${rotuloDoMes(mes)} até hoje, sem dado de paciente.`}
+      />
 
       {avisos.map((a) => (
-        <Alert key={a.tipo} variant="atencao" className="mt-6">
+        <Alert key={a.tipo} variant="atencao">
           <TriangleAlert />
           <AlertTitle>Antes de baixar</AlertTitle>
           <AlertDescription>
             {a.aviso}{" "}
             {a.tipo === "categorias" && (
-              <Link href="/cadastros/categorias" className="underline underline-offset-4">
+              <Link href="/cadastros/categorias?mostrar=sem-categoria">
                 Abrir Categorias
               </Link>
             )}
@@ -41,7 +41,7 @@ async function Conteudo() {
         </Alert>
       ))}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {planilhas.map((p) => (
           <Card key={p.tipo}>
             <CardHeader>
@@ -55,21 +55,21 @@ async function Conteudo() {
                   {p.conteudo.linhas.length} {p.conteudo.linhas.length === 1 ? "linha" : "linhas"}
                 </span>
                 {/* Um arquivo, não uma página: <a> sem pré-carregamento. Cada download vai para a auditoria. */}
-                <a href={`/cadastros/preparar-omie/${p.tipo}`} download className={buttonVariants({ size: "sm", variant: "outline" })}>
-                  <Download aria-hidden />
-                  Baixar planilha
-                </a>
+                <Button asChild size="sm" variant="outline">
+                  <a href={`/cadastros/preparar-omie/${p.tipo}`} download aria-label={`Baixar a planilha ${p.titulo}`}>
+                    <Download data-icon="inline-start" aria-hidden />
+                    Baixar planilha
+                  </a>
+                </Button>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">
-        Fornecedores e médicos saem no modelo oficial do Omie (xlsx), com os códigos de integração que a clínica já usa
-        (F### e M###); um cadastro novo recebe o próximo número, e o código não muda entre downloads. As outras abrem no
-        Excel, separadas por ponto e vírgula. Cada download fica no log de auditoria com o seu usuário.
+      <p className="max-w-3xl text-sm text-muted-foreground">
+        O código de cada fornecedor e médico não muda de um download para o outro. Cada download fica na auditoria com o seu nome.
       </p>
-    </div>
+    </Tela>
   );
 }
 

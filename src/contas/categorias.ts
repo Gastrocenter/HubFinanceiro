@@ -89,6 +89,8 @@ export type LinhaDeItem = {
   grupoDoDre?: string | null;
   /** Código da categoria do Omie ligada em cada app (issue 58); app ausente é sem ligação. A tela de Categorias preenche. */
   categoriasOmie?: Record<string, string>;
+  /** Os apps em que há conta esperando a categoria do Omie (pendência aberta). A tela de Categorias preenche. */
+  faltaNoOmie?: string[];
 };
 
 const UNIDADE_DA_RAIZ: Record<string, string> = { "1": "Stella Central", "2": "Sabin", "3": "TNI", "0": "Caixa" };
@@ -153,4 +155,15 @@ export function validarTrocaDeCategoria(
   const existe = categorias.some((c) => c.id === id && c.natureza === natureza);
   if (!existe) return { ok: false, erro: `Essa categoria não existe na lista ${natureza === "pagar" ? "a pagar" : "a receber"}.` };
   return { ok: true, natureza, item, categoriaId: id };
+}
+
+/** Ficam fora do DRE de propósito: não é falta não ter grupo. */
+const FORA_DO_DRE = ["Transferência", "Transição de sistema"];
+
+/** O que falta escolher num item para as contas dele aparecerem no lugar certo. */
+export function faltaNoItem(l: Pick<LinhaDeItem, "categoria" | "grupoDoDre">): ("categoria" | "grupo")[] {
+  const falta: ("categoria" | "grupo")[] = [];
+  if (l.categoria === null) falta.push("categoria");
+  if (!l.grupoDoDre && !FORA_DO_DRE.includes(l.categoria ?? "")) falta.push("grupo");
+  return falta;
 }

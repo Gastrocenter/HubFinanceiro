@@ -72,7 +72,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         categoria: "de_para",
         origem: {
           texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem categoria`,
-          link: `/cadastros/categorias?natureza=${natureza}`,
+          link: `/cadastros/categorias?natureza=${natureza}&mostrar=sem-categoria`,
         },
         resolveAMao: false,
       };
@@ -84,7 +84,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
         categoria: "de_para",
         origem: {
           texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem grupo do DRE`,
-          link: `/cadastros/categorias?natureza=${natureza}`,
+          link: `/cadastros/categorias?natureza=${natureza}&mostrar=sem-grupo`,
         },
         resolveAMao: false,
       };
@@ -99,7 +99,7 @@ export function classificarPendencia({ tipo, referencia, detalhes }: PendenciaDo
           texto: `Item “${comoTexto(detalhes.item)}” (${natureza === "pagar" ? "a pagar" : "a receber"}) sem categoria do Omie${
             app ? ` no app ${NOME_DO_APP[app] ?? app}` : ""
           }`,
-          link: `/cadastros/categorias?natureza=${natureza}`,
+          link: `/cadastros/categorias?natureza=${natureza}&mostrar=sem-omie`,
         },
         resolveAMao: false,
       };

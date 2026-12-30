@@ -46,9 +46,9 @@ async function Conteudo() {
       return new Map(((data ?? []) as { unidade: string; codigo_omie: string }[]).map((d) => [d.unidade, d.codigo_omie]));
     }),
     // Uma pendência aberta por item com conta e sem categoria no app (`conferir_de_para_do_omie`, app com data de corte).
-    lerTudo<{ empresa: string }>(
+    lerTudo<{ id: number; empresa: string; natureza: string | null }>(
       (de, ate) =>
-        db.from("pendencias").select("empresa").eq("tipo", "item_sem_categoria_do_omie").eq("estado", "aberta").order("id").range(de, ate),
+        db.from("pendencias").select("id, empresa, natureza:detalhes->>natureza").eq("tipo", "item_sem_categoria_do_omie").eq("estado", "aberta").order("id").range(de, ate),
       "itens sem categoria do Omie",
     ),
     db.from("profissionais").select("id", { count: "exact", head: true }).eq("eh_medico", true).is("cnpj", null).is("cpf", null).then(({ count, error }) => {
@@ -75,14 +75,20 @@ async function Conteudo() {
 
   const faltam = [
     ...apps
-      .map((a) => ({ app: a, quantas: itensSemCategoria.filter((i) => i.empresa === a.codigo).length }))
+      .flatMap((a) =>
+        (["pagar", "receber"] as const).map((natureza) => ({
+          app: a,
+          natureza,
+          quantas: itensSemCategoria.filter((i) => i.empresa === a.codigo && (i.natureza === "receber" ? "receber" : "pagar") === natureza).length,
+        })),
+      )
       .filter((f) => f.quantas > 0)
       .map((f) => ({
         quantas: f.quantas,
-        titulo: `${f.quantas === 1 ? "item do plano" : "itens do plano"} sem categoria do Omie, em ${f.app.nome}`,
+        titulo: `${f.quantas === 1 ? "item do plano" : "itens do plano"} a ${f.natureza} sem categoria do Omie, em ${f.app.nome}`,
         porque: "As contas desses itens não podem ser enviadas ao Omie.",
         acao: "Ligar ao Omie",
-        href: "/cadastros/categorias",
+        href: `/cadastros/categorias?natureza=${f.natureza}&mostrar=sem-omie`,
       })),
     ...(medicosSemPj > 0
       ? [
@@ -91,7 +97,7 @@ async function Conteudo() {
             titulo: medicosSemPj === 1 ? "médico sem CNPJ ou CPF" : "médicos sem CNPJ ou CPF",
             porque: "O repasse deles não pode ser enviado ao Omie.",
             acao: "Completar",
-            href: "/cadastros?tipo=profissional&filtro=todos",
+            href: "/cadastros?tipo=profissional&filtro=sem-recebedor",
           },
         ]
       : []),

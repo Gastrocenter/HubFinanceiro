@@ -86,12 +86,12 @@ describe("classificarPendencia", () => {
       classificarPendencia({ tipo: "item_sem_categoria", referencia: "pagar:Frete de Compra", detalhes: { natureza: "pagar", item: "Frete de Compra" } }),
     ).toEqual({
       categoria: "de_para",
-      origem: { texto: "Item “Frete de Compra” (a pagar) sem categoria", link: "/cadastros/categorias?natureza=pagar" },
+      origem: { texto: "Item “Frete de Compra” (a pagar) sem categoria", link: "/cadastros/categorias?natureza=pagar&mostrar=sem-categoria" },
       resolveAMao: false,
     });
     expect(
       classificarPendencia({ tipo: "item_sem_categoria", referencia: "receber:CPRE", detalhes: { natureza: "receber", item: "CPRE" } }).origem,
-    ).toEqual({ texto: "Item “CPRE” (a receber) sem categoria", link: "/cadastros/categorias?natureza=receber" });
+    ).toEqual({ texto: "Item “CPRE” (a receber) sem categoria", link: "/cadastros/categorias?natureza=receber&mostrar=sem-categoria" });
   });
 
   it("item sem grupo do DRE aponta para Categorias e não se resolve à mão (issue 33)", () => {
@@ -99,7 +99,7 @@ describe("classificarPendencia", () => {
       classificarPendencia({ tipo: "item_sem_grupo_do_dre", referencia: "receber:Receitas Tirzepatida", detalhes: { natureza: "receber", item: "Receitas Tirzepatida" } }),
     ).toEqual({
       categoria: "de_para",
-      origem: { texto: "Item “Receitas Tirzepatida” (a receber) sem grupo do DRE", link: "/cadastros/categorias?natureza=receber" },
+      origem: { texto: "Item “Receitas Tirzepatida” (a receber) sem grupo do DRE", link: "/cadastros/categorias?natureza=receber&mostrar=sem-grupo" },
       resolveAMao: false,
     });
   });
@@ -121,7 +121,7 @@ describe("classificarPendencia", () => {
       }),
     ).toEqual({
       categoria: "de_para",
-      origem: { texto: "Item “Energia” (a pagar) sem categoria do Omie no app Sabin", link: "/cadastros/categorias?natureza=pagar" },
+      origem: { texto: "Item “Energia” (a pagar) sem categoria do Omie no app Sabin", link: "/cadastros/categorias?natureza=pagar&mostrar=sem-omie" },
       resolveAMao: false,
     });
     expect(classificarPendencia({ tipo: "unidade_sem_departamento_do_omie", referencia: "stella", detalhes: { unidade: "stella" } })).toEqual({

@@ -40,11 +40,12 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | excluir, desativar ou o que não se desfaz | `AlertDialog` |
 | pedir dados para concluir a ação | `Dialog` com `FormularioDeAcao` |
 | ver o detalhe sem sair da lista | `Sheet` |
-| lista de registros | `DataTable` |
+| escolher um entre muitos (categoria, cadastro do Omie) | `EscolherNaLista`, com busca e "Salvar" |
+| lista de registros | `DataTable`; no cartão do celular, a ação no canto e `DadoDoCartao` para cada dado |
 | lista de tarefas | `LinhaDeTarefa` (sobre `Item`) |
 | escolher um mês | `Select` com os meses por nome; `type="month"` vira texto solto no Firefox |
 | estado de um registro | `Status` |
-| aviso que muda o que a pessoa deve fazer | `Alert` |
+| aviso que muda o que a pessoa deve fazer | `Alert`, com o botão em `AlertAction` |
 
 ## Antes de entregar
 

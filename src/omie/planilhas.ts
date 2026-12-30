@@ -40,14 +40,14 @@ export const PLANILHAS_DO_OMIE: readonly { tipo: TipoDePlanilha; titulo: string;
     tipo: "fornecedores",
     titulo: "Fornecedores",
     ondeEntra:
-      "Já no modelo oficial de importação do Omie (xlsx), com o código de integração F### da clínica, as tags de unidade e a categoria na observação. O CNPJ fica para completar.",
+      "Já no modelo de importação do Omie, com o código da clínica (F001, F002…), as unidades e a categoria. Falta completar o CNPJ.",
     cuidado: "No modelo do Omie, coluna vazia apaga o dado de um cadastro que já existe.",
   },
   {
     tipo: "medicos",
     titulo: "Médicos do repasse",
     ondeEntra:
-      "Fornecedores PJ do repasse, já no modelo oficial do Omie (xlsx), com o código M### da clínica e a tag Médico. CNPJ e razão social do PJ ficam para a contabilidade.",
+      "Já no modelo de importação do Omie, com o código da clínica (M001, M002…). O CNPJ e a razão social ficam para a contabilidade.",
     cuidado: "Preencha CNPJ e razão social antes de copiar: no modelo do Omie, coluna vazia apaga o dado de um cadastro que já existe.",
   },
 ];

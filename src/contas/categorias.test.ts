@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerNatureza, slugDaCategoria, montarItens, validarNomeDeCategoria, validarTrocaDeCategoria } from "./categorias";
+import { lerNatureza, slugDaCategoria, montarItens, validarNomeDeCategoria, validarTrocaDeCategoria, faltaNoItem } from "./categorias";
 
 describe("montarItens", () => {
   const categorias = [
@@ -158,5 +158,16 @@ describe("slugDaCategoria (espelho de slug_da_categoria no banco)", () => {
     expect(slugDaCategoria(" pH-metria ")).toBe("ph-metria");
     expect(slugDaCategoria("Repasse de honorário médico")).toBe("repasse-de-honorario-medico");
     expect(slugDaCategoria("!!!")).toBe("");
+  });
+});
+
+describe("o que falta num item", () => {
+  it("sem categoria e sem grupo do DRE", () => {
+    expect(faltaNoItem({ categoria: null, grupoDoDre: null })).toEqual(["categoria", "grupo"]);
+    expect(faltaNoItem({ categoria: "Impostos", grupoDoDre: "impostos" })).toEqual([]);
+  });
+  it("transferência e transição de sistema não precisam de grupo", () => {
+    expect(faltaNoItem({ categoria: "Transferência", grupoDoDre: null })).toEqual([]);
+    expect(faltaNoItem({ categoria: "Transição de sistema", grupoDoDre: null })).toEqual([]);
   });
 });

@@ -54,13 +54,12 @@ export function SugestoesDoOmie({
                 <Label htmlFor={`sugestao-${app.codigo}-${s.codigo}`} className="flex flex-col items-start gap-0.5 font-normal">
                   <span>{s.item}</span>
                   <span className="text-xs text-muted-foreground">
-                    <span className="font-mono">{s.codigo}</span> {s.descricao}
+                    No Omie: {s.descricao} ({s.codigo})
                   </span>
                 </Label>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">Fica no log de auditoria com o seu usuário.</p>
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="ghost">

@@ -51,9 +51,11 @@ const GRUPO_PADRAO_DO_OMIE = /^(0|1\.0[1-4]|2\.0[1-9])(\.|$)/;
 /** As categorias do plano da clínica no app, sem as que já vêm no Omie. Vazio: o plano não foi importado. */
 export const doPlanoDaClinica = (opcoes: readonly OpcaoDeCategoriaOmie[]) => opcoes.filter((o) => !GRUPO_PADRAO_DO_OMIE.test(o.codigo));
 
+/** "Frete de Compra (STELLA)" é "Frete de Compra": a contabilidade marca a unidade no fim do nome. */
+export const semSufixoDaUnidade = (nome: string) => nome.replace(/(\s*\(\s*(stella|sabin|tni)\s*\))+\s*$/i, "").trim();
+
 const nomeParaComparar = (nome: string) =>
-  nome
-    .replace(/(\s*\(\s*(stella|sabin|tni)\s*\))+\s*$/i, "")
+  semSufixoDaUnidade(nome)
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .replace(/\s+/g, " ")

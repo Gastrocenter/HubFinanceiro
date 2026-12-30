@@ -26,6 +26,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Columns3, Search } from "lucide-react";
 import { cn } from "cn";
+import { contemBusca } from "@/cadastros/busca";
 import { compararValores, type ValorExato } from "@/dominio/valor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,6 +65,9 @@ function valorExato(a: LinhaComValor, b: LinhaComValor, id: string): number {
   if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
   return compararValores(x, y);
 }
+
+/** A busca não distingue acento nem maiúscula: "sao jose" acha "São José". */
+const semAcento = (linha: LinhaComValor, id: string, busca: unknown) => contemBusca(String(linha.getValue(id) ?? ""), String(busca ?? ""));
 
 /**
  * Recursos do TanStack Table v9 que a DataTable usa. Fica fora do render (entrada estável).
@@ -225,6 +229,7 @@ export function DataTable<TData extends RowData>({
     data,
     columns: todasAsColunas,
     getRowId,
+    globalFilterFn: semAcento,
     enableRowSelection: selecionavel ? (podeSelecionar ? (r) => podeSelecionar(r.original) : true) : false,
     manualPagination: tamanhoPagina === false,
     initialState: {
@@ -508,6 +513,16 @@ export function DataTable<TData extends RowData>({
       )}
     </div>
     </MarcarLinha.Provider>
+  );
+}
+
+/** Um dado no cartão do celular: o nome da coluna à esquerda, porque lá não há cabeçalho. */
+export function DadoDoCartao({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-2">
+      <span className="text-muted-foreground">{rotulo}</span>
+      <div className="min-w-0 tabular-nums">{children}</div>
+    </div>
   );
 }
 

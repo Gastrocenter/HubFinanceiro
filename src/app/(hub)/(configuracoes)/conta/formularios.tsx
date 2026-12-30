@@ -8,13 +8,13 @@ import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao"
 import { NOME_MAXIMO, SENHA_MINIMA } from "@/admin/usuarios";
 import { trocarMeuNome, trocarMinhaSenha } from "./acoes";
 
-export function MeuNome({ nome, email }: { nome: string | null; email: string }) {
+export function MeuNome({ nome }: { nome: string | null }) {
   const [valor, setValor] = useState(nome ?? "");
   return (
     <Card>
       <CardHeader>
         <CardTitle>Nome</CardTitle>
-        <CardDescription>É como o Hub mostra você no menu e na auditoria. Para entrar, continue usando {email}.</CardDescription>
+        <CardDescription>É como o Hub mostra você no menu e na auditoria.</CardDescription>
       </CardHeader>
       <CardContent>
         <FormularioDeAcao acao={trocarMeuNome} className="flex flex-col gap-4">
