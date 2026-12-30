@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lerProntidao, textoDaProntidao } from "./prontidao";
+import { lerProntidao, pagaAntesDoComeco, textoDaProntidao } from "./prontidao";
 
 describe("prontidão para o Omie (issue 25)", () => {
   it("conta sem falta e com app está pronta", () => {
@@ -46,5 +46,27 @@ describe("prontidão para o Omie (issue 25)", () => {
 
   it("conta fora da leitura não tem prontidão", () => {
     expect(textoDaProntidao(lerProntidao(undefined))).toBe("—");
+  });
+});
+
+describe("pagaAntesDoComeco: a paga antes do começo no Omie não vai para lá", () => {
+  const apps = [
+    { codigo: "stella", data_de_corte: "2027-01-01" },
+    { codigo: "sabin", data_de_corte: "2027-02-01" },
+  ];
+  const linha = { id: 1, app: "stella", fora: false, faltas: [], envio: null };
+  const paga = (vencimento: string | null) => ({ paga: true, vencimento });
+
+  it("só a paga, com vencimento antes do começo do app", () => {
+    expect(pagaAntesDoComeco(linha, paga("2026-12-31"), apps)).toBe(true);
+    expect(pagaAntesDoComeco(linha, paga("2027-01-01"), apps)).toBe(false);
+    expect(pagaAntesDoComeco({ ...linha, app: "sabin" }, paga("2027-01-01"), apps)).toBe(true);
+    expect(pagaAntesDoComeco(linha, { paga: false, vencimento: "2026-10-01" }, apps)).toBe(false);
+  });
+
+  it("a que já está no Omie continua; sem app, vale o começo mais antigo; sem começo, nenhuma paga vai", () => {
+    expect(pagaAntesDoComeco({ ...linha, envio: "enviado" }, paga("2026-10-01"), apps)).toBe(false);
+    expect(pagaAntesDoComeco({ ...linha, app: null }, paga("2027-01-10"), apps)).toBe(false);
+    expect(pagaAntesDoComeco(linha, paga("2027-05-01"), [{ codigo: "stella", data_de_corte: null }])).toBe(true);
   });
 });

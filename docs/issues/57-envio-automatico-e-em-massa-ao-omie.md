@@ -27,11 +27,11 @@ Status: ready-for-human
 ## Segunda entrega: automático a pagar e "Pago"
 Caminho escolhido em 30/12/2026 (ver ADR-0010): aprovar no Hub manda a conta ao Omie.
 
-- [ ] Chave do automático a pagar por app, separada da de receber, desligada no começo. Antes de ligar, mostra o que iria na hora.
-- [ ] Só vai sozinha a conta aprovada e em aberto. A sem aprovação, a já paga no ProDoctor e o repasse não vão.
-- [ ] A taxa de cartão vai quando todas as vendas do título foram recebidas (`conta_pagar_receber_pai`).
-- [ ] A conta aparece como "Pago" ou "Recebido" com a baixa do Omie ou a do ProDoctor, e o detalhe diz o que falta no Omie.
-- [ ] Migration aplicada, testes SQL, advisor de segurança e isolamento do navegador.
+- [x] Chave do automático a pagar por app, separada da de receber, desligada no começo. Antes de ligar, mostra o que iria na hora.
+- [x] Só vai sozinha a conta aprovada e em aberto. A sem aprovação, a já paga no ProDoctor e o repasse não vão.
+- [x] A taxa de cartão vai quando todas as vendas do título foram recebidas (`conta_pagar_receber_pai`).
+- [x] A conta aparece como "Pago" ou "Recebido" com a baixa do Omie ou a do ProDoctor, e o detalhe diz o que falta no Omie.
+- [x] Migration aplicada, testes SQL, advisor de segurança e isolamento do navegador.
 - [ ] Uma conta aprovada chegando sozinha ao Omie, conferida lá.
 
 Conferido em 30/12/2026, só lendo: a taxa em aberto sempre tem a venda ainda a receber (2.172 contas), e o ProDoctor baixa as duas juntas (3.652). Ligar a chave naquele dia mandaria 8 contas já aprovadas, R$ 68.830,51, todas com vencimento em 01/12.

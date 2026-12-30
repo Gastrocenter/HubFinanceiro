@@ -25,7 +25,7 @@ import { BotaoDeExportar } from "@/components/botao-de-exportar";
 import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
 import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
-import { lerProntidao, type ProntidaoDoBanco } from "@/omie/prontidao";
+import { lerProntidao, pagaAntesDoComeco, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
@@ -199,9 +199,9 @@ async function TabelaDoFiltro(props: DaPagina) {
         if (error) throw new Error(`ler títulos que mudaram: ${error.message}`);
         return new Set((data ?? []).map((p) => String(p.referencia)));
       }),
-    db.from("omie_apps").select("codigo, nome, envio_ligado").then(({ data, error }) => {
+    db.from("omie_apps").select("codigo, nome, envio_ligado, data_de_corte").then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
-      return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean }[];
+      return (data ?? []) as { codigo: string; nome: string; envio_ligado: boolean; data_de_corte: string | null }[];
     }),
     // Os números dos prazos vêm do banco, pela mesma função dos totais; o do prazo escolhido já está em `totais`.
     Promise.all(PRAZOS.map((p) => (p === ativo ? totais : lerTotais(db, natureza, filtrosDoPrazo(p, filtros, hoje))))),
@@ -219,13 +219,15 @@ async function TabelaDoFiltro(props: DaPagina) {
         }
       : undefined;
   const todas: ContaDaTabela[] = linhas.map((l) => {
+    const situacao = situacaoDaLinha(l);
+    const foraDoOmie = pagaAntesDoComeco(prontidao.get(l.id), { paga: situacao === "efetivada", vencimento: l.data_vencimento }, apps);
     const omie = estadoDaContaNoOmie(
-      lerProntidao(prontidao.get(l.id)),
+      foraDoOmie ? { estado: "fora" } : lerProntidao(prontidao.get(l.id)),
       envios.get(l.id),
       mudaram.has(envios.get(l.id)?.chave ?? ""),
       aprovacaoDa(prontidao.get(l.id), nomes),
     );
-    const etapa = etapaDaConta({ situacao: situacaoDaLinha(l), efetivacao: l.data_efetivacao ?? "", omie }, t.efetivado);
+    const etapa = etapaDaConta({ situacao, efetivacao: l.data_efetivacao ?? "", omie }, t.efetivado);
     const hub = doHub.get(l.id);
     const lancadaPorMim = Boolean(hub && hub.lancado_por === sessao.usuarioId);
     const mudancas = mudancasDaContaDoHub({

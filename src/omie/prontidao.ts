@@ -47,6 +47,20 @@ const NOME_DA_FALTA: Record<Falta, string> = {
   cliente: "fornecedor ou cliente",
 };
 
+/**
+ * A conta já paga que venceu antes do começo no Omie (`data_de_corte`) não vai para lá: o banco não monta título para ela
+ * (`titulos_do_omie`). Sem app definido, vale o começo mais antigo. A que já está num título enviado continua como está.
+ */
+export function pagaAntesDoComeco(
+  linha: ProntidaoDoBanco | undefined,
+  conta: { paga: boolean; vencimento: string | null },
+  apps: readonly { codigo: string; data_de_corte: string | null }[],
+): boolean {
+  if (!linha || !conta.paga || linha.envio === "enviado") return false;
+  const comecos = apps.filter((a) => !linha.app || a.codigo === linha.app).flatMap((a) => a.data_de_corte ?? []).sort();
+  return comecos.length === 0 || !conta.vencimento || conta.vencimento < comecos[0];
+}
+
 export function lerProntidao(linha: ProntidaoDoBanco | undefined): Prontidao {
   if (!linha) return { estado: "desconhecida" };
   if (linha.fora) return { estado: "fora" };
