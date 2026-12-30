@@ -133,6 +133,8 @@ export interface DataTableProps<TData extends RowData> {
   atalhos?: boolean;
   /** Em tela estreita (abaixo de `sm`), cada linha vira este cartão em vez da tabela. */
   cartao?: (linha: TData) => React.ReactNode;
+  /** Clique na linha (ou no cartão) fora de botão, link e checkbox. Dê também um botão na linha: teclado não clica em linha. */
+  aoAbrirLinha?: (linha: TData) => void;
   densidade?: "normal" | "compacta";
   carregando?: boolean;
   /** O que mostrar sem nenhuma linha (ou nenhuma que passe na busca). */
@@ -215,6 +217,7 @@ export function DataTable<TData extends RowData>({
   cabecalhoFixo = false,
   atalhos = false,
   cartao,
+  aoAbrirLinha,
   densidade = "normal",
   carregando = false,
   vazio = "Nenhum registro.",
@@ -315,6 +318,16 @@ export function DataTable<TData extends RowData>({
     return () => document.removeEventListener("keydown", aoTeclar);
   }, [atalhos]);
 
+  // O clique que vem de um diálogo ou menu aberto pela linha chega aqui pela árvore do React, mas não está dentro dela.
+  const abrirNoClique = (linha: TData) =>
+    aoAbrirLinha &&
+    ((e: React.MouseEvent<HTMLElement>) => {
+      const alvo = e.target as HTMLElement;
+      if (!e.currentTarget.contains(alvo) || alvo.closest("a, button, input, label, [role=checkbox]")) return;
+      if (window.getSelection()?.toString()) return;
+      aoAbrirLinha(linha);
+    });
+
   const celula = densidade === "compacta" ? "py-1.5" : "py-2.5";
   const linhas = table.getRowModel().rows;
   const totalColunas = table.getVisibleLeafColumns().length;
@@ -380,7 +393,8 @@ export function DataTable<TData extends RowData>({
               <li
                 key={linha.id}
                 data-state={linha.getIsSelected() ? "selected" : undefined}
-                className="flex gap-3 rounded-2xl bg-card p-3 data-[state=selected]:bg-accent"
+                onClick={abrirNoClique(linha.original)}
+                className={cn("flex gap-3 rounded-2xl bg-card p-3 data-[state=selected]:bg-accent", aoAbrirLinha && "cursor-pointer")}
               >
                 {selecionavel && linha.getCanSelect() && (
                   <CaixaDaLinha className="mt-0.5" id={linha.id} marcada={linha.getIsSelected()} rotulo="Selecionar" />
@@ -445,7 +459,8 @@ export function DataTable<TData extends RowData>({
                 <TableRow
                   key={linha.id}
                   data-state={linha.getIsSelected() ? "selected" : undefined}
-                  className="data-[state=selected]:bg-accent"
+                  onClick={abrirNoClique(linha.original)}
+                  className={cn("data-[state=selected]:bg-accent", aoAbrirLinha && "cursor-pointer")}
                 >
                   {linha.getVisibleCells().map((c) => (
                     <TableCell

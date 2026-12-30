@@ -26,6 +26,7 @@ describe("filtroDoBloco", () => {
       situacoes: ["vencida"],
       categorias: [],
       fornecedor: null,
+      formas: [],
     });
   });
 

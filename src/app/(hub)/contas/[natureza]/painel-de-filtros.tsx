@@ -49,6 +49,8 @@ export function PainelDeFiltros({
   rotuloEfetivada,
   rotuloPessoa,
   status,
+  formas,
+  rotuloDaForma,
   categorias,
 }: {
   caminho: string;
@@ -59,6 +61,8 @@ export function PainelDeFiltros({
   rotuloEfetivada: string;
   rotuloPessoa: string;
   status: OpcaoDeStatus[];
+  formas: OpcaoDeStatus[];
+  rotuloDaForma: string;
   categorias: OpcaoDeCategoria[];
 }) {
   const router = useRouter();
@@ -79,6 +83,7 @@ export function PainelDeFiltros({
     if (!mesmaLista(rascunho.situacoes, filtros.situacoes)) m.situacoes = rascunho.situacoes;
     if (!mesmaLista([...rascunho.categorias].sort(), [...filtros.categorias].sort())) m.categorias = rascunho.categorias;
     if ((rascunho.fornecedor ?? null) !== (filtros.fornecedor ?? null)) m.fornecedor = rascunho.fornecedor?.trim() || null;
+    if (!mesmaLista([...rascunho.formas].sort(), [...filtros.formas].sort())) m.formas = rascunho.formas;
     if (rascunho.aprovacao !== filtros.aprovacao) m.aprovacao = rascunho.aprovacao;
     if (rascunho.fila !== filtros.fila) m.fila = rascunho.fila;
     return m;
@@ -166,6 +171,19 @@ export function PainelDeFiltros({
               )}
             </div>
             <p className="text-xs text-muted-foreground">Nenhuma marcada mostra todas.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">{rotuloDaForma}</legend>
+            <div className="flex flex-col gap-2">
+              {formas.map((f) => (
+                <Label key={f.valor} className="flex items-center gap-2 font-normal">
+                  <Checkbox checked={rascunho.formas.includes(f.valor)} onCheckedChange={() => muda({ formas: alternar(rascunho.formas, f.valor) })} />
+                  {f.rotulo}
+                </Label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">Nenhuma marcada mostra todas.</p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">

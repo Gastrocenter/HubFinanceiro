@@ -12,6 +12,7 @@ const padrao: FiltrosDeContas = {
   situacoes: [],
   categorias: [],
   fornecedor: null,
+  formas: [],
   aprovacao: null,
   fila: null,
 };
@@ -34,6 +35,7 @@ describe("lerFiltros", () => {
           situacao: ["aberta", "vencida"],
           categoria: ["imposto", "taxa-de-cartao"],
           fornecedor: "Unimed",
+          forma: ["PIX", "nao-informada", "PIX"],
           aprovacao: "erro",
         },
         hoje,
@@ -48,6 +50,7 @@ describe("lerFiltros", () => {
       situacoes: ["aberta", "vencida"],
       categorias: ["imposto", "taxa-de-cartao"],
       fornecedor: "Unimed",
+      formas: ["PIX", "nao-informada"],
       aprovacao: "erro",
       fila: null,
     });
@@ -161,12 +164,13 @@ describe("filtrosParaBusca", () => {
       situacoes: ["efetivada"],
       categorias: ["repasse-tni"],
       fornecedor: "Fornecedor & Cia",
+      formas: ["DOC/TED"],
       aprovacao: "bloqueada",
       fila: null,
     };
     const busca = filtrosParaBusca(filtros, hoje);
     expect(busca).toBe(
-      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada",
+      "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&forma=DOC%2FTED&aprovacao=bloqueada",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
   });
@@ -269,5 +273,12 @@ describe("filtrosAtivos e semFiltros: os chips acima da tabela", () => {
   it("semFiltros volta ao mês inteiro, mantendo a seleção comum", () => {
     const f = lerFiltros({ mes: "2026-10", aba: "sabin", fila: "vencidas", categoria: "imposto", aprovacao: "erro" }, hoje);
     expect(comFiltros("/contas/pagar", f, semFiltros(f), hoje)).toBe("/contas/pagar?mes=2026-10&aba=sabin");
+  });
+
+  it("a forma de pagamento vai e volta pelo endereço, e cada uma tem o seu chip", () => {
+    const f = lerFiltros({ forma: ["PIX", "nao-informada"] }, hoje);
+    expect(filtrosParaBusca(f, hoje)).toBe("forma=PIX&forma=nao-informada");
+    const chips = filtrosAtivos(f, { efetivada: "Paga", efetivacao: "Pagamento", pessoa: "Fornecedor", nomeDaCategoria: (x) => x });
+    expect(chips.map((c) => [c.rotulo, c.mudanca])).toEqual([["Pix", { formas: ["nao-informada"] }], ["Não informada", { formas: ["PIX"] }]]);
   });
 });

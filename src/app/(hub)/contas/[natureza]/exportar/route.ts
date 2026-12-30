@@ -2,6 +2,7 @@ import { hojeEmSaoPaulo } from "@/dominio/selecao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { baixarPlanilha } from "@/lib/baixar-planilha";
 import { filtrosParaBusca, lerFiltros } from "@/contas/filtros";
+import { chaveDaForma } from "@/contas/forma";
 import { lerDetalhesDasContas, lerLinhas } from "@/contas/consultar-contas";
 import { planilhaDeContas } from "@/contas/exportar";
 
@@ -16,9 +17,11 @@ export async function GET(pedido: Request, { params }: { params: Promise<{ natur
   const filtros = lerFiltros(new URL(pedido.url).searchParams, hoje);
   return baixarPlanilha("ver_contas", `contas-a-${natureza}-${filtros.de}-a-${filtros.ate}`, async () => {
     const db = criarClienteAdmin();
-    const linhas = await lerLinhas(db, natureza, filtros);
+    const todas = await lerLinhas(db, natureza, filtros);
+    const detalhesDasContas = await lerDetalhesDasContas(db, todas.map((l) => l.id));
+    const linhas = filtros.formas.length === 0 ? todas : todas.filter((l) => filtros.formas.includes(chaveDaForma(detalhesDasContas.get(l.id)?.forma)));
     return {
-      planilha: planilhaDeContas(linhas, natureza, await lerDetalhesDasContas(db, linhas.map((l) => l.id))),
+      planilha: planilhaDeContas(linhas, natureza, detalhesDasContas),
       detalhes: { natureza, filtros: filtrosParaBusca(filtros, hoje) },
     };
   });

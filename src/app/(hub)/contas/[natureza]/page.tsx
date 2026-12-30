@@ -16,8 +16,10 @@ import { etapasDaFila, somarPorEtapa } from "@/contas/fila-de-trabalho";
 import { BotaoDeExportar } from "@/components/botao-de-exportar";
 import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
+import { opcoesDeForma, pedePixOuConta, SEM_FORMA } from "@/contas/forma";
 import {
   consultarContas,
+  lerFormas,
   lerProntidaoParaOmie,
   lerUnidadesDasContas,
   type LinhaDoResumo,
@@ -186,7 +188,7 @@ async function TabelaDoFiltro(props: DaPagina) {
   const sessao = await exigirAcesso("ver_contas");
   const ids = linhas.map((l) => l.id);
   const podeLancar = natureza === "pagar" && temPermissao(sessao.perfis, "lancar_despesa");
-  const [prontidao, envios, unidades, mudaram, apps, doHub, opcoesDoHub] = await Promise.all([
+  const [prontidao, envios, unidades, mudaram, apps, doHub, opcoesDoHub, formas] = await Promise.all([
     lerProntidaoParaOmie(db, ids),
     lerEnviosDasContas(db, ids),
     lerUnidadesDasContas(db, ids),
@@ -206,6 +208,7 @@ async function TabelaDoFiltro(props: DaPagina) {
     }),
     lerContasDoHub(db, linhas.filter((l) => ehContaDoHub(l.codigo_local)).map((l) => l.id)),
     podeLancar ? lerOpcoesDaContaDoHub() : Promise.resolve(undefined),
+    lerFormas(db, ids),
   ]);
   // O nome de quem aprovou ou devolveu vem do Auth, só quando alguma conta da tabela tem decisão.
   const nomes = [...prontidao.values()].some((p) => p.decidido_por) ? await lerNomesDosUsuarios() : new Map<string, string>();
@@ -217,7 +220,9 @@ async function TabelaDoFiltro(props: DaPagina) {
           appsLigados: apps.filter((a) => a.envio_ligado).map((a) => a.codigo),
         }
       : undefined;
-  const todas: ContaDaTabela[] = linhas.map((l) => {
+  const formaDa = (id: number) => formas.get(id) ?? SEM_FORMA;
+  const daForma = filtros.formas.length === 0 ? linhas : linhas.filter((l) => filtros.formas.includes(formaDa(l.id)));
+  const todas: ContaDaTabela[] = daForma.map((l) => {
     const situacao = situacaoDaLinha(l);
     const foraDoOmie = pagaAntesDoComeco(prontidao.get(l.id), { paga: situacao === "efetivada", vencimento: l.data_vencimento }, apps);
     const omie = estadoDaContaNoOmie(
@@ -226,7 +231,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       mudaram.has(envios.get(l.id)?.chave ?? ""),
       aprovacaoDa(prontidao.get(l.id), nomes),
     );
-    const etapa = etapaDaConta({ situacao, efetivacao: l.data_efetivacao ?? "", omie, semFavorecido: prontidao.get(l.id)?.sem_favorecido }, t.efetivado);
+    const etapa = etapaDaConta({ situacao, efetivacao: l.data_efetivacao ?? "", omie, semFavorecido: prontidao.get(l.id)?.sem_favorecido && pedePixOuConta(formaDa(l.id)) }, t.efetivado);
     const hub = doHub.get(l.id);
     const lancadaPorMim = Boolean(hub && hub.lancado_por === sessao.usuarioId);
     const mudancas = mudancasDaContaDoHub({
@@ -250,6 +255,8 @@ async function TabelaDoFiltro(props: DaPagina) {
       categoria: l.categoria,
       item: l.item || "—",
       valor: l.valor,
+      efetivado: etapa.paga && /[1-9]/.test(l.efetivado) ? l.efetivado : null,
+      forma: formaDa(l.id),
       etapa,
       prazo: prazoDoVencimento(l.data_vencimento ?? "", hoje, etapa.paga),
       omie,
@@ -259,9 +266,9 @@ async function TabelaDoFiltro(props: DaPagina) {
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
   const porEtapa = somarPorEtapa(todas);
   const contagem = Object.fromEntries(Object.entries(porEtapa).map(([e, s]) => [e, s.contas])) as Record<keyof typeof porEtapa, number>;
-  // O resumo segue a mesma tabela: sem status escolhido vem do banco; com status, soma as linhas daquele status.
+  // O resumo segue a mesma tabela: sem status nem forma escolhida vem do banco; com um deles, soma as linhas da tabela.
   const situacaoPorId = new Map(linhas.map((l) => [l.id, situacaoDaLinha(l)]));
-  const resumoDoFiltro = filtros.aprovacao
+  const resumoDoFiltro = filtros.aprovacao || filtros.formas.length > 0
     ? resumoDasContas(contas.map((c) => ({ valor: c.valor, situacao: situacaoPorId.get(Number(c.id)) ?? "aberta" })))
     : resumoDoPeriodo(totais, linhas);
   const mesInteiro =
@@ -316,6 +323,7 @@ async function TabelaDoFiltro(props: DaPagina) {
         hoje={hoje}
         categorias={opcoes}
         status={opcoesDoStatus}
+        formas={opcoesDeForma(linhas.map((l) => formaDa(l.id)), filtros.formas)}
         etiquetas={etiquetas}
         rotuloEfetivacao={t.efetivacao}
         rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}

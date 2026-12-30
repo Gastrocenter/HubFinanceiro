@@ -1,5 +1,6 @@
 import { comparacaoAoTrocarMes, ehMes, escreverSelecao, lerSelecao, mesDe, primeiro, valores, type Busca, type Selecao } from "@/dominio/selecao";
 import { lerFiltroDoOmie, type FiltroDoOmie } from "@/omie/estado-da-conta";
+import { rotuloDaForma } from "./forma";
 import { ehDataIso, periodoDoMes, somarDias, type Periodo } from "./periodo";
 
 /**
@@ -44,6 +45,8 @@ export type FiltrosDeContas = Selecao & {
   /** Vazio = todas as categorias. */
   categorias: string[];
   fornecedor: string | null;
+  /** Formas de pagamento (`chaveDaForma`). Vazio = todas. */
+  formas: string[];
   /** Estado no Omie (issue 51): aprovadas, bloqueadas, com erro ou enviadas. Null = todas. */
   aprovacao: FiltroDoOmie | null;
   /** Vencidas de todos os meses ou que vencem em 7 dias (`?fila=`). Null = o período do endereço. */
@@ -81,6 +84,7 @@ export function lerFiltros(busca: Busca, hoje: string): FiltrosDeContas {
     situacoes: SITUACOES.filter((s) => pedidas.includes(s)),
     categorias: [...new Set(valores(busca, "categoria").map((c) => c.trim()).filter(Boolean))],
     fornecedor: fornecedor ? fornecedor : null,
+    formas: [...new Set(valores(busca, "forma").map((f) => f.trim()).filter(Boolean))],
     aprovacao: lerFiltroDoOmie(primeiro(busca, "aprovacao")),
     fila,
     ...(fila ? consultaDaFila(fila, hoje) : {}),
@@ -109,6 +113,7 @@ export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   }
   for (const c of f.categorias) busca.append("categoria", c);
   if (f.fornecedor) busca.set("fornecedor", f.fornecedor);
+  for (const forma of f.formas) busca.append("forma", forma);
   if (f.aprovacao) busca.set("aprovacao", f.aprovacao);
   return busca.toString();
 }
@@ -176,13 +181,16 @@ export function filtrosAtivos(
   for (const c of f.categorias) {
     ativos.push({ chave: `categoria-${c}`, rotulo: textos.nomeDaCategoria(c), mudanca: { categorias: f.categorias.filter((x) => x !== c) } });
   }
+  for (const forma of f.formas) {
+    ativos.push({ chave: `forma-${forma}`, rotulo: rotuloDaForma(forma), mudanca: { formas: f.formas.filter((x) => x !== forma) } });
+  }
   if (f.fornecedor) ativos.push({ chave: "fornecedor", rotulo: `${textos.pessoa}: ${f.fornecedor}`, mudanca: { fornecedor: null } });
   return ativos;
 }
 
 /** Desliga todos os filtros do painel e a fila: volta ao mês inteiro da seleção comum, por vencimento. */
 export function semFiltros(f: FiltrosDeContas): Partial<FiltrosDeContas> {
-  return { ...periodoDoMes(f.mes), tipoDeData: TIPO_DE_DATA_PADRAO, situacoes: [], categorias: [], fornecedor: null, aprovacao: null, fila: null };
+  return { ...periodoDoMes(f.mes), tipoDeData: TIPO_DE_DATA_PADRAO, situacoes: [], categorias: [], fornecedor: null, formas: [], aprovacao: null, fila: null };
 }
 
 /**

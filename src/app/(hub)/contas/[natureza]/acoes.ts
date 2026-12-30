@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { montarDetalhe, type ContaLigada, type DetalheDoPopUp, type DetalheNoBanco } from "@/contas/detalhe";
 import { lerContaDoHub, lerContaNova } from "@/contas/conta-do-hub";
 
 /**
@@ -114,4 +115,39 @@ export async function excluirConta(formulario: FormData): Promise<ResultadoDeAca
   if (error) return falha(error.message);
   refresh();
   return sucesso("Conta excluída. O que ela era ficou na auditoria.");
+}
+
+/** O que o pop-up da conta mostra além da linha (issue 30). Só leitura; quem vê a lista vê o detalhe. */
+export async function lerDetalheDaConta(id: string): Promise<{ detalhe: DetalheDoPopUp } | { erro: string }> {
+  await exigirAcesso("ver_contas");
+  if (typeof id !== "string" || !/^\d{1,15}$/.test(id)) return { erro: "Conta inválida." };
+  const db = criarClienteAdmin();
+  const { data, error } = await db
+    .from("contas_pagar_receber")
+    .select(
+      "empresa, codigo_local, numero, conta_pagar_receber_pai, natureza_da_conta, historico, numero_documento, forma_efetivacao, conta, fatura, num_repasse, percentual_taxa:percentual_taxa::text, parcela, parcelas",
+    )
+    .eq("id", Number(id))
+    .maybeSingle();
+  if (error) return { erro: "O banco não respondeu. Tente de novo." };
+  if (!data) return { erro: "Esta conta não existe mais. Recarregue a página." };
+  const c = data as unknown as DetalheNoBanco & { empresa: string; codigo_local: string; numero: string; conta_pagar_receber_pai: string | null };
+
+  // A taxa de cartão aponta para a venda; a venda é achada pelas taxas que apontam para ela.
+  const pagar = c.natureza_da_conta === "pagar";
+  const pai = c.conta_pagar_receber_pai?.trim();
+  let ligadas: ContaLigada[] = [];
+  if (!pagar || pai) {
+    const busca = db
+      .from("contas_pagar_receber")
+      .select(pagar ? "numero, data_vencimento, valor:credito_valor::text" : "numero, data_vencimento, valor:debito_valor::text")
+      .eq("empresa", c.empresa)
+      .eq("codigo_local", c.codigo_local)
+      .eq("natureza_da_conta", pagar ? "receber" : "pagar")
+      .eq("visto_na_ultima_sync", true);
+    const r = await (pagar ? busca.eq("numero", pai!) : busca.eq("conta_pagar_receber_pai", c.numero)).order("numero").limit(10);
+    if (r.error) return { erro: "O banco não respondeu. Tente de novo." };
+    ligadas = (r.data ?? []) as unknown as ContaLigada[];
+  }
+  return { detalhe: montarDetalhe(c, ligadas) };
 }

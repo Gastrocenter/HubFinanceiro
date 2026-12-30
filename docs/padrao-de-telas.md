@@ -39,7 +39,7 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | duas ou mais ações numa linha | `DropdownMenu` no botão "⋯"; uma ação só, botão |
 | excluir, desativar ou o que não se desfaz | `AlertDialog` |
 | pedir dados para concluir a ação | `Dialog` com `FormularioDeAcao` |
-| ver o detalhe sem sair da lista | `Sheet` |
+| ver o detalhe sem sair da lista | `Sheet`; a conta, em Contas a pagar e a receber, abre num pop-up (`Dialog`), a pedido do usuário em 30/12/2026 |
 | campo de formulário para escolher um entre muitos | `CampoDeEscolha`, com busca; poucas opções, `Select` |
 | escolher um entre muitos (categoria, cadastro do Omie) | `EscolherNaLista`, com busca e "Salvar" |
 | tabela de um painel, com somas e ordem por coluna | `TabelaDeNumeros` (vem pronta do servidor); no celular vira cartão sozinha, sem os dados zerados; a coluna do "⋯" leva `noCartao: "acao"` e vai para o canto |

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
+import { chaveDaForma } from "./forma";
 import type { FiltrosDeContas } from "./filtros";
 import type { DetalheDaConta } from "./exportar";
 import type { UnidadeDoPlano } from "./unidade-do-plano";
@@ -156,6 +157,19 @@ export async function lerDetalhesDasContas(db: SupabaseClient, ids: readonly num
     }
   }
   return detalhes;
+}
+
+/** A forma de pagamento de cada conta (`chaveDaForma`), para a coluna, o filtro e o aviso do Pix. Em lotes, em paralelo. */
+export async function lerFormas(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, string>> {
+  const lotes: number[][] = [];
+  for (let i = 0; i < ids.length; i += 500) lotes.push(ids.slice(i, i + 500));
+  const respostas = await Promise.all(lotes.map((lote) => db.from("contas_pagar_receber").select("id, forma_efetivacao").in("id", lote)));
+  const formas = new Map<number, string>();
+  for (const { data, error } of respostas) {
+    if (error) throw new Error(`formas de pagamento: ${error.message}`);
+    for (const l of (data ?? []) as { id: number; forma_efetivacao: string | null }[]) formas.set(l.id, chaveDaForma(l.forma_efetivacao));
+  }
+  return formas;
 }
 
 /**

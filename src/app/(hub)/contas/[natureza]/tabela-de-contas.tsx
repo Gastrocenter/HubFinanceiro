@@ -13,12 +13,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatarReais } from "@/dominio/formatar-reais";
 import { somarValores } from "@/dominio/valor";
 import type { FiltrosDeContas } from "@/contas/filtros";
+import { rotuloDaForma, SEM_FORMA } from "@/contas/forma";
 import type { Etapa } from "@/contas/etapa";
 import type { PrazoDaConta } from "@/contas/prazo";
 import { podeAprovar as aprovavel, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
 import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
 import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
+import { DetalheDaConta } from "./detalhe-da-conta";
 import { EditarContaDoHub, ExcluirContaDoHub, type OpcoesDaContaDoHub } from "./conta-do-hub";
 import { PainelDeFiltros, type OpcaoDeStatus } from "./painel-de-filtros";
 import type { ContaDoHub } from "@/contas/conta-do-hub";
@@ -40,6 +42,10 @@ export type ContaDaTabela = {
   item: string;
   /** Texto exato (ADR-0004). */
   valor: string;
+  /** O valor pago ou recebido, em texto exato; null se ainda não foi. */
+  efetivado: string | null;
+  /** Forma de pagamento (`chaveDaForma`). */
+  forma: string;
   natureza: "pagar" | "receber";
   /** Situação e Omie numa coluna só (`etapaDaConta`), ordenada pelo fluxo. */
   etapa: Etapa;
@@ -205,6 +211,24 @@ function SeloDoHub() {
   return <Badge variant="secondary" className="mr-1.5">Hub</Badge>;
 }
 
+/** O nome, que abre o pop-up da conta: é o caminho do teclado; o clique em qualquer ponto da linha faz o mesmo. */
+function NomeQueAbre({ conta, aoAbrir, className }: { conta: ContaDaTabela; aoAbrir: (id: string) => void; className?: string }) {
+  return (
+    <Button
+      variant="link"
+      onClick={() => aoAbrir(conta.id)}
+      aria-haspopup="dialog"
+      aria-label={`Ver detalhes: ${conta.pessoa}, ${formatarReais(conta.valor)}`}
+      className={cn("h-auto min-h-6 justify-start p-0 text-left font-[inherit] whitespace-normal text-foreground", className)}
+    >
+      <span className="line-clamp-2">
+        {conta.doHub && <SeloDoHub />}
+        {conta.pessoa}
+      </span>
+    </Button>
+  );
+}
+
 /** A data de vencimento e, embaixo, o prazo em cor só quando está perto ou passou. */
 function Vencimento({ conta }: { conta: ContaDaTabela }) {
   return (
@@ -266,7 +290,7 @@ function BarraDeSelecao({ linhas, limpar, podeAprovar, envio, envioEmMassa }: {
   );
 }
 
-export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, status, etiquetas, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, envioEmMassa, podeAprovar = false, opcoesDoHub, limparFiltros }: {
+export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, status, formas, etiquetas, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, envioEmMassa, podeAprovar = false, opcoesDoHub, limparFiltros }: {
   contas: ContaDaTabela[];
   natureza: "pagar" | "receber";
   caminho: string;
@@ -275,6 +299,8 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
   categorias: Opcao[];
   /** Os status no Omie com quantas contas cada um tem, para o painel "Filtros". */
   status: OpcaoDeStatus[];
+  /** As formas de pagamento das contas do período, para o painel "Filtros". */
+  formas: OpcaoDeStatus[];
   etiquetas: Etiqueta[];
   rotuloEfetivacao: string;
   rotuloEfetivada: string;
@@ -290,6 +316,9 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
   /** O link sem nenhum filtro, para a barra e para a tabela vazia; null quando já não há filtro. */
   limparFiltros: string | null;
 }) {
+  // Pelo id: depois de aprovar ou enviar, o pop-up mostra a conta como ela ficou.
+  const [aberta, setAberta] = useState<string | null>(null);
+  const contaAberta = contas.find((l) => l.id === aberta) ?? null;
   const colunas = useMemo(() => {
     const data = (id: "entrada" | "efetivacao", titulo: string) =>
       c.accessor(id, {
@@ -318,12 +347,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       c.accessor("pessoa", {
         meta: { rotulo: rotuloPessoa },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo={rotuloPessoa} />,
-        cell: ({ row }) => (
-          <span className="line-clamp-2 max-w-64 whitespace-normal">
-            {row.original.doHub && <SeloDoHub />}
-            {row.original.pessoa}
-          </span>
-        ),
+        cell: ({ row }) => <NomeQueAbre conta={row.original} aoAbrir={setAberta} className="max-w-64" />,
       }),
       c.accessor("unidade", {
         meta: { rotulo: "Unidade" },
@@ -343,6 +367,15 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       c.accessor("item", {
         meta: { rotulo: "Item (coluna própria)" },
         header: ({ column }) => <DataTableColumnHeader column={column} titulo="Item" />,
+      }),
+      c.accessor((l) => rotuloDaForma(l.forma), {
+        id: "forma",
+        meta: { rotulo: natureza === "pagar" ? "Forma de pagamento" : "Forma de recebimento" },
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Forma" />,
+        cell: ({ row }) => (
+          <span className={cn("whitespace-nowrap", row.original.forma === SEM_FORMA && "text-muted-foreground")}>{rotuloDaForma(row.original.forma)}</span>
+        ),
+        sortFn: "text",
       }),
       c.accessor("valor", {
         meta: { rotulo: "Valor", alinhar: "direita" },
@@ -367,7 +400,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         enableHiding: false,
       }),
     ]);
-  }, [rotuloEfetivacao, rotuloPessoa, envio, podeAprovar, opcoesDoHub]);
+  }, [natureza, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar, opcoesDoHub]);
 
   const selecionavel = podeAprovar || Boolean(envio);
   return (
@@ -411,25 +444,25 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
               rotuloEfetivada={rotuloEfetivada}
               rotuloPessoa={rotuloPessoa}
               status={status}
+              formas={formas}
+              rotuloDaForma={natureza === "pagar" ? "Forma de pagamento" : "Forma de recebimento"}
               categorias={categorias}
             />
           </div>
         </>
       }
       escolherColunas
-      colunasOcultas={["entrada", "efetivacao", "numero", "item", "unidade"]}
+      colunasOcultas={["entrada", "efetivacao", "numero", "item", "unidade", ...(natureza === "receber" ? ["forma"] : [])]}
       guardarColunasEm={`colunas-das-contas-a-${natureza}`}
       cabecalhoFixo
       atalhos
       tamanhoPagina={50}
       densidade="compacta"
+      aoAbrirLinha={(l) => setAberta(l.id)}
       cartao={(l) => (
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex items-start justify-between gap-3">
-            <span className="min-w-0 font-medium">
-              {l.doHub && <SeloDoHub />}
-              {l.pessoa}
-            </span>
+            <NomeQueAbre conta={l} aoAbrir={setAberta} className="min-w-0 shrink font-medium" />
             <span className="shrink-0 font-medium tabular-nums">{formatarReais(l.valor)}</span>
           </div>
           <DadoDoCartao rotulo="Vencimento">
@@ -438,6 +471,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
           <DadoDoCartao rotulo="Categoria">
             {l.categoria} · {l.item}
           </DadoDoCartao>
+          <DadoDoCartao rotulo="Forma">{rotuloDaForma(l.forma)}</DadoDoCartao>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <StatusDaConta etapa={l.etapa} />
             <AcaoDaConta conta={l} envio={envio} podeAprovar={podeAprovar} opcoesDoHub={opcoesDoHub} />
@@ -445,6 +479,13 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         </div>
       )}
       vazio={limparFiltros ? "Nenhuma conta com esses filtros. Use “Limpar filtros” para ver as outras." : "Nenhuma conta neste período."}
+    />
+    <DetalheDaConta
+      conta={contaAberta}
+      aoFechar={() => setAberta(null)}
+      rotuloEfetivacao={rotuloEfetivacao}
+      rotuloPessoa={rotuloPessoa}
+      acoes={contaAberta && <AcaoDaConta conta={contaAberta} envio={envio} podeAprovar={podeAprovar} opcoesDoHub={opcoesDoHub} />}
     />
     </TooltipProvider>
   );

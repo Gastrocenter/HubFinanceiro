@@ -62,3 +62,10 @@ Decidido com o usuário em 22/12/2026, depois da revisão de design da tela de c
   - O cabeçalho marca todas as do filtro. Shift+clique marca um intervalo, Esc desmarca e "/" vai para a busca.
 - **Filtros ligados:** viram chips com ✕ e "Limpar tudo". A tabela vazia tem "Limpar filtros".
 - **Totais:** são sempre do que está na tabela. Com uma etapa escolhida, a soma é a da etapa (exceção registrada em CODING_STANDARDS.md).
+
+## Resultado 2026-12-30 — detalhe da conta e forma de pagamento
+Pedido do usuário. O ProDoctor já mandava estes dados e o Hub já os guardava (exportação `ContasPagarReceber`, 35 campos, a única rota da API com contas a pagar e a receber).
+- Clicar na linha, ou no nome, abre um **pop-up** com forma de pagamento, banco ou caixa, histórico, fatura do convênio, lote do repasse, taxa do cartão, valor pago e a venda ligada à taxa (ou a taxa ligada à venda). Os botões são os mesmos da linha.
+- Coluna **Forma** (à vista em Contas a pagar; em "Colunas" em Contas a receber) e filtro por forma, que vale para a tabela, o resumo e o Exportar.
+- O aviso "Falta Pix ou conta no Omie" só aparece em Pix, DOC/TED ou forma não informada (`pedePixOuConta`).
+- Continua fora: nome de quem lançou e deu baixa, cheque, e histórico e documento de paciente (D-1 da issue 08b).
