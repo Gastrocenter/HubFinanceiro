@@ -34,14 +34,15 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | Preciso de | Uso |
 |---|---|
 | trocar de lista ou assunto na mesma tela | `AbasDaTela` (sobre `Tabs`), uma fileira só |
-| filtrar por um valor | `Select`; com muitos valores, `Command` em `Popover` |
+| filtrar por um valor | `FiltroNoEndereco` (sobre `Select`), na barra do `DataTable` (`filtros`); com muitos valores, `Command` em `Popover` |
 | ligar e desligar | `Switch`, com o efeito escrito ao lado |
 | duas ou mais ações numa linha | `DropdownMenu` no botão "⋯"; uma ação só, botão |
 | excluir, desativar ou o que não se desfaz | `AlertDialog` |
 | pedir dados para concluir a ação | `Dialog` com `FormularioDeAcao` |
 | ver o detalhe sem sair da lista | `Sheet` |
 | lista de registros | `DataTable` |
-| lista de tarefas | `Item` |
+| lista de tarefas | `LinhaDeTarefa` (sobre `Item`) |
+| escolher um mês | `Select` com os meses por nome; `type="month"` vira texto solto no Firefox |
 | estado de um registro | `Status` |
 | aviso que muda o que a pessoa deve fazer | `Alert` |
 

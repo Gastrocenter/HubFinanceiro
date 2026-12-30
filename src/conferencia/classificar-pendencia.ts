@@ -23,7 +23,7 @@ function procedimento(chave: string) {
 }
 
 /** "PD-STELLA_CENTRAL-1-52001" → "nº 52001", o número que a pessoa vê no ProDoctor. Título do Hub (HUB-…) fica como é. */
-const numeroDaConta = (chave: string) => (/^PD-.+-(\d+)$/.exec(chave) ? `nº ${chave.split("-").at(-1)}` : chave);
+export const numeroDaConta = (chave: string) => (/^PD-.+-(\d+)$/.exec(chave) ? `nº ${chave.split("-").at(-1)}` : chave);
 
 const listaDeLotes = (lotes: string[]) =>
   lotes.length === 1 ? `lote ${lotes[0]}` : `lotes ${lotes.slice(0, -1).join(", ")} e ${lotes[lotes.length - 1]}`;

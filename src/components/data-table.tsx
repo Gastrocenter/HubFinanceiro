@@ -105,6 +105,8 @@ export interface DataTableProps<TData extends RowData> {
   getRowId?: (linha: TData) => string;
   /** Mostra a busca, que procura em todas as colunas filtráveis. */
   busca?: { placeholder?: string };
+  /** Os filtros da lista (`FiltroNoEndereco`), na mesma barra da busca. */
+  filtros?: React.ReactNode;
   /** Linhas por página. `false` desliga a paginação. */
   tamanhoPagina?: number | false;
   /** Coluna de checkbox à esquerda. */
@@ -200,6 +202,7 @@ export function DataTable<TData extends RowData>({
   podeSelecionar,
   aoMudarSelecao,
   barraDeSelecao,
+  filtros,
   escolherColunas = false,
   colunasOcultas,
   guardarColunasEm,
@@ -314,10 +317,10 @@ export function DataTable<TData extends RowData>({
   return (
     <MarcarLinha.Provider value={marcar}>
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
-      {(busca || escolherColunas) && (
-        <div className="flex items-center gap-2">
+      {(busca || filtros || escolherColunas) && (
+        <div className="flex flex-wrap items-center gap-2">
           {busca && (
-            <div className="relative max-w-sm flex-1">
+            <div className="relative max-w-sm min-w-52 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -331,6 +334,7 @@ export function DataTable<TData extends RowData>({
               />
             </div>
           )}
+          {filtros}
           {escolherColunas && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

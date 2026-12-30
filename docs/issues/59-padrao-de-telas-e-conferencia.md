@@ -13,5 +13,7 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - [x] 1. Base: segundo menu, skill, componentes, padrão escrito
 - [x] 2. Conferência
 - [ ] 3. As outras telas de Configurações
+  - [x] Usuários, Ligações e envio, Auditoria
+  - [ ] Cadastros, Fornecedores, Categorias, Preparar Omie, Minha conta
 - [ ] 4. O resto do Hub, por gravidade
 - [ ] 5. Lint que recusa botão, campo e tabela feitos à mão

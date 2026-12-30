@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { classificarPendencia } from "@/conferencia/classificar-pendencia";
 import { lerSincronizacoes } from "@/conferencia/ler-sincronizacoes";
 import { nomeDaEmpresa } from "@/conferencia/nome-da-empresa";
@@ -15,11 +15,12 @@ import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { AbasDaTela } from "@/components/abas-da-tela";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
+import { LinhaDeTarefa } from "@/components/linha-de-tarefa";
 import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { Vazio } from "@/components/vazio";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { ItemGroup } from "@/components/ui/item";
 import { RegistrosDaTarefa, RegistrosResolvidos, type Registro } from "./registros";
 import { Sincronizacao, tipoDaExportacao, type Integridade } from "./sincronizacao";
 
@@ -94,28 +95,6 @@ const lerAbertas = (db: Banco) =>
     "ler pendências abertas",
   );
 
-/** Uma tarefa na lista: a linha inteira leva ao trabalho, na outra tela ou nos registros daqui. */
-function LinhaDaTarefa({ t }: { t: Tarefa }) {
-  const href = t.fazer.como === "abrir" ? t.fazer.href : `/conferencia?tipo=${encodeURIComponent(t.tipo)}`;
-  return (
-    <div role="listitem">
-      <Item asChild variant="muted" className="rounded-[20px] bg-card px-4 py-3 [a]:hover:bg-secondary">
-        <Link href={href}>
-          <ItemMedia className="w-14 justify-end self-center font-heading text-2xl font-medium tabular-nums">{t.quantas}</ItemMedia>
-          <ItemContent className="min-w-0">
-            <ItemTitle className="text-base">{t.titulo}</ItemTitle>
-            <ItemDescription className="line-clamp-none">{t.porque}</ItemDescription>
-          </ItemContent>
-          <ItemActions className="text-sm font-medium max-sm:w-full max-sm:pl-[4.125rem]">
-            {t.fazer.como === "abrir" ? t.fazer.rotulo : "Conferir"}
-            <ChevronRight className="size-4" aria-hidden />
-          </ItemActions>
-        </Link>
-      </Item>
-    </div>
-  );
-}
-
 function Tarefas({ tarefas }: { tarefas: Tarefa[] }) {
   if (tarefas.length === 0) return <Vazio icone={CircleCheck} titulo="Nada para resolver" descricao="Quando o Hub achar uma diferença com o ProDoctor ou o Omie, ela aparece aqui." />;
   const grupos = [
@@ -132,7 +111,14 @@ function Tarefas({ tarefas }: { tarefas: Tarefa[] }) {
           </div>
           <ItemGroup className="gap-2">
             {g.itens.map((t) => (
-              <LinhaDaTarefa key={t.tipo} t={t} />
+              <LinhaDeTarefa
+                key={t.tipo}
+                quantas={t.quantas}
+                titulo={t.titulo}
+                porque={t.porque}
+                acao={t.fazer.como === "abrir" ? t.fazer.rotulo : "Conferir"}
+                href={t.fazer.como === "abrir" ? t.fazer.href : `/conferencia?tipo=${encodeURIComponent(t.tipo)}`}
+              />
             ))}
           </ItemGroup>
         </section>

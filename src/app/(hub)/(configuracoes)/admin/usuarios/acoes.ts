@@ -41,7 +41,7 @@ function mensagemDoAuth(erro: { code?: string; message?: string } | null, email:
     return `Já existe um usuário com o e-mail ${email}. Use a lista abaixo para dar perfil a ele.`;
   }
   if (codigo === "over_email_send_rate_limit" || codigo === "over_request_rate_limit" || m.includes("rate limit")) {
-    return "O Supabase não conseguiu enviar o convite agora (limite de e-mails). Crie com senha e entregue por fora.";
+    return "O Supabase não conseguiu enviar o convite agora (limite de e-mails). Crie com senha e entregue você mesmo.";
   }
   if (codigo === "validation_failed" || m.includes("invalid email")) {
     return "O Supabase recusou esse e-mail. Confira o endereço.";
@@ -103,7 +103,7 @@ export async function criarUsuario(formulario: FormData): Promise<ResultadoDeAca
       : `${entrada.nome} criado, com senha provisória.`;
   return sucesso(
     entrada.perfis.length === 0
-      ? `${feito} Sem perfil, a pessoa entra e cai em /sem-acesso: dê um perfil na lista.`
+      ? `${feito} Falta dar um perfil: sem ele, a pessoa entra mas não abre nenhuma tela.`
       : feito,
   );
 }

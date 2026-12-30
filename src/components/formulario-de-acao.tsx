@@ -38,7 +38,7 @@ export async function executarAcao(
   }
 }
 
-const avisosPorToast: Avisos = { sucesso: (m) => toast.success(m), erro: (m) => toast.error(m) };
+export const avisosPorToast: Avisos = { sucesso: (m) => toast.success(m), erro: (m) => toast.error(m) };
 
 /**
  * Formulário que chama uma server action e mostra o resultado num toast. O sucesso pode fechar um diálogo

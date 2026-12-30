@@ -1,30 +1,42 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { formatarReais } from "@/dominio/formatar-reais";
-import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
+import { avisosPorToast, BotaoDeEnvio, executarAcao, FormularioDeAcao } from "@/components/formulario-de-acao";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { definirEnvioAutomatico, prepararEnvioEmMassa, type PreparoEmMassa } from "./acoes";
 import { TextoDoPerfil } from "./perfil-do-envio";
 
 /** A chave do automático de um app (issue 57). Ligar mostra antes quanto vai de uma vez; desligar é direto. */
-export function LigarEnvioAutomatico({ app, nome, ligado }: { app: string; nome: string; ligado: boolean }) {
+export function LigarEnvioAutomatico({
+  app,
+  nome,
+  ligado,
+  envioLigado,
+  podeMudar,
+}: {
+  app: string;
+  nome: string;
+  ligado: boolean;
+  envioLigado: boolean;
+  podeMudar: boolean;
+}) {
+  const id = useId();
+  const [mudando, iniciar] = useTransition();
   const [aberto, setAberto] = useState(false);
   const [preparo, setPreparo] = useState<PreparoEmMassa | null>(null);
   const abertura = useRef(0);
 
-  if (ligado) {
-    return (
-      <FormularioDeAcao acao={definirEnvioAutomatico}>
-        <input type="hidden" name="app" value={app} />
-        <BotaoDeEnvio name="ligado" value="nao" size="sm" variant="outline">
-          Desligar o automático
-        </BotaoDeEnvio>
-      </FormularioDeAcao>
-    );
-  }
+  const desligar = () => {
+    const formulario = new FormData();
+    formulario.set("app", app);
+    formulario.set("ligado", "nao");
+    iniciar(() => executarAcao(definirEnvioAutomatico, formulario, avisosPorToast));
+  };
 
   const abrir = async () => {
     const esta = ++abertura.current;
@@ -41,9 +53,25 @@ export function LigarEnvioAutomatico({ app, nome, ligado }: { app: string; nome:
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={abrir}>
-        Ligar o automático
-      </Button>
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor={id}>Enviar as contas a receber sozinho</FieldLabel>
+          <FieldDescription id={`${id}-ajuda`}>
+            {ligado && !envioLigado
+              ? "Parado, porque o envio acima está desligado."
+              : ligado
+                ? "A conta pronta vai ao Omie depois de cada busca no ProDoctor."
+                : "Hoje cada conta só vai quando alguém envia. As contas a pagar ainda não têm envio automático."}
+          </FieldDescription>
+        </FieldContent>
+        <Switch
+          id={id}
+          checked={ligado}
+          disabled={!podeMudar || mudando}
+          aria-describedby={`${id}-ajuda`}
+          onCheckedChange={(valor) => (valor ? void abrir() : desligar())}
+        />
+      </Field>
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
