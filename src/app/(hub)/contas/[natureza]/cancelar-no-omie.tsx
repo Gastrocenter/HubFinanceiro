@@ -2,16 +2,15 @@
 
 import { formatarReais } from "@/dominio/formatar-reais";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cancelarTituloNoOmie } from "../../omie/acoes";
 
 /**
@@ -28,27 +27,23 @@ export function CancelarNoOmie({ chave, natureza, pessoa, valor, aberto, setAber
 }) {
   const verbo = natureza === "pagar" ? "Excluir" : "Cancelar";
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogContent className="sm:max-w-md">
+    <AlertDialog open={aberto} onOpenChange={setAberto}>
+      <AlertDialogContent className="sm:max-w-md">
         <FormularioDeAcao acao={cancelarTituloNoOmie} aoConcluir={() => setAberto(false)} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{verbo} o título no Omie?</DialogTitle>
-            <DialogDescription>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{verbo} o título no Omie?</AlertDialogTitle>
+            <AlertDialogDescription>
               {pessoa}, {formatarReais(valor)}. O título {natureza === "pagar" ? "é excluído" : "é cancelado"} no Omie. Não dá
               para desfazer pelo Hub. Fica no log de auditoria com o seu usuário.
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <input type="hidden" name="chave" value={chave} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">
-                Voltar
-              </Button>
-            </DialogClose>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Voltar</AlertDialogCancel>
             <BotaoDeEnvio variant="destructive">{verbo} no Omie</BotaoDeEnvio>
-          </DialogFooter>
+          </AlertDialogFooter>
         </FormularioDeAcao>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

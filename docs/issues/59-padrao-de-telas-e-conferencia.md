@@ -13,6 +13,7 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - A produção por unidade do Dashboard mostra uma medida por linha: com oito medidas em colunas, ela não cabia no bloco.
 - A etiqueta de variação mostra só o percentual e o mês; a diferença em reais fica no título.
 - Convênio que não é de nenhuma unidade é marcado "Não se aplica" em Cadastros, um a um ou vários de uma vez, e para de avisar; convênio inativo no ProDoctor também não avisa (aprovado em 30/12/2026). Receita e repasse não mudam: os dois continuam só em Todas. Os avisos caíram de 225 para 51.
+- Contas: o prazo é a aba (mês inteiro, vencidas, vencem em 7 dias, pagas no mês), a etapa e a categoria ficam na barra de filtros, e período, tipo de data, situação e fornecedor em "Mais filtros". "Enviar todas as prontas" sai do topo e fica junto de onde se marca para enviar.
 
 ## Etapas
 - [x] 1. Base: segundo menu, skill, componentes, padrão escrito
@@ -22,5 +23,6 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
   - [x] Cadastros, Fornecedores, Categorias, Preparar Omie, Minha conta
 - [ ] 4. O resto do Hub, por gravidade
   - [x] Painéis: Dashboard, Receita, Convênios, Médicos, DRE, Relatórios
-  - [ ] Trabalho: Contas, Conciliação, Repasses, assistente
+  - [x] Trabalho: Contas
+  - [ ] Trabalho: Conciliação, Repasses, assistente
 - [ ] 5. Lint que recusa botão, campo e tabela feitos à mão

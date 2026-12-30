@@ -2,24 +2,18 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Filter, MoreHorizontal, X } from "lucide-react";
+import { MoreHorizontal, X } from "lucide-react";
 import { cn } from "cn";
-import { colunasDe, DataTable, DataTableColumnHeader } from "@/components/data-table";
+import { colunasDe, DadoDoCartao, DataTable, DataTableColumnHeader } from "@/components/data-table";
+import { FiltroDeVarios } from "@/components/filtro-de-varios";
+import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
 import { Status } from "@/components/status";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { somarValores } from "@/dominio/valor";
-import { alternar, comFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { comFiltros, type FiltrosDeContas } from "@/contas/filtros";
 import type { Etapa } from "@/contas/etapa";
 import type { PrazoDaConta } from "@/contas/prazo";
 import { podeAprovar as aprovavel, type EstadoDaContaNoOmie } from "@/omie/estado-da-conta";
@@ -27,6 +21,7 @@ import { ConfirmarEnvio } from "../../omie/confirmar-envio";
 import { CancelarNoOmie } from "./cancelar-no-omie";
 import { AprovarConta, AprovarSelecionadas, DevolverConta, type ContaParaAprovar } from "./aprovar-contas";
 import { EditarContaDoHub, ExcluirContaDoHub, type OpcoesDaContaDoHub } from "./conta-do-hub";
+import { PainelDeFiltros } from "./painel-de-filtros";
 import type { ContaDoHub } from "@/contas/conta-do-hub";
 
 export type ContaDaTabela = {
@@ -57,39 +52,8 @@ export type ContaDaTabela = {
 
 type Opcao = { slug: string; nome: string };
 
-/**
- * Filtro no cabeçalho da coluna: escreve no endereço, o mesmo estado do painel e do menu de categorias (D-7).
- * Sem o filtro, a tabela mostraria só um recorte do que os cartões somam.
- */
-function FiltroNoCabecalho({ titulo, opcoes, marcadas, hrefDe }: {
-  titulo: string; opcoes: Opcao[]; marcadas: string[]; hrefDe: (proximas: string[]) => string;
-}) {
-  const router = useRouter();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="-mx-2 h-7 px-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-          {titulo}
-          <Filter className={cn("size-3.5", marcadas.length === 0 && "opacity-50")} aria-hidden />
-          {marcadas.length > 0 && <span className="tabular-nums">· {marcadas.length}</span>}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
-        <DropdownMenuLabel>Filtrar por {titulo.toLowerCase()}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {opcoes.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o.slug}
-            checked={marcadas.includes(o.slug)}
-            onCheckedChange={() => router.push(hrefDe(alternar(marcadas, o.slug)))}
-          >
-            {o.nome}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+/** Um filtro de "Mais filtros" que está ligado, com o link que o tira. */
+export type Etiqueta = { chave: string; rotulo: string; href: string };
 
 const c = colunasDe<ContaDaTabela>();
 
@@ -150,28 +114,25 @@ function AcaoDaConta({ conta, envio, podeAprovar, opcoesDoHub }: {
       escolha={{ contas: [Number(conta.id)] }}
       nomeDoApp={envio.nomeDoApp}
       rotulo={e.estado === "aprovada" ? "Enviar" : "Enviar de novo"}
+      variant="outline"
     />
   ) : comprovante ? (
     // O comprovante anexado no título no Omie, numa aba nova (issue 28).
-    <a
-      href={`/omie/comprovante?chave=${encodeURIComponent(comprovante)}`}
-      target="_blank"
-      rel="noopener"
-      className={buttonVariants({ variant: "outline", size: "sm" })}
-      aria-label={`Comprovante do Omie de ${descricao}`}
-    >
-      Comprovante
-    </a>
+    <Button asChild variant="outline" size="sm">
+      <a href={`/omie/comprovante?chave=${encodeURIComponent(comprovante)}`} target="_blank" rel="noopener" aria-label={`Comprovante do Omie de ${descricao}`}>
+        Comprovante
+      </a>
+    </Button>
   ) : null;
 
   if (!principal && !menu) return null;
   return (
-    <span className="flex items-center justify-end gap-1">
+    <span className="flex shrink-0 items-center justify-end gap-1">
       {principal}
       {menu && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8" aria-label={`Mais ações para ${descricao}`}>
+            <Button variant="ghost" size="icon-sm" aria-label={`Mais ações para ${descricao}`}>
               <MoreHorizontal aria-hidden />
             </Button>
           </DropdownMenuTrigger>
@@ -228,11 +189,7 @@ function AcaoDaConta({ conta, envio, podeAprovar, opcoesDoHub }: {
 
 /** A etiqueta da conta lançada no Hub (issue 52), ao lado do fornecedor. */
 function SeloDoHub() {
-  return (
-    <span className="mr-1.5 inline-block rounded-md bg-secondary px-1.5 py-px align-[1px] text-[11px] font-semibold text-secondary-foreground">
-      Hub
-    </span>
-  );
+  return <Badge variant="secondary" className="mr-1.5">Hub</Badge>;
 }
 
 /** A data de vencimento e, embaixo, o prazo em cor só quando está perto ou passou. */
@@ -258,15 +215,17 @@ function Vencimento({ conta }: { conta: ContaDaTabela }) {
  * A barra das linhas marcadas: quantas, o total e o que dá para fazer com elas (aprovar, enviar), cada botão com quantas
  * vão. O total soma por `somarValores` os valores que o banco devolveu (exceção de CODING_STANDARDS.md).
  */
-function BarraDeSelecao({ linhas, limpar, podeAprovar, envio }: {
-  linhas: ContaDaTabela[]; limpar: () => void; podeAprovar: boolean; envio?: Envio;
+function BarraDeSelecao({ linhas, limpar, podeAprovar, envio, envioEmMassa }: {
+  linhas: ContaDaTabela[]; limpar: () => void; podeAprovar: boolean; envio?: Envio; envioEmMassa: React.ReactNode;
 }) {
   if (linhas.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Marque contas para {podeAprovar && envio ? "aprovar ou enviar" : podeAprovar ? "aprovar" : "enviar"} várias de uma vez.
-        Shift+clique marca um intervalo; Esc desmarca.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-sm text-muted-foreground">
+          Marque contas para {podeAprovar && envio ? "aprovar ou enviar" : podeAprovar ? "aprovar" : "enviar"} várias de uma vez.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">{envioEmMassa}</div>
+      </div>
     );
   }
   const aprovar = podeAprovar ? linhas.map(paraAprovar).filter((x): x is ContaParaAprovar => x !== null) : [];
@@ -294,22 +253,28 @@ function BarraDeSelecao({ linhas, limpar, podeAprovar, envio }: {
   );
 }
 
-export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar = false, opcoesDoHub, limparFiltros }: {
+export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categorias, etapas, etiquetas, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, envio, envioEmMassa, podeAprovar = false, opcoesDoHub, limparFiltros }: {
   contas: ContaDaTabela[];
   natureza: "pagar" | "receber";
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
   categorias: Opcao[];
+  /** As etapas no Omie com quantas contas cada uma tem, prontas para o filtro da barra. */
+  etapas: { valor: string; rotulo: string; href: string }[];
+  etiquetas: Etiqueta[];
   rotuloEfetivacao: string;
+  rotuloEfetivada: string;
   rotuloPessoa: string;
   /** Quem tem `enviar_omie`, com algum app ligado, envia da linha ou marcando várias (issue 51). */
   envio?: Envio;
+  /** "Enviar todas as prontas" (issue 57), junto de onde se marca para enviar. */
+  envioEmMassa: React.ReactNode;
   /** Quem tem `aprovar_despesa`, na tela de contas a pagar: aprova na linha ou marcando várias (21/12/2026). */
   podeAprovar?: boolean;
   /** Quem tem `lancar_despesa`: as opções do formulário para editar as contas que lançou no Hub (issue 52). */
   opcoesDoHub?: OpcoesDaContaDoHub;
-  /** O link sem nenhum filtro, para a tabela vazia; null quando já não há filtro. */
+  /** O link sem nenhum filtro, para a barra e para a tabela vazia; null quando já não há filtro. */
   limparFiltros: string | null;
 }) {
   const colunas = useMemo(() => {
@@ -349,14 +314,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       }),
       c.accessor("categoria", {
         meta: { rotulo: "Categoria e item" },
-        header: () => (
-          <FiltroNoCabecalho
-            titulo="Categoria"
-            opcoes={categorias}
-            marcadas={filtros.categorias}
-            hrefDe={(proximas) => comFiltros(caminho, filtros, { categorias: proximas }, hoje)}
-          />
-        ),
+        header: ({ column }) => <DataTableColumnHeader column={column} titulo="Categoria" />,
         cell: ({ row }) => (
           <span className="inline-flex max-w-56 flex-col">
             <span className="truncate" title={row.original.categoria}>{row.original.categoria}</span>
@@ -391,7 +349,7 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
         enableHiding: false,
       }),
     ]);
-  }, [caminho, filtros, hoje, categorias, rotuloEfetivacao, rotuloPessoa, envio, podeAprovar, opcoesDoHub]);
+  }, [rotuloEfetivacao, rotuloPessoa, envio, podeAprovar, opcoesDoHub]);
 
   const selecionavel = podeAprovar || Boolean(envio);
   return (
@@ -403,10 +361,47 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       podeSelecionar={(l) => (podeAprovar && paraAprovar(l) !== null) || enviavel(l, envio)}
       barraDeSelecao={
         selecionavel
-          ? (linhas, limpar) => <BarraDeSelecao linhas={linhas} limpar={limpar} podeAprovar={podeAprovar} envio={envio} />
+          ? (linhas, limpar) => <BarraDeSelecao linhas={linhas} limpar={limpar} podeAprovar={podeAprovar} envio={envio} envioEmMassa={envioEmMassa} />
           : undefined
       }
-      busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº, item… (tecla /)` }}
+      busca={{ placeholder: `Buscar por ${rotuloPessoa.toLowerCase()}, nº ou item` }}
+      filtros={
+        <>
+          <FiltroNoEndereco rotulo="Etapa" atual={filtros.aprovacao ?? "todas"} opcoes={etapas} />
+          <FiltroDeVarios
+            rotulo="Categoria"
+            todos="Todas as categorias"
+            varios="categorias"
+            opcoes={categorias.map((o) => ({ valor: o.slug, rotulo: o.nome }))}
+            marcados={filtros.categorias}
+            hrefDe={(proximas) => comFiltros(caminho, filtros, { categorias: proximas }, hoje)}
+          />
+          <PainelDeFiltros
+            caminho={caminho}
+            filtros={filtros}
+            hoje={hoje}
+            ligados={etiquetas.length}
+            rotuloEfetivacao={rotuloEfetivacao}
+            rotuloEfetivada={rotuloEfetivada}
+            rotuloPessoa={rotuloPessoa}
+          />
+          {etiquetas.map((a) => (
+            <Button key={a.chave} asChild variant="secondary" size="sm">
+              <Link href={a.href} scroll={false} aria-label={`Tirar o filtro ${a.rotulo}`}>
+                {a.rotulo}
+                <X data-icon="inline-end" aria-hidden />
+              </Link>
+            </Button>
+          ))}
+          {limparFiltros && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href={limparFiltros} scroll={false}>
+                Limpar filtros
+              </Link>
+            </Button>
+          )}
+        </>
+      }
       escolherColunas
       colunasOcultas={["entrada", "efetivacao", "numero", "item"]}
       guardarColunasEm={`colunas-das-contas-a-${natureza}`}
@@ -415,44 +410,27 @@ export function TabelaDeContas({ contas, natureza, caminho, filtros, hoje, categ
       tamanhoPagina={50}
       densidade="compacta"
       cartao={(l) => (
-        <div className="flex flex-col gap-1.5 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           <div className="flex items-start justify-between gap-3">
-            <span className="font-medium">
+            <span className="min-w-0 font-medium">
               {l.doHub && <SeloDoHub />}
               {l.pessoa}
             </span>
             <span className="shrink-0 font-medium tabular-nums">{formatarReais(l.valor)}</span>
           </div>
-          <span className="text-xs text-muted-foreground">
+          <DadoDoCartao rotulo="Vencimento">
+            <Vencimento conta={l} />
+          </DadoDoCartao>
+          <DadoDoCartao rotulo="Categoria">
             {l.categoria} · {l.item}
-          </span>
-          <span className="text-xs">
-            Vence {l.vencimentoTexto}
-            {l.prazo && (
-              <b className={cn("ml-1", l.prazo.tom === "erro" && "text-[color-mix(in_srgb,var(--destructive)_75%,var(--foreground))]")}>
-                · {l.prazo.texto}
-              </b>
-            )}
-          </span>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          </DadoDoCartao>
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <EtapaDaConta etapa={l.etapa} />
-            <AcaoDaConta conta={l} envio={envio} podeAprovar={podeAprovar} />
+            <AcaoDaConta conta={l} envio={envio} podeAprovar={podeAprovar} opcoesDoHub={opcoesDoHub} />
           </div>
         </div>
       )}
-      vazio={
-        <span>
-          Nenhuma conta com esses filtros.
-          {limparFiltros && (
-            <>
-              {" "}
-              <Link href={limparFiltros} className="underline underline-offset-4">
-                Limpar filtros
-              </Link>
-            </>
-          )}
-        </span>
-      }
+      vazio={limparFiltros ? "Nenhuma conta com esses filtros. Use “Limpar filtros” para ver as outras." : "Nenhuma conta neste prazo."}
     />
   );
 }

@@ -29,10 +29,9 @@ const ROTULO_DO_ATALHO: Record<AtalhoDePeriodo, string> = {
 };
 
 /**
- * Painel lateral de filtros (D-6). Só escreve no endereço ao aplicar: a página relê tudo do servidor.
- * `atalhos` são o prazo e a etapa da fila (links do servidor): valem na hora e fecham o painel.
+ * "Mais filtros" (D-6): o que se usa de vez em quando, fora da barra. Só escreve no endereço ao aplicar.
  */
-export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa, categorias, atalhos }: {
+export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetivacao, rotuloEfetivada, rotuloPessoa }: {
   caminho: string;
   filtros: FiltrosDeContas;
   hoje: string;
@@ -40,8 +39,6 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
   rotuloEfetivacao: string;
   rotuloEfetivada: string;
   rotuloPessoa: string;
-  categorias: { slug: string; nome: string }[];
-  atalhos?: React.ReactNode;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -55,7 +52,7 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
     router.push(comFiltros(caminho, f, comPeriodo(filtros, f), hoje));
   };
 
-  const rotuloDaSituacao: Record<SituacaoDoFiltro, string> = { aberta: "Em aberto", efetivada: rotuloEfetivada, vencida: "Vencida" };
+  const rotuloDaSituacao: Record<SituacaoDoFiltro, string> = { aberta: "A vencer", efetivada: rotuloEfetivada, vencida: "Vencida" };
   const tipos: { valor: TipoDeData; rotulo: string }[] = [
     { valor: "vencimento", rotulo: "Vencimento" },
     { valor: "entrada", rotulo: "Entrada" },
@@ -73,28 +70,16 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
       <SheetTrigger asChild>
         <Button variant="outline">
           <SlidersHorizontal data-icon="inline-start" />
-          Filtros{ligados > 0 && <span className="tabular-nums"> · {ligados}</span>}
+          Mais filtros{ligados > 0 && <span className="tabular-nums"> · {ligados}</span>}
         </Button>
       </SheetTrigger>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Filtros</SheetTitle>
-          <SheetDescription>Valem para os cartões, as categorias e a tabela.</SheetDescription>
+          <SheetTitle>Mais filtros</SheetTitle>
+          <SheetDescription>Somam-se à etapa e à categoria da barra.</SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-6 px-4">
-          {atalhos && (
-            // Um clique num link do prazo ou da etapa já muda o endereço: o painel fecha junto.
-            <div
-              className="flex flex-col gap-6 border-b pb-6"
-              onClick={(e) => {
-                if ((e.target as HTMLElement).closest("a")) setAberto(false);
-              }}
-            >
-              {atalhos}
-            </div>
-          )}
-
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">Período</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -149,23 +134,6 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
             <p className="mt-1 text-xs text-muted-foreground">Nenhuma marcada mostra todas.</p>
           </fieldset>
 
-          {categorias.length > 0 && (
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Categoria</legend>
-              <div className="flex flex-col gap-2">
-                {categorias.map((c) => (
-                  <Label key={c.slug} className="flex items-center gap-2 font-normal">
-                    <Checkbox
-                      checked={rascunho.categorias.includes(c.slug)}
-                      onCheckedChange={() => muda({ categorias: alternar(rascunho.categorias, c.slug) })}
-                    />
-                    {c.nome}
-                  </Label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-
           <Label className="flex flex-col items-start gap-1 text-sm font-medium">
             {rotuloPessoa}
             <Input
@@ -174,6 +142,7 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
               onChange={(e) => muda({ fornecedor: e.target.value.trim() ? e.target.value : null })}
               placeholder="Parte do nome"
             />
+            <span className="text-xs font-normal text-muted-foreground">Ao contrário da busca, vale também para os totais e o Exportar.</span>
           </Label>
         </div>
 
@@ -181,7 +150,7 @@ export function PainelDeFiltros({ caminho, filtros, hoje, ligados, rotuloEfetiva
           <Button
             type="button"
             variant="ghost"
-            onClick={() => aplicar({ ...filtros, ...periodoDoMes(filtros.mes), tipoDeData: "vencimento", situacoes: [], categorias: [], fornecedor: null })}
+            onClick={() => aplicar({ ...filtros, ...periodoDoMes(filtros.mes), tipoDeData: "vencimento", situacoes: [], fornecedor: null })}
           >
             Limpar
           </Button>

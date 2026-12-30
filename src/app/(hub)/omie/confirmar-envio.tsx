@@ -17,11 +17,14 @@ export function ConfirmarEnvio({
   escolha,
   nomeDoApp,
   rotulo = "Enviar ao Omie",
+  variant,
   aoConcluir,
 }: {
   escolha: Parameters<typeof prepararEnvioAoOmie>[0];
   nomeDoApp: Record<string, string>;
   rotulo?: string;
+  /** Na linha de uma tabela, `outline`: o botão cheio é o das marcadas. */
+  variant?: React.ComponentProps<typeof Button>["variant"];
   aoConcluir?: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -45,7 +48,7 @@ export function ConfirmarEnvio({
 
   return (
     <>
-      <Button size="sm" onClick={abrir} disabled={vazio}>
+      <Button size="sm" variant={variant} onClick={abrir} disabled={vazio}>
         <Send data-icon="inline-start" aria-hidden />
         {rotulo}
       </Button>

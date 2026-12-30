@@ -1,8 +1,5 @@
 import { Suspense, cache } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { X } from "lucide-react";
-import { cn } from "cn";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { formatarData, formatarDataHora } from "@/dominio/formatar-data";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
@@ -10,7 +7,7 @@ import { exigirAcesso } from "@/lib/sessao";
 import { temPermissao } from "@/dominio/permissoes";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { comFiltros, filtrosAtivos, filtrosLigados, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { comFiltros, filtrosAtivos, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "@/contas/filtros";
 import { situacaoDaLinha } from "@/contas/visao-do-mes";
 import { etapaDaConta } from "@/contas/etapa";
 import { prazoDoVencimento } from "@/contas/prazo";
@@ -22,18 +19,16 @@ import {
   prazoAtivo,
   rotuloDoPrazo,
   somarPorEtapa,
-  type Prazo,
 } from "@/contas/fila-de-trabalho";
-import { Download } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AbasDaTela } from "@/components/abas-da-tela";
+import { BotaoDeExportar } from "@/components/botao-de-exportar";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
-import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, type Natureza, type TotaisDeContas } from "@/contas/consultar-contas";
+import { consultarContas, lerProntidaoParaOmie, lerTotais, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
 import { lerProntidao, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
-import { PainelDeFiltros } from "./painel-de-filtros";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
 import { EnviarEmMassa } from "../../omie/enviar-em-massa";
 import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
@@ -173,37 +168,10 @@ function opcoesDeCategoria(categorias: Categoria[], filtros: FiltrosDeContas) {
   ];
 }
 
-/** Um chip da fila: o nome, quantas contas e quanto. O escolhido fica marcado (`aria-current`), não só pela cor. */
-function ChipDaFila({ href, ativo, rotulo, contas, valor }: { href: string; ativo: boolean; rotulo: string; contas?: number; valor?: string }) {
-  return (
-    <Link
-      href={href}
-      aria-current={ativo ? "page" : undefined}
-      className={cn(
-        "inline-flex items-baseline gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold",
-        ativo ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
-      )}
-    >
-      {rotulo}
-      {contas !== undefined && (
-        <span className={cn("font-normal tabular-nums", ativo ? "opacity-90" : "text-muted-foreground")}>
-          {contas}
-          {valor !== undefined && ` · ${formatarReais(valor)}`}
-        </span>
-      )}
-    </Link>
-  );
-}
-
-/** O número de cada prazo: quantas contas e o valor que importa nele (em aberto, vencido ou pago). */
-function valorDoPrazo(p: Prazo, t: TotaisDeContas): string {
-  return p === "vencidas" ? t.vencido : p === "pagas" ? t.efetivado : t.em_aberto;
-}
-
 /**
- * A fila de trabalho (22/12/2026), os filtros ligados e a tabela. A fila responde, nesta ordem, o que venceu ou vence logo,
- * o que espera aprovação, o que está pronto para o Omie, o que deu erro e o que foi pago. Os totais embaixo da fila são
- * sempre do que está na tabela.
+ * As abas de prazo, a barra de filtros e a tabela (30/12/2026). O prazo é a primeira pergunta (o que venceu, o que vence
+ * logo, o que já foi pago) e por isso é a aba; a etapa no Omie e a categoria estreitam a mesma lista. Os totais são sempre
+ * do que está na tabela.
  */
 async function TabelaDoFiltro(props: DaPagina) {
   const { natureza, filtros, hoje } = props;
@@ -288,129 +256,80 @@ async function TabelaDoFiltro(props: DaPagina) {
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
   const porEtapa = somarPorEtapa(todas);
   const contagem = Object.fromEntries(Object.entries(porEtapa).map(([e, s]) => [e, s.contas])) as Record<keyof typeof porEtapa, number>;
-  const ativos = filtrosAtivos(filtros, {
+  // Só o que não aparece na aba nem na barra vira etiqueta: o que foi escolhido em "Mais filtros".
+  const etiquetas = filtrosAtivos(filtros, {
     efetivada: natureza === "pagar" ? "Paga" : "Recebida",
     efetivacao: t.efetivacao,
     pessoa: t.pessoa,
-    nomeDaCategoria: (slug) => opcoes.find((o) => o.slug === slug)?.nome ?? slug,
-  });
-  const algumFiltro = ativos.length > 0 || ativo !== "mes" || filtros.aprovacao !== null;
-  const limpar = algumFiltro ? comFiltros(caminho, filtros, semFiltros(filtros), hoje) : null;
-  // O que está ligado fica à vista ao lado do botão: o prazo da fila e a etapa (que agora moram no painel) e os filtros dele.
-  const lembretes = [
-    ...(filtros.fila
-      ? [{ chave: "fila", rotulo: rotuloDoPrazo(filtros.fila, natureza), href: comFiltros(caminho, filtros, mudancaDoPrazo("mes", filtros), hoje) }]
-      : []),
-    ...(filtros.aprovacao
-      ? [{ chave: "aprovacao", rotulo: ROTULO_DO_FILTRO[filtros.aprovacao], href: comFiltros(caminho, filtros, { aprovacao: null }, hoje) }]
-      : []),
-    ...ativos.map((a) => ({ chave: a.chave, rotulo: a.rotulo, href: comFiltros(caminho, filtros, a.mudanca, hoje) })),
+    nomeDaCategoria: (slug) => slug,
+  })
+    .filter((a) => !a.chave.startsWith("categoria-") && (ativo === null || a.chave === "fornecedor"))
+    .map((a) => ({ chave: a.chave, rotulo: a.rotulo, href: comFiltros(caminho, filtros, a.mudanca, hoje) }));
+  const algumFiltro = etiquetas.length > 0 || filtros.categorias.length > 0 || filtros.aprovacao !== null;
+  // Limpar volta à aba em que a pessoa está; de um período escolhido à mão, volta ao mês inteiro.
+  const limpar = algumFiltro
+    ? comFiltros(caminho, filtros, { ...semFiltros(filtros), ...mudancaDoPrazo(ativo ?? "mes", filtros) }, hoje)
+    : null;
+  const abas = [
+    ...PRAZOS.map((p, i) => ({
+      valor: p as string,
+      rotulo: `${rotuloDoPrazo(p, natureza)} · ${totaisDosPrazos[i].contas}`,
+      href: comFiltros(caminho, filtros, mudancaDoPrazo(p, filtros), hoje),
+    })),
+    ...(ativo === null ? [{ valor: "escolhido", rotulo: "Período escolhido", href: comFiltros(caminho, filtros, {}, hoje) }] : []),
+  ];
+  const etapas = [
+    { valor: "todas", rotulo: "Todas as etapas", href: comFiltros(caminho, filtros, { aprovacao: null }, hoje) },
+    ...etapasDaFila(natureza, contagem, filtros.aprovacao).map((e) => ({
+      valor: e as string,
+      rotulo: `${ROTULO_DO_FILTRO[e]} · ${porEtapa[e].contas}`,
+      href: comFiltros(caminho, filtros, { aprovacao: e }, hoje),
+    })),
   ];
 
   return (
-    <section aria-label="Contas do filtro" className="flex flex-col gap-3">
-      {/* Prazo e etapa moram no painel de filtros (22/12/2026): a tela abre só com o botão e os filtros ligados. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <PainelDeFiltros
+    <AbasDaTela rotulo="Prazo" atual={ativo ?? "escolhido"} abas={abas}>
+      <section aria-label="Contas do filtro" className="flex flex-col gap-4">
+        {/* Os totais do que está na tabela: do banco, ou da etapa escolhida (somada sobre as contas que o banco devolveu). */}
+        <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+          {periodoEmTexto(filtros, t.efetivacao)}{" "}
+          {filtros.aprovacao ? (
+            <>
+              {contas.length} {contas.length === 1 ? "conta" : "contas"} em “{ROTULO_DO_FILTRO[filtros.aprovacao]}”:{" "}
+              <b className="font-medium text-foreground">{formatarReais(porEtapa[filtros.aprovacao].total)}</b>
+            </>
+          ) : (
+            <>
+              Em aberto <b className="font-medium text-foreground">{formatarReais(totais.em_aberto)}</b> · vencido{" "}
+              <b className="font-medium text-foreground">{formatarReais(totais.vencido)}</b> · {t.efetivado.toLowerCase()}{" "}
+              <b className="font-medium text-foreground">{formatarReais(totais.efetivado)}</b>
+            </>
+          )}
+        </p>
+        <TabelaDeContas
+          contas={contas}
+          natureza={natureza}
           caminho={caminho}
           filtros={filtros}
           hoje={hoje}
-          ligados={filtrosLigados(filtros) + (filtros.fila ? 1 : 0) + (filtros.aprovacao ? 1 : 0)}
+          categorias={opcoes}
+          etapas={etapas}
+          etiquetas={etiquetas}
           rotuloEfetivacao={t.efetivacao}
           rotuloEfetivada={natureza === "pagar" ? "Paga" : "Recebida"}
           rotuloPessoa={t.pessoa}
-          categorias={opcoes}
-          atalhos={
-            <>
-              <nav aria-label="Prazo" className="flex flex-col gap-2">
-                <span className="text-sm font-medium">Prazo</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {PRAZOS.map((p, i) => (
-                    <ChipDaFila
-                      key={p}
-                      href={comFiltros(caminho, filtros, mudancaDoPrazo(p, filtros), hoje)}
-                      ativo={ativo === p}
-                      rotulo={rotuloDoPrazo(p, natureza)}
-                      contas={totaisDosPrazos[i].contas}
-                      valor={valorDoPrazo(p, totaisDosPrazos[i])}
-                    />
-                  ))}
-                </div>
-              </nav>
-              <nav aria-label="Etapa no Omie" className="flex flex-col gap-2">
-                <span className="text-sm font-medium">Etapa</span>
-                <div className="flex flex-wrap gap-1.5">
-                  <ChipDaFila href={comFiltros(caminho, filtros, { aprovacao: null }, hoje)} ativo={filtros.aprovacao === null} rotulo="Todas" />
-                  {etapasDaFila(natureza, contagem, filtros.aprovacao).map((e) => (
-                    <ChipDaFila
-                      key={e}
-                      href={comFiltros(caminho, filtros, { aprovacao: e }, hoje)}
-                      ativo={filtros.aprovacao === e}
-                      rotulo={ROTULO_DO_FILTRO[e]}
-                      contas={porEtapa[e].contas}
-                      valor={porEtapa[e].total}
-                    />
-                  ))}
-                </div>
-              </nav>
-            </>
+          envio={envio}
+          envioEmMassa={
+            <Suspense fallback={null}>
+              <EnvioEmMassa natureza={natureza} aba={filtros.aba} />
+            </Suspense>
           }
+          podeAprovar={podeAprovar}
+          opcoesDoHub={opcoesDoHub}
+          limparFiltros={limpar}
         />
-        {lembretes.length > 0 && (
-          <ul aria-label="Filtros ligados" className="flex flex-wrap items-center gap-1.5 text-xs">
-            {lembretes.map((a) => (
-              <li key={a.chave}>
-                <Link
-                  href={a.href}
-                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 hover:bg-secondary"
-                  aria-label={`Tirar o filtro ${a.rotulo}`}
-                >
-                  {a.rotulo}
-                  <X className="size-3" aria-hidden />
-                </Link>
-              </li>
-            ))}
-            {limpar && (
-              <li>
-                <Link href={limpar} className="px-1 text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                  Limpar tudo
-                </Link>
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-      {/* Os totais do que está na tabela: do banco, ou da etapa escolhida (somada sobre as contas que o banco devolveu). */}
-      <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-        {filtros.aprovacao ? (
-          <>
-            {contas.length} {contas.length === 1 ? "conta" : "contas"} em &quot;{ROTULO_DO_FILTRO[filtros.aprovacao]}&quot; ·{" "}
-            <b className="text-foreground">{formatarReais(porEtapa[filtros.aprovacao].total)}</b>
-          </>
-        ) : (
-          <>
-            {totais.contas} {totais.contas === 1 ? "conta" : "contas"} · em aberto{" "}
-            <b className="text-foreground">{formatarReais(totais.em_aberto)}</b> · vencido{" "}
-            <b className="text-foreground">{formatarReais(totais.vencido)}</b> · {t.efetivado.toLowerCase()}{" "}
-            <b className="text-foreground">{formatarReais(totais.efetivado)}</b>
-          </>
-        )}
-      </p>
-      <TabelaDeContas
-        contas={contas}
-        natureza={natureza}
-        caminho={caminho}
-        filtros={filtros}
-        hoje={hoje}
-        categorias={opcoes}
-        rotuloEfetivacao={t.efetivacao}
-        rotuloPessoa={t.pessoa}
-        envio={envio}
-        podeAprovar={podeAprovar}
-        opcoesDoHub={opcoesDoHub}
-        limparFiltros={limpar}
-      />
-    </section>
+      </section>
+    </AbasDaTela>
   );
 }
 
@@ -434,49 +353,31 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ natureza: 
   const busca = filtrosParaBusca(filtros, hoje);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      {/* O título à esquerda; ações e o mês à direita, como no finora (26/12/2026). A unidade fica na barra do topo.
-          Contas não compara meses: o "comparar com" fica fora. */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{t.titulo}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {natureza === "pagar"
-              ? "Do ProDoctor e lançadas no Hub. A conta em aberto é aprovada aqui antes de ir ao Omie."
-              : "Do ProDoctor. A conta vai ao Omie sem aprovação."}{" "}
-            {periodoEmTexto(filtros, t.efetivacao)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Suspense fallback={null}>
-            <EnvioEmMassa natureza={natureza} aba={filtros.aba} />
-          </Suspense>
-          <Suspense fallback={null}>
-            <BotaoDeNovaConta natureza={natureza} hoje={hoje} />
-          </Suspense>
-          {/* Um download comum: a rota confere o acesso e lê os mesmos filtros do endereço. */}
-          <a
-            href={`/contas/${natureza}/exportar${busca ? `?${busca}` : ""}`}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
-            download
-          >
-            <Download aria-hidden />
-            Exportar
-          </a>
-          <ControleDePeriodo hoje={hoje} />
-        </div>
-      </header>
-
-      <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+    <Tela>
+      <CabecalhoDaTela
+        titulo={t.titulo}
+        descricao={
+          natureza === "pagar"
+            ? "A conta em aberto é aprovada aqui antes de ir ao Omie."
+            : "A conta vai ao Omie sem aprovação."
+        }
+      >
+        <ControleDePeriodo hoje={hoje} />
+        <BotaoDeExportar href={`/contas/${natureza}/exportar${busca ? `?${busca}` : ""}`} />
+        <Suspense fallback={null}>
+          <BotaoDeNovaConta natureza={natureza} hoje={hoje} />
+        </Suspense>
+      </CabecalhoDaTela>
+      <Suspense fallback={<EsqueletoDeTela soConteudo />}>
         <TabelaDoFiltro {...props} />
       </Suspense>
-    </div>
+    </Tela>
   );
 }
 
 export default function PaginaDeContas(props: { params: Promise<{ natureza: string }>; searchParams: Promise<Busca> }) {
   return (
-    <Suspense fallback={<EsqueletoDeTela indicadores={3} tabelas={1} largura="max-w-7xl" />}>
+    <Suspense fallback={<EsqueletoDeTela largura="max-w-7xl" />}>
       <Conteudo {...props} />
     </Suspense>
   );

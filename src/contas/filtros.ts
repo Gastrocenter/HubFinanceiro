@@ -113,17 +113,6 @@ export function filtrosParaBusca(f: FiltrosDeContas, hoje: string): string {
   return busca.toString();
 }
 
-/** Quantos filtros do painel estão fora do padrão, para o botão "Filtros · N". A seleção comum e a fila não contam. */
-export function filtrosLigados(f: FiltrosDeContas): number {
-  return [
-    !f.fila && !periodoEhPadrao(f),
-    !f.fila && f.tipoDeData !== TIPO_DE_DATA_PADRAO,
-    !f.fila && f.situacoes.length > 0,
-    f.categorias.length > 0,
-    f.fornecedor !== null,
-  ].filter(Boolean).length;
-}
-
 /** Liga o valor se está desligado, desliga se está ligado; a ordem dos outros fica. */
 export const alternar = <T>(lista: readonly T[], valor: T): T[] =>
   lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor];

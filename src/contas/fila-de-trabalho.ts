@@ -21,7 +21,7 @@ export function rotuloDoPrazo(p: Prazo, natureza: Natureza): string {
     case "mes":
       return "Mês inteiro";
     case "vencidas":
-      return "Vencidas (todos os meses)";
+      return "Vencidas";
     case "vencem":
       return "Vencem em 7 dias";
     case "pagas":

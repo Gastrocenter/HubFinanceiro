@@ -34,12 +34,13 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | Preciso de | Uso |
 |---|---|
 | trocar de lista ou assunto na mesma tela | `AbasDaTela` (sobre `Tabs`), uma fileira só |
-| filtrar por um valor | `FiltroNoEndereco` (sobre `Select`), na barra do `DataTable` (`filtros`); com muitos valores, `Command` em `Popover` |
+| filtrar por um valor | `FiltroNoEndereco` (sobre `Select`), na barra do `DataTable` (`filtros`); por um ou vários entre muitos, `FiltroDeVarios` |
 | ligar e desligar | `Switch`, com o efeito escrito ao lado |
 | duas ou mais ações numa linha | `DropdownMenu` no botão "⋯"; uma ação só, botão |
 | excluir, desativar ou o que não se desfaz | `AlertDialog` |
 | pedir dados para concluir a ação | `Dialog` com `FormularioDeAcao` |
 | ver o detalhe sem sair da lista | `Sheet` |
+| campo de formulário para escolher um entre muitos | `CampoDeEscolha`, com busca; poucas opções, `Select` |
 | escolher um entre muitos (categoria, cadastro do Omie) | `EscolherNaLista`, com busca e "Salvar" |
 | tabela de um painel, com somas e ordem por coluna | `TabelaDeNumeros` (vem pronta do servidor); no celular vira cartão sozinha, sem os dados zerados |
 | um assunto dentro da tela (título, frase, filtro ou exportar, nota) | `BlocoDaTela` |

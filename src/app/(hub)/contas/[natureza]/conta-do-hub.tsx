@@ -2,7 +2,17 @@
 
 import { useId, useState } from "react";
 import { Plus } from "lucide-react";
+import { CampoDeEscolha } from "@/components/campo-de-escolha";
 import { BotaoDeEnvio, FormularioDeAcao } from "@/components/formulario-de-acao";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { MAXIMO_DE_PARCELAS, TIPOS_DE_FORNECEDOR, UNIDADES_DO_PLANO, type ContaDoHub } from "@/contas/conta-do-hub";
 import { editarConta, excluirConta, lancarConta } from "./acoes";
@@ -33,9 +44,6 @@ const valorParaDigitar = (valor: string) => {
   const [inteiro, decimal = ""] = valor.split(".");
   return `${inteiro},${decimal.padEnd(2, "0")}`;
 };
-
-const CLASSE_DO_SELECT =
-  "h-9 w-full min-w-0 rounded-xl border border-input bg-popover px-3 py-1 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
 
 function Campos({ opcoes, inicial, parcelas }: { opcoes: OpcoesDaContaDoHub; inicial: ContaDoHub; parcelas: boolean }) {
   const id = useId();
@@ -80,13 +88,19 @@ function Campos({ opcoes, inicial, parcelas }: { opcoes: OpcoesDaContaDoHub; ini
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-tipo`}>Tipo</FieldLabel>
-        <select id={`${id}-tipo`} name="tipo" className={CLASSE_DO_SELECT} value={tipo} onChange={(e) => setTipo(e.target.value)}>
-          {TIPOS_DE_FORNECEDOR.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+        <input type="hidden" name="tipo" value={tipo} />
+        <Select value={tipo} onValueChange={(v) => v && setTipo(v)}>
+          <SelectTrigger id={`${id}-tipo`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {TIPOS_DE_FORNECEDOR.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-documento`}>Nº do documento (opcional)</FieldLabel>
@@ -98,34 +112,39 @@ function Campos({ opcoes, inicial, parcelas }: { opcoes: OpcoesDaContaDoHub; ini
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-unidade`}>Unidade</FieldLabel>
-        <select
-          id={`${id}-unidade`}
-          className={CLASSE_DO_SELECT}
+        <Select
           value={raiz}
-          onChange={(e) => {
-            setRaiz(e.target.value);
+          onValueChange={(nova) => {
+            if (!nova) return;
+            setRaiz(nova);
             // O mesmo item na outra unidade, se existir: o nome é igual nas três raízes.
-            const mesmo = opcoes.itens.find((i) => i.raiz === e.target.value && i.nome === escolhido?.nome);
+            const mesmo = opcoes.itens.find((i) => i.raiz === nova && i.nome === escolhido?.nome);
             setItem(mesmo?.codigo ?? "");
           }}
         >
-          {UNIDADES_DO_PLANO.map((u) => (
-            <option key={u.raiz} value={u.raiz}>
-              {u.nome}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id={`${id}-unidade`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {UNIDADES_DO_PLANO.map((u) => (
+              <SelectItem key={u.raiz} value={u.raiz}>
+                {u.nome}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </Field>
       <Field>
         <FieldLabel htmlFor={`${id}-item`}>Item do plano</FieldLabel>
-        <select id={`${id}-item`} name="item" required className={CLASSE_DO_SELECT} value={item} onChange={(e) => setItem(e.target.value)}>
-          <option value="">Escolha…</option>
-          {itens.map((i) => (
-            <option key={i.codigo} value={i.codigo}>
-              {i.nome}
-            </option>
-          ))}
-        </select>
+        <CampoDeEscolha
+          id={`${id}-item`}
+          name="item"
+          valor={item}
+          aoEscolher={setItem}
+          opcoes={itens.map((i) => ({ valor: i.codigo, rotulo: i.nome, detalhe: i.categoria }))}
+          vazio="Escolha o item"
+          placeholder="Buscar item ou categoria"
+        />
         <FieldDescription>
           {escolhido ? `Categoria: ${escolhido.categoria ?? "Sem categoria"}. ` : ""}A categoria, a linha do DRE e o Omie saem do item.
         </FieldDescription>
@@ -187,8 +206,8 @@ export function NovaConta({ opcoes, hoje }: { opcoes: OpcoesDaContaDoHub; hoje: 
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus aria-hidden />
+        <Button>
+          <Plus data-icon="inline-start" aria-hidden />
           Nova conta
         </Button>
       </DialogTrigger>
@@ -249,27 +268,23 @@ export function ExcluirContaDoHub({ id, numero, pessoa, valor, aberto, setAberto
   id: string; numero: string; pessoa: string; valor: string; aberto: boolean; setAberto: (v: boolean) => void;
 }) {
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogContent className="sm:max-w-lg">
+    <AlertDialog open={aberto} onOpenChange={setAberto}>
+      <AlertDialogContent className="sm:max-w-lg">
         <FormularioDeAcao acao={excluirConta} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
-          <DialogHeader>
-            <DialogTitle>Excluir a conta {numero}?</DialogTitle>
-            <DialogDescription>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir a conta {numero}?</AlertDialogTitle>
+            <AlertDialogDescription>
               {pessoa}, {formatarReais(valor)}. A conta some das telas e do DRE e não volta; o que ela era fica na auditoria. Se for
               parcela, as outras continuam.
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <input type="hidden" name="id" value={id} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline" type="button">
-                Cancelar
-              </Button>
-            </DialogClose>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Cancelar</AlertDialogCancel>
             <BotaoDeEnvio variant="destructive">Excluir</BotaoDeEnvio>
-          </DialogFooter>
+          </AlertDialogFooter>
         </FormularioDeAcao>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternar, comFiltros, comPeriodo, filtrosAtivos, filtrosLigados, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "./filtros";
+import { alternar, comFiltros, comPeriodo, filtrosAtivos, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "./filtros";
 
 const hoje = "2026-11-26";
 const padrao: FiltrosDeContas = {
@@ -169,28 +169,6 @@ describe("filtrosParaBusca", () => {
       "mes=2026-10&comparar=2026-03&aba=sabin&de=2026-10-05&ate=2026-10-20&data=entrada&situacao=efetivada&categoria=repasse-tni&fornecedor=Fornecedor+%26+Cia&aprovacao=bloqueada",
     );
     expect(lerFiltros(new URLSearchParams(busca), hoje)).toEqual(filtros);
-  });
-});
-
-describe("filtrosLigados", () => {
-  it("sem nada fora do padrão, zero", () => {
-    expect(filtrosLigados(padrao)).toBe(0);
-  });
-
-  it("o recorte da fila não conta como filtro do painel", () => {
-    expect(filtrosLigados(lerFiltros({ fila: "vencidas" }, hoje))).toBe(0);
-  });
-
-  it("conta cada filtro do painel fora do padrão, uma vez cada", () => {
-    expect(
-      filtrosLigados({ ...padrao, situacoes: ["aberta", "vencida"], categorias: ["imposto", "pessoal"], fornecedor: "Unimed" }),
-    ).toBe(3);
-    expect(filtrosLigados({ ...padrao, de: "2026-11-01", ate: "2026-11-15", tipoDeData: "entrada" })).toBe(2);
-  });
-
-  it("a aba e o mês do controle comum não são filtros do painel", () => {
-    expect(filtrosLigados({ ...padrao, aba: "stella" })).toBe(0);
-    expect(filtrosLigados({ ...padrao, mes: "2026-08", comparar: "2026-07", de: "2026-08-01", ate: "2026-08-31" })).toBe(0);
   });
 });
 

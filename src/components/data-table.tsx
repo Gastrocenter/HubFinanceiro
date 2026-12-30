@@ -142,6 +142,8 @@ export interface DataTableProps<TData extends RowData> {
   className?: string;
 }
 
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
 const auxiliarGenerico = colunasDe<Record<string, unknown>>();
 
 /** A marcação com Shift: o clique marca (ou desmarca) da última linha clicada até esta, na ordem que está na tela. */
@@ -317,7 +319,6 @@ export function DataTable<TData extends RowData>({
   const linhas = table.getRowModel().rows;
   const totalColunas = table.getVisibleLeafColumns().length;
   const selecionadas = marcadasAVista();
-  const podemSerMarcadas = table.getFilteredRowModel().rows.filter((r) => r.getCanSelect()).length;
 
   return (
     <MarcarLinha.Provider value={marcar}>
@@ -343,7 +344,7 @@ export function DataTable<TData extends RowData>({
           {escolherColunas && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="ml-auto">
+                <Button variant="outline" className={cn("ml-auto", cartao && "max-sm:hidden")}>
                   <Columns3 data-icon="inline-start" />
                   Colunas
                 </Button>
@@ -480,9 +481,8 @@ export function DataTable<TData extends RowData>({
       {(selecionavel || tamanhoPagina !== false) && (
         <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
           <span aria-live="polite">
-            {selecionavel
-              ? `${selecionadas.length} de ${podemSerMarcadas} selecionada(s) · ${table.getFilteredRowModel().rows.length} registro(s)`
-              : `${table.getFilteredRowModel().rows.length} registro(s)`}
+            {selecionadas.length > 0 && `${contar(selecionadas.length, "marcado", "marcados")} de `}
+            {contar(table.getFilteredRowModel().rows.length, "registro", "registros")}
           </span>
           {tamanhoPagina !== false && (
             <div className="flex items-center gap-2">
