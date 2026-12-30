@@ -1,0 +1,17 @@
+# 59 — Padrão de telas e a Conferência como modelo
+
+Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, não têm boa experiência de uso, e isso se repete no projeto. Resolver e padronizar, com componentes do shadcn.
+
+## Decisões
+- O segundo menu de Configurações sai: ficam a página de cartões e a trilha no topo.
+- O padrão está em `docs/padrao-de-telas.md`; a skill `usability-hci` (MIT, https://github.com/strzyzewski/hci-ux-skill, commit `9f92d04`) fica no projeto, em `.agents/skills`.
+- A Conferência mostra tarefas por tipo (`src/conferencia/tarefas.ts`), não linhas. Cada uma diz o que causa e leva ao lugar de resolver.
+- Conferir várias de uma vez só nos tipos que apenas pedem confirmação (conta, procedimento e repasse apagados; repasse sem procedimento). Cada pendência fecha na sua transação, por `resolver_pendencia`, com a mesma justificativa: sem migration.
+- `shadcn/tailwind.css` entra no `globals.css`: sem ele as variantes de estado (`data-active`, `data-checked`, `data-open`) não funcionavam.
+
+## Etapas
+- [x] 1. Base: segundo menu, skill, componentes, padrão escrito
+- [x] 2. Conferência
+- [ ] 3. As outras telas de Configurações
+- [ ] 4. O resto do Hub, por gravidade
+- [ ] 5. Lint que recusa botão, campo e tabela feitos à mão

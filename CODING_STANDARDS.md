@@ -33,3 +33,8 @@ Lido na revisão (`/code-review`). Cada regra é um julgamento que nenhum linter
 ## Banco
 
 **Tabela e função novas nascem fechadas ao navegador**: RLS ligado e forçado, sem policy, privilégios de `anon`/`authenticated` revogados, `search_path = ''` nas funções, e a tabela/função acrescentada a `src/integracao/isolamento-do-navegador.test.ts` com corpo real (a recusa tem que ser `401`/`42501`, não `400`/`404`).
+
+## Telas
+
+**Toda tela segue `docs/padrao-de-telas.md`**: um dos quatro tipos, `Tela` e `CabecalhoDaTela` no topo, componente do shadcn e texto sem código interno. Modelo: a Conferência (issue 59).
+- Sinal na revisão: segundo menu, duas buscas na mesma tela, `<button>`, `<select>` ou `<table>` escritos à mão, chave ou código do sistema à vista, ação da linha cortada a 1400 px.

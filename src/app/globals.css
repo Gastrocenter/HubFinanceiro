@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* As variantes de estado dos componentes do shadcn (data-active, data-checked, data-open…). Sem elas, aba e chave não mostram o estado. */
+@import "shadcn/tailwind.css";
 /* Classes usadas pelo Streamdown nas respostas do assistente (issue 43). */
 @source "../../node_modules/streamdown/dist/*.js";
 
