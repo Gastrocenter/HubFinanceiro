@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import type { FiltrosDeContas } from "./filtros";
 import type { DetalheDaConta } from "./exportar";
+import type { UnidadeDoPlano } from "./unidade-do-plano";
 import type { ProntidaoDoBanco } from "@/omie/prontidao";
 
 export type Natureza = "pagar" | "receber";
@@ -82,6 +83,41 @@ export async function lerTotais(db: SupabaseClient, natureza: Natureza, f: Filtr
 /** Todas as linhas de um filtro, na ordem da tabela. Página a página: o PostgREST corta uma resposta em 1000 linhas. */
 export const lerLinhas = (db: SupabaseClient, natureza: Natureza, f: FiltrosDeContas) =>
   lerTudo<LinhaDeConta>((de, ate) => db.rpc("listar_contas", parametros(natureza, f)).range(de, ate), `listar contas a ${natureza}`);
+
+/** Monta o mapa id → unidade do plano, só com os valores que `unidade_do_plano` pode devolver. */
+export function unidadesPorConta(
+  linhas: readonly { id: number | string; unidade_do_plano: string | null }[],
+): Map<number, UnidadeDoPlano> {
+  const porId = new Map<number, UnidadeDoPlano>();
+  for (const l of linhas) {
+    if (l.unidade_do_plano === "stella" || l.unidade_do_plano === "sabin" || l.unidade_do_plano === "caixa") {
+      porId.set(Number(l.id), l.unidade_do_plano);
+    }
+  }
+  return porId;
+}
+
+/**
+ * Unidade de cada conta da tabela pela coluna gravada `unidade_do_plano` (a mesma que filtra a aba). `codigo_local` é o
+ * local do ProDoctor e fica "1" para todas, inclusive as do Sabin; a unidade só vem do plano.
+ */
+export async function lerUnidadesDasContas(
+  db: SupabaseClient,
+  ids: readonly number[],
+): Promise<Map<number, UnidadeDoPlano>> {
+  const LOTE = 300;
+  const lotes: number[][] = [];
+  for (let i = 0; i < ids.length; i += LOTE) lotes.push(ids.slice(i, i + LOTE));
+  const respostas = await Promise.all(
+    lotes.map((lote) => db.from("contas_pagar_receber").select("id, unidade_do_plano").in("id", lote)),
+  );
+  const linhas: { id: number; unidade_do_plano: string | null }[] = [];
+  for (const { data, error } of respostas) {
+    if (error) throw new Error(`unidade das contas: ${error.message}`);
+    linhas.push(...((data ?? []) as { id: number; unidade_do_plano: string | null }[]));
+  }
+  return unidadesPorConta(linhas);
+}
 
 /**
  * O que o relatório do ProDoctor tem e a tabela não (issue 42): local, item com o sufixo da unidade, forma de

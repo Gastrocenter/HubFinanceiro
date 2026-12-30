@@ -1,6 +1,5 @@
 import { Suspense, cache } from "react";
 import { notFound } from "next/navigation";
-import { formatarReais } from "@/dominio/formatar-reais";
 import { formatarData, formatarDataHora } from "@/dominio/formatar-data";
 import { lerNomesDosUsuarios } from "@/admin/ler-usuarios";
 import { exigirAcesso } from "@/lib/sessao";
@@ -8,21 +7,28 @@ import { temPermissao } from "@/dominio/permissoes";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { comFiltros, filtrosAtivos, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "@/contas/filtros";
+import { periodoDoMes } from "@/contas/periodo";
+import { resumoDasContas, resumoDoPeriodo } from "@/contas/resumo-contas";
 import { situacaoDaLinha } from "@/contas/visao-do-mes";
 import { etapaDaConta } from "@/contas/etapa";
 import { prazoDoVencimento } from "@/contas/prazo";
 import { etapasDaFila, somarPorEtapa } from "@/contas/fila-de-trabalho";
-import { unidadeDoPlano } from "@/contas/unidade-do-plano";
 import { BotaoDeExportar } from "@/components/botao-de-exportar";
 import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { hojeEmSaoPaulo, ROTULO_DA_ABA, type Busca } from "@/dominio/selecao";
-import { consultarContas, lerProntidaoParaOmie, type LinhaDoResumo, type Natureza } from "@/contas/consultar-contas";
+import {
+  consultarContas,
+  lerProntidaoParaOmie,
+  lerUnidadesDasContas,
+  type LinhaDoResumo,
+  type Natureza,
+} from "@/contas/consultar-contas";
 import { lerProntidao, pagaAntesDoComeco, type ProntidaoDoBanco } from "@/omie/prontidao";
 import { estadoDaContaNoOmie, passaNoFiltro, ROTULO_DO_FILTRO, type AprovacaoDaConta } from "@/omie/estado-da-conta";
 import { lerEnviosDasContas } from "@/omie/repositorio-do-envio";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { TabelaDeContas, type ContaDaTabela } from "./tabela-de-contas";
-import { ResumoDasContas, type MetricaDoResumo } from "./resumo-das-contas";
+import { ResumoDasContas } from "./resumo-das-contas";
 import { EnviarEmMassa } from "../../omie/enviar-em-massa";
 import { NovaConta, type OpcoesDaContaDoHub } from "./conta-do-hub";
 import { ehContaDoHub, mudancasDaContaDoHub, numeroNaTela, type ContaDoHub, type TipoDeFornecedor } from "@/contas/conta-do-hub";
@@ -180,9 +186,10 @@ async function TabelaDoFiltro(props: DaPagina) {
   const sessao = await exigirAcesso("ver_contas");
   const ids = linhas.map((l) => l.id);
   const podeLancar = natureza === "pagar" && temPermissao(sessao.perfis, "lancar_despesa");
-  const [prontidao, envios, mudaram, apps, doHub, opcoesDoHub] = await Promise.all([
+  const [prontidao, envios, unidades, mudaram, apps, doHub, opcoesDoHub] = await Promise.all([
     lerProntidaoParaOmie(db, ids),
     lerEnviosDasContas(db, ids),
+    lerUnidadesDasContas(db, ids),
     // Os títulos enviados que mudaram no ProDoctor: a pendência aberta da Conferência (issue 51). São poucos.
     db
       .from("pendencias")
@@ -227,7 +234,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       aprovacao: prontidao.get(l.id)?.aprovacao ?? null,
       envio: envios.get(l.id)?.estado ?? null,
     });
-    const unidade = unidadeDoPlano(l.codigo_local);
+    const unidade = unidades.get(l.id) ?? "caixa";
     return {
       id: String(l.id),
       natureza,
@@ -252,6 +259,15 @@ async function TabelaDoFiltro(props: DaPagina) {
   const contas = todas.filter((c) => passaNoFiltro(c.omie, filtros.aprovacao));
   const porEtapa = somarPorEtapa(todas);
   const contagem = Object.fromEntries(Object.entries(porEtapa).map(([e, s]) => [e, s.contas])) as Record<keyof typeof porEtapa, number>;
+  // O resumo segue a mesma tabela: sem status escolhido vem do banco; com status, soma as linhas daquele status.
+  const situacaoPorId = new Map(linhas.map((l) => [l.id, situacaoDaLinha(l)]));
+  const resumoDoFiltro = filtros.aprovacao
+    ? resumoDasContas(contas.map((c) => ({ valor: c.valor, situacao: situacaoPorId.get(Number(c.id)) ?? "aberta" })))
+    : resumoDoPeriodo(totais, linhas);
+  const mesInteiro =
+    !filtros.fila &&
+    filtros.de === periodoDoMes(filtros.mes).de &&
+    filtros.ate === periodoDoMes(filtros.mes).ate;
   // Todo filtro ativo vira etiqueta com "✕", para tirar sem abrir o painel; o botão "Filtros" mostra quantos são.
   const etiquetas = [
     ...(filtros.aprovacao
@@ -283,22 +299,15 @@ async function TabelaDoFiltro(props: DaPagina) {
       rotulo: `${ROTULO_DO_FILTRO[e]} · ${porEtapa[e].contas}`,
     })),
   ];
-  // Com um status escolhido, o total do banco é de todos os status: o resumo mostra o daquele status, somado nas linhas.
-  const metricas: MetricaDoResumo[] = filtros.aprovacao
-    ? [
-        { rotulo: "Contas", valor: String(contas.length) },
-        { rotulo: `Valor em “${ROTULO_DO_FILTRO[filtros.aprovacao]}”`, valor: formatarReais(porEtapa[filtros.aprovacao].total) },
-      ]
-    : [
-        { rotulo: "Contas", valor: String(totais.contas) },
-        { rotulo: "Em aberto", valor: formatarReais(totais.em_aberto) },
-        { rotulo: "Vencido", valor: formatarReais(totais.vencido) },
-        { rotulo: t.efetivado, valor: formatarReais(totais.efetivado) },
-      ];
-
   return (
     <section aria-label="Contas do filtro" className="flex flex-col gap-4">
-      <ResumoDasContas periodo={periodoEmTexto(filtros, t.efetivacao)} metricas={metricas} />
+      <ResumoDasContas
+        periodo={periodoEmTexto(filtros, t.efetivacao)}
+        natureza={natureza}
+        resumo={resumoDoFiltro}
+        rotuloDoTotal={mesInteiro ? "total do mês" : "total do período"}
+        rotuloDoRecorte={mesInteiro ? "no mês" : "no período"}
+      />
       <TabelaDeContas
         contas={contas}
         natureza={natureza}
