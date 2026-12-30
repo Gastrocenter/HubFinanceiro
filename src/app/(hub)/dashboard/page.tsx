@@ -8,6 +8,7 @@ import { lerIndicadorEscolhido } from "@/painel/indicador-em-foco";
 import { lerRegime } from "@/dre/dre";
 import { SeletorDeRegime } from "@/components/seletor-de-regime";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Secao } from "./bloco";
 import { FalhaDoBloco } from "./falha-do-bloco";
@@ -68,23 +69,19 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   return (
     <>
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="font-heading text-[1.75rem] leading-tight font-medium tracking-tight md:text-[2.125rem]">Dashboard</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{saudacao(horaEmSaoPaulo())}. Este é o financeiro da clínica em {mes}.</p>
-        </div>
+      <CabecalhoDaTela titulo="Dashboard" descricao={`${saudacao(horaEmSaoPaulo())}. Este é o financeiro da clínica em ${mes}.`}>
         {temNumeros && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+          <>
             {contas && <SeletorDeRegime regime={regime} caminho="/dashboard" query={query} rotulo="Regime do resultado e das margens" />}
             <ControleDePeriodo hoje={hoje} comparar />
-          </div>
+          </>
         )}
-      </header>
+      </CabecalhoDaTela>
 
       {!temNumeros ? (
-        <p className="mt-6 text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
+        <p className="text-sm text-muted-foreground">Seu perfil ainda não tem telas do financeiro.</p>
       ) : (
-        <div className="mt-6 flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {(contas || receita) && (
             <section aria-label={`Números de ${mes}`}>
               <FalhaDoBloco titulo="os números do mês">
@@ -156,17 +153,19 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
 export default function Dashboard({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <div className="dashboard-finora mx-auto w-full min-w-0 max-w-7xl bg-background p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <Suspense
-        fallback={
-          <div className="flex flex-col gap-4">
-            <Skeleton className="h-12 w-72 rounded-lg" />
-            <NumerosCarregando />
-          </div>
-        }
-      >
-        <Conteudo busca={searchParams} />
-      </Suspense>
+    <div className="dashboard-finora">
+      <Tela>
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-12 w-72 rounded-lg" />
+              <NumerosCarregando />
+            </div>
+          }
+        >
+          <Conteudo busca={searchParams} />
+        </Suspense>
+      </Tela>
     </div>
   );
 }

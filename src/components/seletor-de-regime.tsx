@@ -26,7 +26,7 @@ export function SeletorDeRegime({
   rotulo: string;
 }) {
   return (
-    <nav aria-label={rotulo} className="inline-flex rounded-lg border bg-card p-0.5">
+    <nav aria-label={rotulo} className="inline-flex h-9 items-center rounded-full bg-muted p-1">
       {OPCOES.map((o) => (
         <Link
           key={o.valor}
@@ -37,7 +37,7 @@ export function SeletorDeRegime({
           aria-current={o.valor === regime ? "true" : undefined}
           scroll={false}
           className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+            "rounded-full px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
             o.valor === regime ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
           )}
         >

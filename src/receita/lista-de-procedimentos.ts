@@ -38,6 +38,14 @@ export function lerLista(busca: Busca): { filtro: FiltroDeGlosa; pagina: number 
   };
 }
 
+export type VisaoDaReceita = "resumo" | "procedimentos";
+
+/** A aba da tela (`?ver=`). Link antigo com filtro de glosa ou página já era da lista: abre nela. */
+export function lerVisao(busca: Busca): VisaoDaReceita {
+  const daLista = ["glosa", "pagina"].some((chave) => primeiro(busca, chave) !== undefined);
+  return primeiro(busca, "ver") === "procedimentos" || daLista ? "procedimentos" : "resumo";
+}
+
 /** As linhas da página, para o `.range()` do PostgREST (os dois lados inclusivos). */
 export const faixaDaPagina = (pagina: number) => ({
   de: (pagina - 1) * PROCEDIMENTOS_POR_PAGINA,

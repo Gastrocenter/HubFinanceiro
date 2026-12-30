@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
-import { cn } from "cn";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { formatarData } from "@/dominio/formatar-data";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
@@ -14,13 +12,16 @@ import {
   type FiltroDeGlosa,
   type LinhaDeProcedimento,
 } from "@/receita/lista-de-procedimentos";
-import { buttonVariants } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { BotaoDeExportar } from "@/components/botao-de-exportar";
+import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
+import { PaginasNoEndereco } from "@/components/paginas-no-endereco";
+import { TabelaDeNumeros, type ColunaDeNumeros } from "@/components/tabela-de-numeros";
 
-const ROTULO: Record<FiltroDeGlosa, string> = { todos: "Todos", glosa: "Com glosa", recuperado: "Recuperados" };
+const ROTULO: Record<FiltroDeGlosa, string> = { todos: "Todos os procedimentos", glosa: "Com glosa", recuperado: "Recuperados" };
 
 /**
- * A lista de procedimentos do mês (issue 38): pílulas Todos, Com glosa e Recuperados, 50 por página, e a soma do filtro
+ * A lista de procedimentos do mês (issue 38): filtro de glosa, 50 por página, e a soma do filtro
  * inteiro no rodapé. Sem paciente (ADR-0005). Com "Com glosa", o rodapé soma toda a glosa do mês.
  */
 export async function ListaDeProcedimentos({
@@ -49,117 +50,57 @@ export async function ListaDeProcedimentos({
   };
   const exportar = comLista(query, { pagina: 1 });
 
+  const colunas: ColunaDeNumeros<LinhaDeProcedimento>[] = [
+    { id: "data", rotulo: "Data", noCartao: "legenda", className: "whitespace-nowrap tabular-nums font-normal", celula: (l) => formatarData(l.data) },
+    { id: "procedimento", rotulo: "Procedimento", noCartao: "titulo", celula: (l) => l.procedimento },
+    { id: "profissional", rotulo: "Profissional", celula: (l) => l.profissional },
+    { id: "convenio", rotulo: "Convênio", celula: (l) => l.convenio },
+    { id: "bruto", rotulo: "Valor", numero: true, noCartao: "destaque", celula: (l) => formatarReais(l.bruto) },
+    { id: "glosa", rotulo: "Glosa", numero: true, celula: (l) => realce(l.glosa, "text-destructive") },
+    { id: "recuperado", rotulo: "Recuperado", numero: true, celula: (l) => realce(l.recuperado, "text-success") },
+  ];
+  const oQue = filtro === "glosa" ? "com glosa " : filtro === "recuperado" ? "com valor recuperado " : "";
+
   return (
-    <section aria-labelledby="titulo-procedimentos" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="titulo-procedimentos" className="font-heading text-lg font-semibold">
-          Procedimentos de {rotuloDoMes(selecao.mes)}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <nav aria-label="Filtro de glosa" className="flex flex-wrap gap-1.5">
-            {FILTROS_DE_GLOSA.map((f) => (
-              <Link
-                key={f}
-                href={link({ filtro: f })}
-                aria-current={f === filtro ? "page" : undefined}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-semibold",
-                  f === filtro ? "bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-secondary",
-                )}
-              >
-                {ROTULO[f]}
-              </Link>
-            ))}
-          </nav>
-          <a href={`/receita/exportar${exportar ? `?${exportar}` : ""}`} className={buttonVariants({ variant: "outline", size: "sm" })} download>
-            <Download aria-hidden />
-            Exportar
-          </a>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto rounded-[20px] bg-card px-1">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Data</TableHead>
-              <TableHead>Procedimento</TableHead>
-              <TableHead>Profissional</TableHead>
-              <TableHead>Convênio</TableHead>
-              <TableHead className="text-right">Valor</TableHead>
-              <TableHead className="text-right">Glosa</TableHead>
-              <TableHead className="text-right">Recuperado</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {linhas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                  {pagina > 1 ? (
-                    <Link href={link({ pagina: 1 })} className="underline">
-                      Esta página não existe. Voltar à primeira.
-                    </Link>
-                  ) : (
-                    `Nenhum procedimento ${filtro === "glosa" ? "com glosa " : filtro === "recuperado" ? "com valor recuperado " : ""}neste mês.`
-                  )}
-                </TableCell>
-              </TableRow>
-            ) : (
-              linhas.map((l) => (
-                <TableRow key={l.id}>
-                  <TableCell className="whitespace-nowrap tabular-nums">{formatarData(l.data)}</TableCell>
-                  <TableCell className="max-w-72 truncate" title={l.procedimento}>
-                    {l.procedimento}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{l.profissional}</TableCell>
-                  <TableCell className="whitespace-nowrap">{l.convenio}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.bruto)}</TableCell>
-                  <TableCell className={cn("text-right tabular-nums", arredondarParaCentavos(l.glosa) !== 0n && "font-medium text-destructive")}>
-                    {formatarReais(l.glosa)}
-                  </TableCell>
-                  <TableCell className={cn("text-right tabular-nums", arredondarParaCentavos(l.recuperado) !== 0n && "font-medium text-success")}>
-                    {formatarReais(l.recuperado)}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-          {total && (
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={4}>
-                  {total.total_linhas} {total.total_linhas === 1 ? "procedimento" : "procedimentos"} no filtro
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.total_bruto)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.total_glosa)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.total_recuperado)}</TableCell>
-              </TableRow>
-            </TableFooter>
-          )}
-        </Table>
-      </div>
-
-      {paginas > 1 && (
-        <nav aria-label="Páginas" className="flex items-center justify-end gap-2 text-sm">
-          <Link
-            href={link({ pagina: pagina - 1 })}
-            aria-disabled={pagina <= 1}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), pagina <= 1 && "pointer-events-none opacity-50")}
-          >
-            Anterior
-          </Link>
-          <span className="tabular-nums" aria-current="page">
-            {Math.min(pagina, paginas)} / {paginas}
-          </span>
-          <Link
-            href={link({ pagina: pagina + 1 })}
-            aria-disabled={pagina >= paginas}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), pagina >= paginas && "pointer-events-none opacity-50")}
-          >
-            Próxima
-          </Link>
-        </nav>
-      )}
-    </section>
+    <BlocoDaTela
+      titulo={`Procedimentos de ${rotuloDoMes(selecao.mes)}`}
+      acoes={
+        <>
+          <FiltroNoEndereco
+            rotulo="Filtro de glosa"
+            atual={filtro}
+            opcoes={FILTROS_DE_GLOSA.map((f) => ({ valor: f, rotulo: ROTULO[f], href: link({ filtro: f }) }))}
+          />
+          <BotaoDeExportar href={`/receita/exportar${exportar ? `?${exportar}` : ""}`} />
+        </>
+      }
+    >
+      <TabelaDeNumeros
+        colunas={colunas}
+        linhas={linhas}
+        chave={(l) => l.id}
+        vazio={
+          pagina > 1 ? (
+            <Link href={link({ pagina: 1 })} className="underline">Esta página não existe. Voltar à primeira.</Link>
+          ) : (
+            `Nenhum procedimento ${oQue}neste mês.`
+          )
+        }
+        somas={
+          total && [
+            {
+              chave: "total",
+              rotulo: `${total.total_linhas.toLocaleString("pt-BR")} ${total.total_linhas === 1 ? "procedimento" : "procedimentos"} ${oQue}no mês`,
+              valores: { bruto: formatarReais(total.total_bruto), glosa: formatarReais(total.total_glosa), recuperado: formatarReais(total.total_recuperado) },
+            },
+          ]
+        }
+      />
+      <PaginasNoEndereco pagina={pagina} paginas={paginas} href={(p) => link({ pagina: p })} />
+    </BlocoDaTela>
   );
 }
+
+/** A cor é só de quem tem valor; o zero a tabela já apaga. */
+const realce = (valor: string, classe: string) =>
+  arredondarParaCentavos(valor) === 0n ? formatarReais(valor) : <span className={`font-medium ${classe}`}>{formatarReais(valor)}</span>;

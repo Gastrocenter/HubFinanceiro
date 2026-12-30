@@ -9,17 +9,24 @@ export function EsqueletoDeTela({
   tabelas = 1,
   filtros = true,
   largura = "max-w-5xl",
+  soConteudo = false,
 }: {
   indicadores?: number;
   tabelas?: number;
   filtros?: boolean;
   largura?: string;
+  /** Dentro de uma `Tela` com o cabeçalho já à vista: só indicadores e tabelas, sem repetir margem e título. */
+  soConteudo?: boolean;
 }) {
   return (
-    <div className={`mx-auto w-full min-w-0 ${largura} p-8 pt-4`} aria-busy="true" aria-label="Carregando">
-      <Skeleton className="h-8 w-72" />
-      <Skeleton className="mt-3 h-4 w-full max-w-xl" />
-      {filtros && (
+    <div className={soConteudo ? "w-full min-w-0 *:first:mt-0" : `mx-auto w-full min-w-0 ${largura} p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4`} aria-busy="true" aria-label="Carregando">
+      {!soConteudo && (
+        <>
+          <Skeleton className="h-8 w-72 max-w-full" />
+          <Skeleton className="mt-3 h-4 w-full max-w-xl" />
+        </>
+      )}
+      {filtros && !soConteudo && (
         <div className="mt-6 flex gap-2">
           {[88, 96, 80, 92].map((w) => (
             <Skeleton key={w} className="h-8 rounded-lg" style={{ width: w }} />
@@ -29,7 +36,7 @@ export function EsqueletoDeTela({
       {indicadores > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {Array.from({ length: indicadores }, (_, i) => (
-            <Skeleton key={i} className="h-20 rounded-xl" />
+            <Skeleton key={i} className="h-32 rounded-[20px]" />
           ))}
         </div>
       )}

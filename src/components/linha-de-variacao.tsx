@@ -34,7 +34,7 @@ function corDoIcone(sentido: Variacao["sentido"], polaridade: Polaridade, superf
 }
 
 /**
- * "+8% (+R$ 74,07) vs out 2026" (issues 15 e 16). O sinal, o ícone e a palavra para o leitor de tela dizem o sentido;
+ * "+8% vs out/2026" (issues 15 e 16), numa linha só; a diferença em reais fica no título e no leitor de tela. O sinal, o ícone e a palavra para o leitor de tela dizem o sentido;
  * a cor do ícone só reforça. Sem dado no mês comparado, "—". `aviso` marca a conta que ainda pode mudar: "parcial" no
  * mês em andamento, "projeção" num mês futuro.
  */
@@ -57,15 +57,16 @@ export function LinhaDeVariacao({
   const Icone = sentido?.icone ?? Minus;
   return (
     <span
+      title={sentido ? `${v.percentual} (${v.diferenca}) vs ${contra}` : `Sem dado em ${contra}`}
       className={cn(
-        "flex w-fit flex-wrap items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+        "flex w-fit max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
         FUNDO[superficie],
         className,
       )}
     >
       <Icone className={cn("size-3.5 shrink-0", corDoIcone(v.sentido, polaridade, superficie))} aria-hidden />
-      {sentido && <span className="sr-only">{sentido.palavra}:</span>}
-      {sentido ? `${v.percentual} (${v.diferenca}) vs ${contra}` : <span title={`Sem dado em ${contra}`}>— vs {contra}</span>}
+      {sentido && <span className="sr-only">{`${sentido.palavra} de ${v.diferenca}:`}</span>}
+      <span className="whitespace-nowrap">{sentido ? v.percentual : "—"} vs {contra}</span>
       {aviso && sentido && <span className="font-normal opacity-80">· {aviso}</span>}
     </span>
   );

@@ -41,7 +41,12 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 | pedir dados para concluir a ação | `Dialog` com `FormularioDeAcao` |
 | ver o detalhe sem sair da lista | `Sheet` |
 | escolher um entre muitos (categoria, cadastro do Omie) | `EscolherNaLista`, com busca e "Salvar" |
-| lista de registros | `DataTable`; no cartão do celular, a ação no canto e `DadoDoCartao` para cada dado |
+| tabela de um painel, com somas e ordem por coluna | `TabelaDeNumeros` (vem pronta do servidor); no celular vira cartão sozinha, sem os dados zerados |
+| um assunto dentro da tela (título, frase, filtro ou exportar, nota) | `BlocoDaTela` |
+| levar a tela para fora | `BotaoDeExportar`; com mais de um arquivo ou impressão, `MenuDeExportar` |
+| páginas cortadas no servidor | `PaginasNoEndereco` |
+| carregar o conteúdo com o cabeçalho já à vista | `EsqueletoDeTela` com `soConteudo` |
+| lista de registros com busca, seleção ou ação | `DataTable`; no cartão do celular, a ação no canto e `DadoDoCartao` para cada dado |
 | lista de tarefas | `LinhaDeTarefa` (sobre `Item`) |
 | escolher um mês | `Select` com os meses por nome; `type="month"` vira texto solto no Firefox |
 | estado de um registro | `Status` |
@@ -49,6 +54,6 @@ Sempre o shadcn de `src/components/ui/`; falta algum, instale com `npx shadcn@la
 
 ## Antes de entregar
 
-- Abrir com dados reais a 1400 px e a 390 px: nada cortado, nenhuma rolagem lateral da página.
+- Abrir com dados reais a 1400 px e a 390 px: nada cortado, nenhuma rolagem lateral da página. Dentro de uma caixa que rola, um texto `sr-only` pede `relative` na caixa, ou alarga a página inteira.
 - Percorrer só com o teclado: o foco aparece e a ordem faz sentido.
 - Ver a tela vazia, com erro e com muitos registros.

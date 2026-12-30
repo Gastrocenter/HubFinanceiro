@@ -1,19 +1,24 @@
 import { Suspense } from "react";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import Link from "next/link";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { arredondarParaCentavos, formatarReais } from "@/dominio/formatar-reais";
 import { exigirAcesso } from "@/lib/sessao";
-import { hojeEmSaoPaulo, lerSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
+import { comQuery, trocarParametros } from "@/dominio/endereco";
+import { hojeEmSaoPaulo, lerSelecao, levarSelecao, mudarSelecao, paraQuery, type Aba, type Busca } from "@/dominio/selecao";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { MesSemDados } from "@/components/mes-sem-dados";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { AbasDaTela } from "@/components/abas-da-tela";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
+import { TabelaDeNumeros, type ColunaDeNumeros } from "@/components/tabela-de-numeros";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
 import { Vazio } from "@/components/vazio";
 import { Skeleton } from "@/components/ui/skeleton";
 import { temPermissao } from "@/dominio/permissoes";
-import { lerLista } from "@/receita/lista-de-procedimentos";
+import { lerLista, lerVisao } from "@/receita/lista-de-procedimentos";
 import { BlocosCarregando, BlocosDaProducao } from "./blocos-da-producao";
 import { ListaDeProcedimentos } from "./lista-de-procedimentos";
 
@@ -28,7 +33,6 @@ type Linha = {
   recuperado: string;
   liquido: string;
 };
-
 
 /** Maior bruto primeiro, comparando em centavos inteiros (sem ponto flutuante). */
 function porBruto(a: Linha, b: Linha) {
@@ -48,21 +52,15 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   if (e1) throw new Error(e1.message);
   const disponiveis = (meses ?? []) as string[];
   const { filtro, pagina } = lerLista(endereco);
+  const visao = lerVisao(endereco);
+  const doResumo = trocarParametros(query, { ver: null, glosa: null, pagina: null });
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Receita por competência</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Procedimentos do ProDoctor pela data do atendimento. Líquido = bruto − glosa + recuperado.
-          </p>
-        </div>
+    <Tela>
+      <CabecalhoDaTela titulo="Receita" descricao="O que a clínica produziu no mês, pela data do atendimento. Líquido é o bruto menos a glosa, mais o recuperado.">
         <ControleDePeriodo hoje={hoje} />
-      </header>
-      <div>
-        <AvisoDeUnidade aba={aba} />
-      </div>
+      </CabecalhoDaTela>
+      <AvisoDeUnidade aba={aba} />
       {disponiveis.length === 0 ? (
         <Vazio titulo="Ainda não há receita sincronizada" descricao="A receita aparece aqui depois da primeira sincronização com o ProDoctor." />
       ) : !disponiveis.includes(mes) ? (
@@ -78,103 +76,87 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           <Suspense fallback={<BlocosCarregando />}>
             <BlocosDaProducao selecao={selecao} verRepasse={temPermissao(sessao.perfis, "ver_repasse")} />
           </Suspense>
-          <Suspense fallback={<Skeleton className="h-96 rounded-[20px]" />}>
-            <ListaDeProcedimentos selecao={selecao} filtro={filtro} pagina={pagina} query={query} />
-          </Suspense>
-          <Suspense fallback={<Skeleton className="h-64 rounded-[20px]" />}>
-            <ReceitaDoMes mes={mes} aba={aba} />
-          </Suspense>
+          <AbasDaTela
+            rotulo="Ver a receita por"
+            atual={visao}
+            abas={[
+              { valor: "resumo", rotulo: "Resumo", href: comQuery("/receita", doResumo) },
+              { valor: "procedimentos", rotulo: "Procedimentos", href: comQuery("/receita", trocarParametros(doResumo, { ver: "procedimentos" })) },
+            ]}
+          >
+            <Suspense key={`${visao}-${mes}-${aba}-${filtro}-${pagina}`} fallback={<Skeleton className="h-96 rounded-[20px]" />}>
+              {visao === "procedimentos" ? (
+                <ListaDeProcedimentos selecao={selecao} filtro={filtro} pagina={pagina} query={query} />
+              ) : (
+                <ReceitaDoMes mes={mes} aba={aba} query={query} />
+              )}
+            </Suspense>
+          </AbasDaTela>
         </>
       )}
-    </div>
+    </Tela>
   );
 }
 
-/** Os resumos de antes, por unidade e por profissional, abaixo da lista (issue 38). */
-async function ReceitaDoMes({ mes, aba }: { mes: string; aba: Aba }) {
+const DINHEIRO: ColunaDeNumeros<Linha>[] = [
+  { id: "linhas", rotulo: "Procedimentos", numero: true, celula: (l) => l.linhas.toLocaleString("pt-BR") },
+  { id: "bruto", rotulo: "Bruto", numero: true, celula: (l) => formatarReais(l.bruto) },
+  { id: "glosa", rotulo: "Glosa", numero: true, celula: (l) => formatarReais(l.glosa) },
+  { id: "recuperado", rotulo: "Recuperado", numero: true, celula: (l) => formatarReais(l.recuperado) },
+  { id: "liquido", rotulo: "Líquido", numero: true, noCartao: "destaque", celula: (l) => formatarReais(l.liquido) },
+];
+
+/** O resumo do mês: por unidade (só em Todas; numa aba de unidade seria uma linha só) e por profissional. */
+async function ReceitaDoMes({ mes, aba, query }: { mes: string; aba: Aba; query: string }) {
   const { data, error } = await criarClienteAdmin().rpc("resumo_receita", { p_mes: mes, p_aba: aba });
   if (error) throw new Error(error.message);
   const linhas = (data ?? []) as Linha[];
+  // Os grupos particionam a mesma base, então cada tabela soma exatamente a linha "total" do banco.
   const total = linhas.find((l) => l.agrupamento === "total");
-  const unidades = linhas.filter((l) => l.agrupamento === "unidade").sort(porBruto);
-  const profissionais = linhas.filter((l) => l.agrupamento === "profissional").sort(porBruto);
+  const somas = total
+    ? [{ chave: "total", rotulo: "Total", valores: Object.fromEntries(DINHEIRO.map((c) => [c.id, c.celula(total)])) }]
+    : [];
+  const chave = (l: Linha) => `${l.agrupamento}-${l.id ?? l.nome}`;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      {/* Numa aba de unidade, a tabela por unidade teria uma linha só: aparece em Todas, com a linha "Sem unidade". */}
-      {aba === "todas" && <Tabela titulo="Por unidade" linhas={unidades} total={total} />}
-      <Tabela titulo="Por profissional" linhas={profissionais} total={total} profissional />
+    <div className="flex flex-col gap-6">
+      {aba === "todas" && (
+        <BlocoDaTela titulo="Por unidade">
+          <TabelaDeNumeros
+            colunas={[{ id: "nome", rotulo: "Unidade", celula: (l) => l.nome }, ...DINHEIRO]}
+            linhas={linhas.filter((l) => l.agrupamento === "unidade").sort(porBruto)}
+            chave={chave}
+            somas={somas}
+          />
+        </BlocoDaTela>
+      )}
+      <BlocoDaTela titulo="Por profissional">
+        <TabelaDeNumeros
+          colunas={[{ id: "nome", rotulo: "Profissional", celula: (l) => <Profissional l={l} query={query} /> }, ...DINHEIRO]}
+          linhas={linhas.filter((l) => l.agrupamento === "profissional").sort(porBruto)}
+          chave={chave}
+          somas={somas}
+        />
+      </BlocoDaTela>
     </div>
   );
 }
 
-function Tabela({
-  titulo,
-  linhas,
-  total,
-  profissional = false,
-}: {
-  titulo: string;
-  linhas: Linha[];
-  /** Linha "total" do banco: os grupos particionam a mesma base, então somam exatamente isto. */
-  total?: Linha;
-  /** Por profissional: marca quem está sem de-para ou a revisar. A linha de unidade (do convênio) não tem id. */
-  profissional?: boolean;
-}) {
+/** O nome abre a produção dele em Médicos; a etiqueta diz quem falta ligar ou revisar em Cadastros. */
+function Profissional({ l, query }: { l: Linha; query: string }) {
+  if (l.id === null) return <>{l.nome} <Status tom="erro" className="ml-1">sem cadastro ligado</Status></>;
   return (
-    <section className="min-w-0">
-      <h2 className="font-heading text-lg font-semibold">{titulo}</h2>
-      <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead className="text-right">Proced.</TableHead>
-              <TableHead className="text-right">Bruto</TableHead>
-              <TableHead className="text-right">Glosa</TableHead>
-              <TableHead className="text-right">Líquido</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {linhas.map((l) => (
-              <TableRow key={`${l.agrupamento}-${l.id ?? l.nome}`}>
-                <TableCell>
-                  {l.nome}
-                  {profissional && l.id === null && <Status tom="erro" className="ml-2">sem de-para</Status>}
-                  {profissional && l.id !== null && l.eh_medico === null && (
-                    <Status tom="atencao" className="ml-2">a revisar</Status>
-                  )}
-                  {profissional && l.eh_medico === false && (
-                    <Status tom="neutro" className="ml-2">não é médico</Status>
-                  )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{l.linhas}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(l.bruto)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(l.glosa)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(l.liquido)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          {total && (
-            <TableFooter>
-              <TableRow>
-                <TableCell>Total</TableCell>
-                <TableCell className="text-right tabular-nums">{total.linhas}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.bruto)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.glosa)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(total.liquido)}</TableCell>
-              </TableRow>
-            </TableFooter>
-          )}
-        </Table>
-      </div>
-    </section>
+    <>
+      <Link href={levarSelecao(`/medicos/${l.id}`, query)} className="underline-offset-4 hover:underline">{l.nome}</Link>
+      {l.eh_medico === null && <Status tom="atencao" className="ml-2">a revisar</Status>}
+      {l.eh_medico === false && <Status tom="neutro" className="ml-2">não é médico</Status>}
+    </>
   );
 }
 
 export default function Receita({ searchParams }: { searchParams: Promise<Busca> }) {
   return (
-    <Suspense fallback={<EsqueletoDeTela indicadores={4} tabelas={2} />}>
+    <Suspense fallback={<EsqueletoDeTela indicadores={4} tabelas={2} largura="max-w-7xl" />}>
       <Conteudo busca={searchParams} />
     </Suspense>
   );

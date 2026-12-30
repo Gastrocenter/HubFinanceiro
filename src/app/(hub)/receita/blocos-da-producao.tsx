@@ -40,8 +40,8 @@ export async function BlocosDaProducao({ selecao, verRepasse }: { selecao: Selec
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <BlocoDoMes fundo="escuro" titulo="Procedimentos" Icone={Stethoscope} valor={String(r.procedimentos)}>
-        {temComparado ? `${rc.procedimentos} em ${contra}` : `Sem procedimentos em ${contra}`}
+      <BlocoDoMes fundo="escuro" titulo="Procedimentos" Icone={Stethoscope} valor={r.procedimentos.toLocaleString("pt-BR")}>
+        {temComparado ? `${rc.procedimentos.toLocaleString("pt-BR")} em ${contra}` : `Sem procedimentos em ${contra}`}
       </BlocoDoMes>
       <BlocoDoMes
         fundo="rosa"

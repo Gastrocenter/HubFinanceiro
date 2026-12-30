@@ -62,8 +62,8 @@ export function GraficoDeEntradasESaidas({ dados, hoje, porUnidadePossivel }: { 
           ))}
         </div>
       )}
-      <div className="overflow-x-auto">
-        <ChartContainer config={config} className="aspect-auto h-64 min-w-[640px] w-full cursor-pointer" aria-hidden>
+      <div className="min-w-0">
+        <ChartContainer config={config} className="aspect-auto h-64 w-full min-w-0 cursor-pointer" aria-hidden>
           <BarChart
             data={dados}
             margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
@@ -92,34 +92,36 @@ export function GraficoDeEntradasESaidas({ dados, hoje, porUnidadePossivel }: { 
             />
             {vendoPorUnidade ? (
               <>
-                <Bar dataKey="entradasStella" stackId="entradas" fill="var(--color-stella)" />
-                <Bar dataKey="entradasSabin" stackId="entradas" fill="var(--color-sabin)" />
-                <Bar dataKey="entradasOutras" stackId="entradas" fill="var(--color-outras)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="saidasStella" stackId="saidas" fill="var(--color-stella)" fillOpacity={OPACIDADE_DA_SAIDA} />
-                <Bar dataKey="saidasSabin" stackId="saidas" fill="var(--color-sabin)" fillOpacity={OPACIDADE_DA_SAIDA} />
-                <Bar dataKey="saidasOutras" stackId="saidas" fill="var(--color-outras)" fillOpacity={OPACIDADE_DA_SAIDA} radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="entradasStella" stackId="entradas" fill="var(--color-stella)" />
+                <Bar isAnimationActive={false} dataKey="entradasSabin" stackId="entradas" fill="var(--color-sabin)" />
+                <Bar isAnimationActive={false} dataKey="entradasOutras" stackId="entradas" fill="var(--color-outras)" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="saidasStella" stackId="saidas" fill="var(--color-stella)" fillOpacity={OPACIDADE_DA_SAIDA} />
+                <Bar isAnimationActive={false} dataKey="saidasSabin" stackId="saidas" fill="var(--color-sabin)" fillOpacity={OPACIDADE_DA_SAIDA} />
+                <Bar isAnimationActive={false} dataKey="saidasOutras" stackId="saidas" fill="var(--color-outras)" fillOpacity={OPACIDADE_DA_SAIDA} radius={[4, 4, 0, 0]} />
               </>
             ) : (
               <>
-                <Bar dataKey="entradas" fill="var(--color-entradas)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="saidas" fill="var(--color-saidas)" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="entradas" fill="var(--color-entradas)" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="saidas" fill="var(--color-saidas)" radius={[4, 4, 0, 0]} />
               </>
             )}
           </BarChart>
         </ChartContainer>
-        <ol className="mt-2 flex min-w-[640px] border-t border-border pt-2" aria-label="Meses: abrir o resultado do mês">
+        <ol className="mt-2 flex border-t border-border pt-2" aria-label="Meses: abrir o resultado do mês">
           {dados.map((d) => (
-            <li key={d.mes} className="flex flex-1 justify-center">
+            <li key={d.mes} className="flex min-w-0 flex-1 justify-center">
               <Link
                 href={linkDoMes(d.mes)}
                 aria-current={d.escolhido ? "true" : undefined}
                 aria-label={`${d.rotulo}: entradas ${d.texto.entradas}, saídas ${d.texto.saidas}, resultado ${d.texto.resultado}`}
                 className={cn(
-                  "rounded-md px-1 py-0.5 text-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "rounded-md px-0.5 py-1 text-[0.7rem] sm:px-1 sm:text-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                   d.escolhido ? "font-semibold text-foreground underline underline-offset-4" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {d.rotulo}
+                {/* No celular cabe só o nome do mês; o ano está no texto para o leitor de tela. */}
+                <span className="sm:hidden">{d.rotulo.slice(0, 3)}</span>
+                <span className="max-sm:hidden">{d.rotulo}</span>
               </Link>
             </li>
           ))}

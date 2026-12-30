@@ -8,7 +8,7 @@ import type { Aba } from "@/dominio/selecao";
 export function AvisoDeUnidade({ aba }: { aba: Aba }) {
   if (aba === "todas") return null;
   return (
-    <p className="mt-4 text-sm text-muted-foreground">
+    <p className="text-sm text-muted-foreground">
       Separado pela unidade do convênio. Convênio sem unidade aparece só na aba Todas;{" "}
       <Link href="/cadastros?tipo=convenio&filtro=sem-unidade" className="underline">
         ver convênios sem unidade

@@ -5,7 +5,7 @@ import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
 import { ROTULO_DA_ABA, mesDe, type Selecao } from "@/dominio/selecao";
 import { janelaDoGrafico } from "@/painel/dashboard";
 import { variacao } from "@/dominio/variacao";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TabelaDeNumeros } from "@/components/tabela-de-numeros";
 import { Superficie } from "./bloco";
 import { lerRealizadoPorMes, lerResultado } from "./dados";
 import { linkDoAbertoNoMes, linkDoRealizado } from "./links";
@@ -103,27 +103,18 @@ export async function EntradasESaidas({ selecao, hoje }: { selecao: Selecao; hoj
         <GraficoDeEntradasESaidas dados={dados} hoje={hoje} porUnidadePossivel={selecao.aba === "todas"} />
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ver como tabela</summary>
-          <div className="mt-3 overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mês</TableHead>
-                  <TableHead className="text-right">Entradas</TableHead>
-                  <TableHead className="text-right">Saídas</TableHead>
-                  <TableHead className="text-right">Resultado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {dados.map((d) => (
-                  <TableRow key={d.mes}>
-                    <TableCell>{d.rotulo}</TableCell>
-                    <TableCell className="text-right tabular-nums">{d.texto.entradas}</TableCell>
-                    <TableCell className="text-right tabular-nums">{d.texto.saidas}</TableCell>
-                    <TableCell className="text-right tabular-nums">{d.texto.resultado}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <div className="mt-3">
+            <TabelaDeNumeros
+              moldura={false}
+              colunas={[
+                { id: "mes", rotulo: "Mês", celula: (d) => d.rotulo },
+                { id: "entradas", rotulo: "Entradas", numero: true, celula: (d) => d.texto.entradas },
+                { id: "saidas", rotulo: "Saídas", numero: true, celula: (d) => d.texto.saidas },
+                { id: "resultado", rotulo: "Resultado", numero: true, noCartao: "destaque", celula: (d) => d.texto.resultado },
+              ]}
+              linhas={dados}
+              chave={(d) => d.mes}
+            />
           </div>
         </details>
       </div>

@@ -100,7 +100,7 @@ function Numero({
       <header className="flex items-start justify-between gap-2">
         <h3 className="flex min-w-0 items-center gap-2 font-heading text-base leading-snug font-medium">
           <Icone className="size-[1.125rem] shrink-0" strokeWidth={1.7} aria-hidden />
-          <span className="truncate">{titulo}</span>
+          <span className="min-w-0">{titulo}</span>
           <InfoDoNumero titulo={titulo}>
             {children}
             <p className="opacity-75">

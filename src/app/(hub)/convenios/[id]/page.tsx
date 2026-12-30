@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Ban, Scale, TrendingUp, Wallet } from "lucide-react";
+import { Ban, Scale, TrendingUp, Wallet } from "lucide-react";
 import { comQuery } from "@/dominio/endereco";
 import { formatarData } from "@/dominio/formatar-data";
 import { centavosParaDesenho, formatarCentavos, formatarReais } from "@/dominio/formatar-reais";
@@ -19,7 +19,9 @@ import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { Status } from "@/components/status";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { TabelaDeNumeros } from "@/components/tabela-de-numeros";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 
 type MesDoConvenio = { mes: string; procedimentos: number; bruto: string; glosa: string; recuperado: string; recebido: string; repasse_centavos: string };
 type ContaDoConvenio = { id: number; numero: string; data_vencimento: string | null; valor: string; vencida: boolean; item: string };
@@ -71,126 +73,85 @@ async function Painel({ convenio, mes, hoje, verRepasse }: { convenio: Convenio;
         </BlocoDoMes>
       </div>
 
-      <section aria-labelledby="titulo-evolucao" className="rounded-[20px] bg-card p-4 sm:p-5">
-        <h2 id="titulo-evolucao" className="font-heading text-lg font-semibold">Evolução em 6 meses</h2>
-        <div className="mt-3 overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mês</TableHead>
-                <TableHead className="w-1/3">Produzido</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead className="text-right">Glosa</TableHead>
-                <TableHead className="text-right">Recebido</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {meses.map((m) => (
-                <TableRow key={m.mes}>
-                  <TableCell className="whitespace-nowrap">{rotuloDoMes(m.mes)}</TableCell>
-                  <TableCell>
-                    <span className="block h-2.5 rounded-full bg-chart-2" style={{ width: `${(centavosParaDesenho(m.bruto) / maior) * 100}%` }} aria-hidden />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(m.bruto)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(m.glosa)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(m.recebido)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Recebido: contas a receber do convênio baixadas no mês, pelo valor recebido. Não é o mesmo mês da produção.
-        </p>
-      </section>
+      <BlocoDaTela titulo="Evolução em 6 meses" nota="Recebido são as contas do convênio baixadas no mês, pelo valor recebido. Não é o mesmo mês da produção.">
+        <TabelaDeNumeros
+          colunas={[
+            { id: "mes", rotulo: "Mês", className: "whitespace-nowrap", celula: (m) => rotuloDoMes(m.mes) },
+            {
+              id: "barra",
+              rotulo: "",
+              className: "w-1/3 max-lg:hidden",
+              noCartao: "legenda",
+              celula: (m) => (
+                <span className="mt-1.5 block h-2.5 sm:mt-0 w-full min-w-32 rounded-full bg-muted" aria-hidden>
+                  <span className="block h-full rounded-full bg-chart-2" style={{ width: `${(centavosParaDesenho(m.bruto) / maior) * 100}%` }} />
+                </span>
+              ),
+            },
+            { id: "bruto", rotulo: "Produzido", numero: true, noCartao: "destaque", celula: (m) => formatarReais(m.bruto) },
+            { id: "glosa", rotulo: "Glosa", numero: true, celula: (m) => formatarReais(m.glosa) },
+            { id: "recebido", rotulo: "Recebido", numero: true, celula: (m) => formatarReais(m.recebido) },
+          ]}
+          linhas={meses}
+          chave={(m) => m.mes}
+        />
+      </BlocoDaTela>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section aria-labelledby="titulo-glosas" className="min-w-0">
-          <h2 id="titulo-glosas" className="font-heading text-lg font-semibold">Glosas de {rotuloDoMes(mes)}</h2>
-          <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Procedimento</TableHead>
-                  <TableHead>Profissional</TableHead>
-                  <TableHead className="text-right">Glosado</TableHead>
-                  <TableHead className="text-right">Recuperado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {glosas.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">Nenhuma glosa neste mês.</TableCell>
-                  </TableRow>
+      <BlocoDaTela titulo="A receber" descricao="As contas em aberto, de qualquer vencimento. A data abre a conta em Contas a receber.">
+        <TabelaDeNumeros
+          colunas={[
+            {
+              id: "vencimento",
+              rotulo: "Vencimento",
+              className: "tabular-nums",
+              celula: (c) =>
+                c.data_vencimento ? (
+                  <Link
+                    href={linkDaConta({ natureza: "receber", vencimento: c.data_vencimento, fornecedor: convenio.nome }, c.vencida ? "vencida" : "aberta", "todas", hoje)}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {formatarData(c.data_vencimento)}
+                  </Link>
                 ) : (
-                  glosas.map((g) => (
-                    <TableRow key={g.id}>
-                      <TableCell className="whitespace-nowrap tabular-nums">{formatarData(g.data)}</TableCell>
-                      <TableCell className="max-w-56 truncate" title={g.procedimento}>{g.procedimento}</TableCell>
-                      <TableCell className="whitespace-nowrap">{g.profissional}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatarReais(g.glosa)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatarReais(g.recuperado)}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-              {glosas[0] && (
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={3}>{glosas[0].total_linhas} procedimentos com glosa</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatarReais(glosas[0].total_glosa)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatarReais(glosas[0].total_recuperado)}</TableCell>
-                  </TableRow>
-                </TableFooter>
-              )}
-            </Table>
-          </div>
-        </section>
+                  "—"
+                ),
+            },
+            { id: "numero", rotulo: "Conta nº", className: "tabular-nums", celula: (c) => c.numero },
+            { id: "situacao", rotulo: "Situação", celula: (c) => (c.vencida ? <Status tom="atencao">Vencida</Status> : <Status tom="info">Em aberto</Status>) },
+            { id: "valor", rotulo: "Valor", numero: true, noCartao: "destaque", celula: (c) => formatarReais(c.valor) },
+          ]}
+          linhas={contas}
+          chave={(c) => c.id}
+          vazio="Nenhuma conta em aberto."
+          somas={contas.length > 0 ? [{ chave: "total", rotulo: "Total em aberto", valores: { valor: formatarReais(aReceber) } }] : []}
+        />
+      </BlocoDaTela>
 
-        <section aria-labelledby="titulo-a-receber" className="min-w-0">
-          <h2 id="titulo-a-receber" className="font-heading text-lg font-semibold">A receber</h2>
-          <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Nº</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Situação</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {contas.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">Nenhuma conta em aberto.</TableCell>
-                  </TableRow>
-                ) : (
-                  contas.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell className="tabular-nums">
-                        {c.data_vencimento ? (
-                          <Link
-                            href={linkDaConta({ natureza: "receber", vencimento: c.data_vencimento, fornecedor: convenio.nome }, c.vencida ? "vencida" : "aberta", "todas", hoje)}
-                            className="underline-offset-2 hover:underline"
-                          >
-                            {formatarData(c.data_vencimento)}
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell className="tabular-nums">{c.numero}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatarReais(c.valor)}</TableCell>
-                      <TableCell>{c.vencida ? <Status tom="atencao">Vencida</Status> : <Status tom="info">Em aberto</Status>}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
-      </div>
+      <BlocoDaTela titulo={`Glosas de ${rotuloDoMes(mes)}`}>
+        <TabelaDeNumeros
+          colunas={[
+            { id: "data", rotulo: "Data", noCartao: "legenda", className: "whitespace-nowrap tabular-nums font-normal", celula: (g) => formatarData(g.data) },
+            { id: "procedimento", rotulo: "Procedimento", noCartao: "titulo", celula: (g) => g.procedimento },
+            { id: "profissional", rotulo: "Profissional", celula: (g) => g.profissional },
+            { id: "glosa", rotulo: "Glosado", numero: true, noCartao: "destaque", celula: (g) => formatarReais(g.glosa) },
+            { id: "recuperado", rotulo: "Recuperado", numero: true, celula: (g) => formatarReais(g.recuperado) },
+          ]}
+          linhas={glosas}
+          chave={(g) => g.id}
+          vazio="Nenhuma glosa neste mês."
+          somas={
+            glosas[0]
+              ? [
+                  {
+                    chave: "total",
+                    rotulo: `${glosas[0].total_linhas} ${glosas[0].total_linhas === 1 ? "procedimento" : "procedimentos"} com glosa`,
+                    valores: { glosa: formatarReais(glosas[0].total_glosa), recuperado: formatarReais(glosas[0].total_recuperado) },
+                  },
+                ]
+              : []
+          }
+        />
+      </BlocoDaTela>
     </>
   );
 }
@@ -209,22 +170,18 @@ async function Conteudo({ params, searchParams }: { params: Promise<{ id: string
   const { mes } = lerSelecao(endereco, hoje);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <Link href={comQuery("/convenios", paraQuery(endereco))} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:underline">
-        <ArrowLeft className="size-4" aria-hidden />
-        Convênios
-      </Link>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">{convenio.nome}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{rotuloDaUnidade(convenio.unidade)} · do ProDoctor, só leitura.</p>
-        </div>
+    <Tela>
+      <CabecalhoDaTela
+        titulo={convenio.nome}
+        descricao={`${rotuloDaUnidade(convenio.unidade)} · produção, glosa e recebimentos deste convênio.`}
+        voltar={{ href: comQuery("/convenios", paraQuery(endereco)), rotulo: "Convênios" }}
+      >
         <ControleDePeriodo hoje={hoje} />
-      </header>
-      <Suspense key={mes} fallback={<EsqueletoDeTela indicadores={4} tabelas={2} largura="max-w-7xl" />}>
+      </CabecalhoDaTela>
+      <Suspense key={mes} fallback={<EsqueletoDeTela indicadores={4} tabelas={2} soConteudo />}>
         <Painel convenio={convenio} mes={mes} hoje={hoje} verRepasse={verRepasse} />
       </Suspense>
-    </div>
+    </Tela>
   );
 }
 

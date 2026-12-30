@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comLista, faixaDaPagina, lerLista, planilhaDeProcedimentos, totalDePaginas, type LinhaDeProcedimento } from "./lista-de-procedimentos";
+import { comLista, faixaDaPagina, lerLista, lerVisao, planilhaDeProcedimentos, totalDePaginas, type LinhaDeProcedimento } from "./lista-de-procedimentos";
 
 describe("lerLista", () => {
   it("padrão: todos, página 1", () => {
@@ -9,6 +9,16 @@ describe("lerLista", () => {
     expect(lerLista({ glosa: "recuperado", pagina: "3" })).toEqual({ filtro: "recuperado", pagina: 3 });
     expect(lerLista({ glosa: "paciente", pagina: "-2" })).toEqual({ filtro: "todos", pagina: 1 });
     expect(lerLista({ pagina: "abc" })).toEqual({ filtro: "todos", pagina: 1 });
+  });
+});
+
+describe("lerVisao", () => {
+  it("abre no resumo, e na lista com ?ver=procedimentos ou num link antigo da lista", () => {
+    expect(lerVisao({ mes: "2026-11" })).toBe("resumo");
+    expect(lerVisao({ ver: "procedimentos" })).toBe("procedimentos");
+    expect(lerVisao({ glosa: "glosa" })).toBe("procedimentos");
+    expect(lerVisao({ pagina: "2" })).toBe("procedimentos");
+    expect(lerVisao({ ver: "outra" })).toBe("resumo");
   });
 });
 

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Ban, Download, TrendingUp, Wallet } from "lucide-react";
+import { Ban, TrendingUp, Wallet } from "lucide-react";
 import { comQuery, trocarParametros } from "@/dominio/endereco";
 import { formatarReais } from "@/dominio/formatar-reais";
 import { rotuloDoMes } from "@/dominio/rotulo-do-mes";
@@ -12,25 +12,25 @@ import {
   ordenarConvenios,
   rotuloDaUnidade,
   taxaDeGlosa,
-  type ColunaDosConvenios,
+  type LinhaDoConvenio,
 } from "@/convenios/convenios";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { buttonVariants } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { BotaoDeExportar } from "@/components/botao-de-exportar";
+import { TabelaDeNumeros, type ColunaDeNumeros } from "@/components/tabela-de-numeros";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { Vazio } from "@/components/vazio";
 import { lerConvenios } from "./dados";
 
-const COLUNAS: { coluna: ColunaDosConvenios; rotulo: string; direita?: boolean }[] = [
-  { coluna: "nome", rotulo: "Convênio" },
-  { coluna: "unidade", rotulo: "Unidade" },
-  { coluna: "bruto", rotulo: "Produzido", direita: true },
-  { coluna: "glosa", rotulo: "Glosa", direita: true },
-  { coluna: "taxa", rotulo: "Taxa", direita: true },
-  { coluna: "recuperado", rotulo: "Recuperado", direita: true },
-  { coluna: "a_receber", rotulo: "A receber", direita: true },
+const COLUNAS_DE_NUMERO: ColunaDeNumeros<LinhaDoConvenio>[] = [
+  { id: "bruto", rotulo: "Produzido", numero: true, ordena: true, noCartao: "destaque", celula: (l) => formatarReais(l.bruto) },
+  { id: "glosa", rotulo: "Glosa", numero: true, ordena: true, celula: (l) => formatarReais(l.glosa) },
+  { id: "taxa", rotulo: "Taxa de glosa", numero: true, ordena: true, celula: (l) => taxaDeGlosa(l.glosa, l.bruto)?.texto ?? "—" },
+  { id: "recuperado", rotulo: "Recuperado", numero: true, ordena: true, celula: (l) => formatarReais(l.recuperado) },
+  { id: "a_receber", rotulo: "A receber", numero: true, ordena: true, celula: (l) => formatarReais(l.a_receber) },
 ];
 
 async function Lista({ selecao, query, busca }: { selecao: Selecao; query: string; busca: Busca }) {
@@ -51,7 +51,7 @@ async function Lista({ selecao, query, busca }: { selecao: Selecao; query: strin
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <BlocoDoMes fundo="escuro" titulo="Produzido" Icone={TrendingUp} valor={formatarReais(bruto)}>
-          {procedimentos} procedimentos em {rotuloDoMes(selecao.mes)}
+          {procedimentos.toLocaleString("pt-BR")} procedimentos em {rotuloDoMes(selecao.mes)}
         </BlocoDoMes>
         <BlocoDoMes fundo="rosa" titulo="Glosado" Icone={Ban} valor={formatarReais(glosa)}>
           {taxa ? `${taxa.texto} do produzido` : "Sem produção no mês"}
@@ -64,71 +64,47 @@ async function Lista({ selecao, query, busca }: { selecao: Selecao; query: strin
         </BlocoDoMes>
       </div>
 
-      <section aria-labelledby="titulo-convenios" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="titulo-convenios" className="font-heading text-lg font-semibold">Convênios em {rotuloDoMes(selecao.mes)}</h2>
-          <a href={comQuery("/convenios/exportar", query)} className={buttonVariants({ variant: "outline", size: "sm" })} download>
-            <Download aria-hidden />
-            Exportar
-          </a>
-        </div>
-        <div className="overflow-x-auto rounded-[20px] bg-card px-1">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {COLUNAS.map((c) => {
-                  const ativa = c.coluna === coluna;
-                  const proxima = ativa ? (direcao === "desc" ? "asc" : "desc") : c.coluna === "nome" || c.coluna === "unidade" ? "asc" : "desc";
-                  const Seta = direcao === "asc" ? ArrowUp : ArrowDown;
-                  return (
-                    <TableHead key={c.coluna} className={c.direita ? "text-right" : undefined} aria-sort={ativa ? (direcao === "asc" ? "ascending" : "descending") : undefined}>
-                      <Link href={comQuery("/convenios", trocarParametros(query, { ordem: c.coluna, dir: proxima }))} className="inline-flex items-center gap-1 hover:underline">
-                        {c.rotulo}
-                        {ativa && <Seta className="size-3.5" aria-hidden />}
-                      </Link>
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ordenadas.map((l) => (
-                <TableRow key={l.convenio_id ?? l.nome}>
-                  <TableCell className="font-medium">
-                    {l.convenio_id !== null ? (
-                      <Link href={comQuery(`/convenios/${l.convenio_id}`, trocarParametros(query, { ordem: null, dir: null }))} className="hover:underline">
-                        {l.nome}
-                      </Link>
-                    ) : (
-                      l.nome
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{rotuloDaUnidade(l.unidade)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.bruto)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.glosa)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{taxaDeGlosa(l.glosa, l.bruto)?.texto ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.recuperado)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.a_receber)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={2}>Total ({linhas.length} convênios)</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(bruto)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(glosa)}</TableCell>
-                <TableCell className="text-right tabular-nums">{taxa?.texto ?? "—"}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(soma("recuperado"))}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(soma("a_receber"))}</TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          O produzido soma o mesmo que a tela de receita na aba. A glosa do ProDoctor não tem situação (em recurso ou
-          perdida): a tela mostra o glosado e o recuperado. Tabela de preços e regras do convênio não têm fonte no Hub.
-        </p>
-      </section>
+      <BlocoDaTela
+        titulo={`Convênios em ${rotuloDoMes(selecao.mes)}`}
+        acoes={<BotaoDeExportar href={comQuery("/convenios/exportar", query)} />}
+        nota="O produzido soma o mesmo que a tela de Receita. O ProDoctor não diz se a glosa está em recurso ou perdida: a tela mostra só o glosado e o recuperado."
+      >
+        <TabelaDeNumeros
+          colunas={[
+            {
+              id: "nome",
+              rotulo: "Convênio",
+              ordena: true,
+              celula: (l) =>
+                l.convenio_id === null ? (
+                  l.nome
+                ) : (
+                  <Link href={comQuery(`/convenios/${l.convenio_id}`, trocarParametros(query, { ordem: null, dir: null }))} className="underline-offset-4 hover:underline">
+                    {l.nome}
+                  </Link>
+                ),
+            },
+            { id: "unidade", rotulo: "Unidade", ordena: true, noCartao: "legenda", className: "whitespace-nowrap text-muted-foreground", celula: (l) => rotuloDaUnidade(l.unidade) },
+            ...COLUNAS_DE_NUMERO,
+          ]}
+          linhas={ordenadas}
+          chave={(l) => l.convenio_id ?? l.nome}
+          ordenacao={{ caminho: "/convenios", query, coluna, direcao }}
+          somas={[
+            {
+              chave: "total",
+              rotulo: `Total (${linhas.length} ${linhas.length === 1 ? "convênio" : "convênios"})`,
+              valores: {
+                bruto: formatarReais(bruto),
+                glosa: formatarReais(glosa),
+                taxa: taxa?.texto ?? "—",
+                recuperado: formatarReais(soma("recuperado")),
+                a_receber: formatarReais(soma("a_receber")),
+              },
+            },
+          ]}
+        />
+      </BlocoDaTela>
     </>
   );
 }
@@ -140,21 +116,15 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const selecao = lerSelecao(endereco, hoje);
   const query = paraQuery(endereco);
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Convênios</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Produção, glosa e a receber de cada convênio, do ProDoctor.</p>
-        </div>
+    <Tela>
+      <CabecalhoDaTela titulo="Convênios" descricao="Quanto cada convênio produziu, quanto glosou e quanto ainda falta receber.">
         <ControleDePeriodo hoje={hoje} />
-      </header>
-      <div>
-        <AvisoDeUnidade aba={selecao.aba} />
-      </div>
-      <Suspense key={`${selecao.mes}-${selecao.aba}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
+      </CabecalhoDaTela>
+      <AvisoDeUnidade aba={selecao.aba} />
+      <Suspense key={`${selecao.mes}-${selecao.aba}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} soConteudo />}>
         <Lista selecao={selecao} query={query} busca={endereco} />
       </Suspense>
-    </div>
+    </Tela>
   );
 }
 

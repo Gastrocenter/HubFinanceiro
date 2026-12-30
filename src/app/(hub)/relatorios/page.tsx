@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
 import { comQuery } from "@/dominio/endereco";
 import { arredondarParaCentavos, centavosParaDesenho, formatarReais } from "@/dominio/formatar-reais";
 import { percentual } from "@/dominio/indicadores-financeiros";
@@ -16,8 +15,10 @@ import type { Natureza } from "@/contas/consultar-contas";
 import { atrasoPorIdade } from "@/relatorios/atraso";
 import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { buttonVariants } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { MenuDeExportar } from "@/components/menu-de-exportar";
+import { TabelaDeNumeros } from "@/components/tabela-de-numeros";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
 import { lerContasEmAberto } from "../dashboard/dados";
 
 const NOMES: Record<Natureza, { atraso: string; maiores: string; pessoa: string; efetivado: string }> = {
@@ -87,55 +88,40 @@ async function Maiores({ natureza, mes, aba, hoje }: { natureza: Natureza; mes: 
   const base = { ...lerFiltros({}, hoje), aba };
   const n = NOMES[natureza];
   return (
-    <section aria-labelledby={`maiores-${natureza}`} className="min-w-0">
-      <h2 id={`maiores-${natureza}`} className="font-heading text-lg font-semibold">{n.maiores} de {rotuloDoMes(mes)}</h2>
-      <div className="mt-3 overflow-x-auto rounded-[20px] bg-card px-1">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{n.pessoa}</TableHead>
-              <TableHead className="text-right">Contas</TableHead>
-              <TableHead className="text-right">{n.efetivado}</TableHead>
-              <TableHead className="text-right">Participação</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {linhas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">Nada {natureza === "pagar" ? "pago" : "recebido"} neste mês.</TableCell>
-              </TableRow>
-            ) : (
-              linhas.map((l) => (
-                <TableRow key={l.nome}>
-                  <TableCell className="font-medium">
-                    <Link
-                      href={comFiltros(`/contas/${natureza}`, base, { mes, ...periodoDoMes(mes), tipoDeData: "efetivacao", situacoes: ["efetivada"], fornecedor: l.nome }, hoje)}
-                      className="hover:underline"
-                    >
-                      {l.nome}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{l.contas}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatarReais(l.total)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {percentual(arredondarParaCentavos(l.total), arredondarParaCentavos(geral))?.texto ?? "—"}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-          {linhas.length > 0 && (
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={2}>Total {natureza === "pagar" ? "pago" : "recebido"} no mês, paciente inclusive</TableCell>
-                <TableCell className="text-right tabular-nums">{formatarReais(geral)}</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableFooter>
-          )}
-        </Table>
-      </div>
-    </section>
+    <BlocoDaTela titulo={`${n.maiores} de ${rotuloDoMes(mes)}`}>
+      <TabelaDeNumeros
+        colunas={[
+          {
+            id: "nome",
+            rotulo: n.pessoa,
+            celula: (l) => (
+              <Link
+                href={comFiltros(`/contas/${natureza}`, base, { mes, ...periodoDoMes(mes), tipoDeData: "efetivacao", situacoes: ["efetivada"], fornecedor: l.nome }, hoje)}
+                className="underline-offset-4 hover:underline"
+              >
+                {l.nome}
+              </Link>
+            ),
+          },
+          { id: "contas", rotulo: "Contas", numero: true, celula: (l) => l.contas },
+          { id: "total", rotulo: n.efetivado, numero: true, noCartao: "destaque", celula: (l) => formatarReais(l.total) },
+          {
+            id: "parte",
+            rotulo: "Parte do total",
+            numero: true,
+            celula: (l) => percentual(arredondarParaCentavos(l.total), arredondarParaCentavos(geral))?.texto ?? "—",
+          },
+        ]}
+        linhas={linhas}
+        chave={(l) => l.nome}
+        vazio={`Nada ${natureza === "pagar" ? "pago" : "recebido"} neste mês.`}
+        somas={
+          linhas.length > 0
+            ? [{ chave: "total", rotulo: `Total ${natureza === "pagar" ? "pago" : "recebido"} no mês, com pacientes`, valores: { total: formatarReais(geral) } }]
+            : []
+        }
+      />
+    </BlocoDaTela>
   );
 }
 
@@ -150,41 +136,33 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   doMes.delete("de");
   doMes.delete("ate");
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">Relatórios</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Atraso por idade e maiores clientes e fornecedores, do ProDoctor.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ControleDePeriodo hoje={hoje} />
-          {(["receber", "pagar"] as const).map((n) => (
-            <a key={n} href={comQuery(`/contas/${n}/exportar`, doMes.toString())} className={buttonVariants({ variant: "outline" })} download>
-              <Download aria-hidden />
-              Lançamentos a {n}
-            </a>
-          ))}
-        </div>
-      </header>
-      <Suspense key={`atraso-${aba}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={2} largura="max-w-7xl" />}>
+    <Tela>
+      <CabecalhoDaTela titulo="Relatórios" descricao="Há quanto tempo as contas estão vencidas, e quem mais pagou e recebeu no mês.">
+        <ControleDePeriodo hoje={hoje} />
+        <MenuDeExportar
+          arquivos={(["receber", "pagar"] as const).map((n) => ({
+            rotulo: `Contas a ${n} de ${rotuloDoMes(mes)}`,
+            href: comQuery(`/contas/${n}/exportar`, doMes.toString()),
+          }))}
+        />
+      </CabecalhoDaTela>
+      <Suspense key={`atraso-${aba}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={2} soConteudo />}>
         <div className="grid gap-6 xl:grid-cols-2">
           <Atraso natureza="receber" aba={aba} hoje={hoje} />
           <Atraso natureza="pagar" aba={aba} hoje={hoje} />
         </div>
       </Suspense>
-      <Suspense key={`maiores-${mes}-${aba}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={2} largura="max-w-7xl" />}>
+      <Suspense key={`maiores-${mes}-${aba}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={2} soConteudo />}>
         <div className="grid gap-6 xl:grid-cols-2">
           <Maiores natureza="receber" mes={mes} aba={aba} hoje={hoje} />
           <Maiores natureza="pagar" mes={mes} aba={aba} hoje={hoje} />
         </div>
       </Suspense>
-      <p className="text-xs text-muted-foreground">
-        Paciente não aparece entre os maiores, para proteger os dados pessoais (LGPD). O filtro por nome da tela de contas
-        acha o nome em qualquer parte: um nome contido em outro (por exemplo, &quot;Unimed&quot; e &quot;Unimed Seguros&quot;)
-        traz os dois lá. O comparativo entre o orçado e o realizado ainda não existe, porque as metas da clínica não foram
-        cadastradas.
+      <p className="max-w-4xl text-xs text-muted-foreground">
+        Paciente não aparece pelo nome, para proteger os dados pessoais (LGPD). O nome abre as contas dele; se um nome estiver
+        dentro de outro (&quot;Unimed&quot; e &quot;Unimed Seguros&quot;), a tela de contas traz os dois.
       </p>
-    </div>
+    </Tela>
   );
 }
 

@@ -1,39 +1,19 @@
-"use client";
-
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
  * Por unidade × por profissional na seção de produção. As duas tabelas vêm prontas do servidor; aqui só se escolhe qual
- * mostrar (a outra fica oculta, sem nova consulta). Com uma tabela só (aba de uma unidade, ou perfil sem receita), não
- * há escolha.
+ * mostrar, sem nova consulta. Com uma tabela só (aba de uma unidade, ou perfil sem receita), não há escolha.
  */
 export function AlternarProducao({ unidade, profissional }: { unidade: React.ReactNode | null; profissional: React.ReactNode | null }) {
-  const [vendo, setVendo] = useState<"unidade" | "profissional">(unidade ? "unidade" : "profissional");
+  if (!unidade || !profissional) return <>{unidade ?? profissional}</>;
   return (
-    <div className="flex flex-col gap-3">
-      {unidade && profissional && (
-        <div className="flex gap-1" role="group" aria-label="Ver produção por">
-          {(
-            [
-              ["unidade", "Por unidade"],
-              ["profissional", "Por profissional"],
-            ] as const
-          ).map(([valor, rotulo]) => (
-            <Button
-              key={valor}
-              size="sm"
-              variant={vendo === valor ? "default" : "outline"}
-              aria-pressed={vendo === valor}
-              onClick={() => setVendo(valor)}
-            >
-              {rotulo}
-            </Button>
-          ))}
-        </div>
-      )}
-      <div hidden={vendo !== "unidade"}>{unidade}</div>
-      <div hidden={vendo !== "profissional"}>{profissional}</div>
-    </div>
+    <Tabs defaultValue="unidade" className="gap-3">
+      <TabsList aria-label="Ver a produção">
+        <TabsTrigger value="unidade">Por unidade</TabsTrigger>
+        <TabsTrigger value="profissional">Por profissional</TabsTrigger>
+      </TabsList>
+      <TabsContent value="unidade">{unidade}</TabsContent>
+      <TabsContent value="profissional">{profissional}</TabsContent>
+    </Tabs>
   );
 }

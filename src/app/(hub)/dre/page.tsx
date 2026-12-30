@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Download, Scale, TrendingUp, TriangleAlert, Wallet, PiggyBank } from "lucide-react";
+import { Scale, TrendingUp, TriangleAlert, Wallet, PiggyBank } from "lucide-react";
 import { cn } from "cn";
 import { comQuery, trocarParametros } from "@/dominio/endereco";
 import { formatarData } from "@/dominio/formatar-data";
@@ -27,12 +27,16 @@ import { ControleDePeriodo } from "@/components/controle-de-periodo";
 import { AvisoDeUnidade } from "@/components/aviso-de-unidade";
 import { SeletorDeRegime } from "@/components/seletor-de-regime";
 import { BlocoDoMes } from "@/components/bloco-do-mes";
+import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
 import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
-import { buttonVariants } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { BlocoDaTela } from "@/components/bloco-da-tela";
+import { MenuDeExportar } from "@/components/menu-de-exportar";
+import { TabelaDeNumeros } from "@/components/tabela-de-numeros";
+import { CabecalhoDaTela, Tela } from "@/components/tela";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Vazio } from "@/components/vazio";
-import { BotaoImprimir } from "./botao-imprimir";
 import { lerContasDoDre, lerDre, lerProducaoSemRepasse } from "./dados";
 
 const negativo = (v: string) => compararValores(v, "0") < 0;
@@ -58,16 +62,19 @@ function Valor({ valor, href, forte }: { valor: string; href?: string; forte?: b
   );
 }
 
+/** A primeira coluna fica à vista ao rolar os meses; no celular é estreita e o nome quebra. */
+const LINHA = "sticky left-0 max-w-36 min-w-36 whitespace-normal sm:max-w-none sm:min-w-64";
+
 /** Na competência os valores não abrem as contas: o detalhe lista as contas pela data de pagamento, que é o caixa. */
-function Tabela({ d, query, comLinks }: { d: Dre; query: string; comLinks: boolean }) {
+function Tabela({ d, query, comLinks, comItens }: { d: Dre; query: string; comLinks: boolean; comItens: boolean }) {
   const link = (grupo: string, mes: Mes, item?: string) =>
     comLinks ? `${comQuery("/dre", trocarParametros(query, { grupo, dmes: mes, item: item ?? null }))}#detalhe` : undefined;
   return (
     <div className="overflow-x-auto rounded-[20px] bg-card px-1 print:overflow-visible">
-      <Table className="min-w-[44rem]">
+      <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 min-w-64 bg-card">Linha</TableHead>
+            <TableHead className="sticky left-0 z-10 bg-card">Linha</TableHead>
             {d.meses.map((m) => (
               <TableHead key={m} className="text-right">{rotuloDoMes(m)}</TableHead>
             ))}
@@ -79,7 +86,7 @@ function Tabela({ d, query, comLinks }: { d: Dre; query: string; comLinks: boole
             if (l.tipo === "percentual") {
               return (
                 <TableRow key={l.chave} className="text-xs text-muted-foreground">
-                  <TableCell className="sticky left-0 bg-card pl-6">{l.rotulo}</TableCell>
+                  <TableCell className={cn(LINHA, "bg-card pl-6")}>{l.rotulo}</TableCell>
                   {d.meses.map((m) => (
                     <TableCell key={m} className="text-right tabular-nums">{l.valores[m]?.texto ?? "—"}</TableCell>
                   ))}
@@ -90,7 +97,7 @@ function Tabela({ d, query, comLinks }: { d: Dre; query: string; comLinks: boole
             if (l.tipo === "subtotal") {
               return (
                 <TableRow key={l.chave} className={cn(l.destaque ? "bg-secondary/70 font-semibold" : "font-semibold")}>
-                  <TableCell className={cn("sticky left-0 uppercase", l.destaque ? "bg-secondary" : "bg-card")}>{l.rotulo}</TableCell>
+                  <TableCell className={cn(LINHA, "uppercase", l.destaque ? "bg-secondary" : "bg-card")}>{l.rotulo}</TableCell>
                   {d.meses.map((m) => (
                     <TableCell key={m} className="text-right"><Valor valor={l.valores[m]} forte /></TableCell>
                   ))}
@@ -100,15 +107,15 @@ function Tabela({ d, query, comLinks }: { d: Dre; query: string; comLinks: boole
             }
             return [
               <TableRow key={l.chave} className={cn("font-medium", l.grupo === SEM_GRUPO && "bg-warning/15")}>
-                <TableCell className="sticky left-0 bg-card">{l.rotulo}</TableCell>
+                <TableCell className={cn(LINHA, "bg-card")}>{l.rotulo}</TableCell>
                 {d.meses.map((m) => (
                   <TableCell key={m} className="text-right"><Valor valor={l.valores[m]} href={link(l.grupo, m)} /></TableCell>
                 ))}
                 <TableCell className="text-right"><Valor valor={l.total} /></TableCell>
               </TableRow>,
-              ...l.itens.map((i) => (
+              ...(comItens ? l.itens : []).map((i) => (
                 <TableRow key={i.chave} className="text-xs text-muted-foreground">
-                  <TableCell className="sticky left-0 bg-card pl-6">{i.rotulo}</TableCell>
+                  <TableCell className={cn(LINHA, "bg-card pl-6")}>{i.rotulo}</TableCell>
                   {d.meses.map((m) => (
                     <TableCell key={m} className="text-right"><Valor valor={i.valores[m]} href={link(i.grupo, m, i.item)} /></TableCell>
                   ))}
@@ -128,56 +135,62 @@ async function DetalheDoValor({ detalhe, aba, hoje, query }: { detalhe: Detalhe;
   const saldo = somarValores(contas.map((c) => (c.natureza === "receber" ? c.valor : negarValor(c.valor))));
   const fechar = comQuery("/dre", trocarParametros(query, { grupo: null, dmes: null, item: null }));
   return (
-    <section id="detalhe" aria-labelledby="titulo-detalhe" className="flex flex-col gap-3 print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="titulo-detalhe" className="font-heading text-lg font-semibold">
-          {detalhe.item ?? (detalhe.grupo === SEM_GRUPO ? "Itens sem grupo" : "Contas do grupo")} em {rotuloDoMes(detalhe.mes)}
-        </h2>
-        <Link href={fechar} className="text-sm underline" scroll={false}>Fechar</Link>
-      </div>
-      <div className="overflow-x-auto rounded-[20px] bg-card px-1">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Pago ou recebido em</TableHead>
-              <TableHead>Item</TableHead>
-              <TableHead>Fornecedor ou cliente</TableHead>
-              <TableHead className="text-right">Valor</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {contas.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="whitespace-nowrap tabular-nums">
-                  {c.data_vencimento ? (
-                    <Link
-                      href={linkDaConta({ natureza: c.natureza, vencimento: c.data_vencimento, fornecedor: c.fornecedor === "Paciente" ? null : c.fornecedor }, "efetivada", aba, hoje)}
-                      className="hover:underline"
-                      title="Abrir na tela de contas"
-                    >
-                      {formatarData(c.data_efetivacao)}
-                    </Link>
-                  ) : (
-                    formatarData(c.data_efetivacao)
-                  )}
-                </TableCell>
-                <TableCell>{c.item}</TableCell>
-                <TableCell className="max-w-56 truncate" title={c.fornecedor ?? undefined}>{c.fornecedor ?? "—"}</TableCell>
-                <TableCell className={cn("text-right tabular-nums", c.natureza === "receber" ? "text-success" : "text-destructive")}>
-                  {c.natureza === "receber" ? "+" : "−"} {formatarReais(c.valor)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell colSpan={3}>{contas.length} contas · entradas menos saídas</TableCell>
-              <TableCell className="text-right tabular-nums">{formatarReais(saldo)}</TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </div>
-    </section>
+    <BlocoDaTela
+      id="detalhe"
+      className="scroll-mt-20 print:hidden"
+      titulo={`${detalhe.item ?? (detalhe.grupo === SEM_GRUPO ? "Itens sem grupo" : "Contas do grupo")} em ${rotuloDoMes(detalhe.mes)}`}
+      descricao="As contas que somam o valor. A data abre a conta na tela de contas."
+      acoes={
+        <Button asChild variant="outline">
+          <Link href={fechar} scroll={false}>Fechar</Link>
+        </Button>
+      }
+    >
+      <TabelaDeNumeros
+        colunas={[
+          {
+            id: "data",
+            rotulo: "Pago ou recebido em",
+            noCartao: "legenda",
+            className: "whitespace-nowrap tabular-nums font-normal",
+            celula: (c) =>
+              c.data_vencimento ? (
+                <Link
+                  href={linkDaConta({ natureza: c.natureza, vencimento: c.data_vencimento, fornecedor: c.fornecedor === "Paciente" ? null : c.fornecedor }, "efetivada", aba, hoje)}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {formatarData(c.data_efetivacao)}
+                </Link>
+              ) : (
+                formatarData(c.data_efetivacao)
+              ),
+          },
+          { id: "item", rotulo: "Item", noCartao: "titulo", celula: (c) => c.item },
+          { id: "pessoa", rotulo: "Fornecedor ou cliente", celula: (c) => c.fornecedor ?? "—" },
+          {
+            id: "valor",
+            rotulo: "Valor",
+            numero: true,
+            noCartao: "destaque",
+            celula: (c) => (
+              <span className={c.natureza === "receber" ? "text-success" : "text-destructive"}>
+                {c.natureza === "receber" ? "+" : "−"} {formatarReais(c.valor)}
+              </span>
+            ),
+          },
+        ]}
+        linhas={contas}
+        chave={(c) => c.id}
+        vazio="Nenhuma conta."
+        somas={[
+          {
+            chave: "saldo",
+            rotulo: `${contas.length} ${contas.length === 1 ? "conta" : "contas"} · entradas menos saídas`,
+            valores: { valor: formatarReais(saldo) },
+          },
+        ]}
+      />
+    </BlocoDaTela>
   );
 }
 
@@ -188,6 +201,7 @@ async function Demonstrativo({
   query,
   detalhe,
   regime,
+  comItens,
 }: {
   mes: Mes;
   aba: Aba;
@@ -195,6 +209,8 @@ async function Demonstrativo({
   query: string;
   detalhe: Detalhe | null;
   regime: Regime;
+  /** Os itens de cada grupo, ou só os grupos (`?linhas=grupos`). */
+  comItens: boolean;
 }) {
   const meses = mesesDoDre(mes);
   const competencia = regime === "competencia";
@@ -272,16 +288,30 @@ async function Demonstrativo({
           <AlertTitle>
             {d.itensSemGrupo} {d.itensSemGrupo === 1 ? "item ainda sem grupo do DRE" : "itens ainda sem grupo do DRE"}
           </AlertTitle>
-          <AlertDescription>
-            Eles entram no resultado, numa linha à parte. Escolha o grupo de cada um em{" "}
-            <Link href="/cadastros/categorias" className="underline">Configurações → Categorias</Link>, no botão &quot;DRE&quot;.
-          </AlertDescription>
+          <AlertDescription>Eles entram no resultado, numa linha à parte, até ganharem um grupo.</AlertDescription>
+          <AlertAction>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/cadastros/categorias?mostrar=sem-grupo">Escolher os grupos</Link>
+            </Button>
+          </AlertAction>
         </Alert>
       )}
 
       <section aria-labelledby="titulo-dre" className="flex flex-col gap-3">
-        <h2 id="titulo-dre" className="sr-only">Demonstrativo</h2>
-        <Tabela d={d} query={query} comLinks={!competencia} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="titulo-dre" className="font-heading text-lg font-semibold">Demonstrativo</h2>
+          <div className="print:hidden">
+            <FiltroNoEndereco
+              rotulo="Detalhe do demonstrativo"
+              atual={comItens ? "itens" : "grupos"}
+              opcoes={[
+                { valor: "itens", rotulo: "Grupos e itens", href: comQuery("/dre", trocarParametros(query, { linhas: null })) },
+                { valor: "grupos", rotulo: "Só os grupos", href: comQuery("/dre", trocarParametros(query, { linhas: "grupos" })) },
+              ]}
+            />
+          </div>
+        </div>
+        <Tabela d={d} query={query} comLinks={!competencia} comItens={comItens} />
         {competencia ? (
           <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             <li>
@@ -308,7 +338,7 @@ async function Demonstrativo({
       </section>
 
       {detalhe && !competencia && (
-        <Suspense key={`${detalhe.grupo}-${detalhe.item}-${detalhe.mes}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={1} largura="max-w-7xl" />}>
+        <Suspense key={`${detalhe.grupo}-${detalhe.item}-${detalhe.mes}`} fallback={<EsqueletoDeTela indicadores={0} tabelas={1} soConteudo />}>
           <DetalheDoValor detalhe={detalhe} aba={aba} hoje={hoje} query={query} />
         </Suspense>
       )}
@@ -343,33 +373,29 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
   const meses = mesesDoDre(mes);
   const regime = lerRegime(primeiro(endereco, "regime"));
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-4 pt-2 sm:p-6 sm:pt-4 lg:p-8 lg:pt-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold sm:text-3xl">DRE gerencial</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {meses.length > 1 ? `${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses.at(-1)!)}` : rotuloDoMes(meses[0])},{" "}
-            {regime === "caixa" ? "pela data de pagamento e recebimento" : "pela data do atendimento e do lançamento"}, com o
-            plano gerencial da clínica.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+    <Tela>
+      <CabecalhoDaTela
+        titulo="DRE gerencial"
+        descricao={`${meses.length > 1 ? `${rotuloDoMes(meses[0])} a ${rotuloDoMes(meses.at(-1)!)}` : rotuloDoMes(meses[0])}, ${regime === "caixa" ? "pela data de pagamento e recebimento" : "pela data do atendimento e do lançamento"}.`}
+      >
+        <div className="flex max-w-full flex-wrap items-center gap-2 print:hidden">
           <SeletorDeRegime regime={regime} caminho="/dre" query={query} limpar={["grupo", "dmes", "item"]} rotulo="Regime do DRE" />
           <ControleDePeriodo hoje={hoje} />
-          <a href={comQuery("/dre/exportar", trocarParametros(query, { grupo: null, dmes: null, item: null }))} className={buttonVariants({ variant: "outline" })} download>
-            <Download aria-hidden />
-            Exportar
-          </a>
-          <BotaoImprimir />
+          <MenuDeExportar
+            arquivos={[{ rotulo: "Planilha do DRE", href: comQuery("/dre/exportar", trocarParametros(query, { grupo: null, dmes: null, item: null })) }]}
+            imprimir
+          />
         </div>
-      </header>
-      <div className="print:hidden">
-        <AvisoDeUnidade aba={aba} />
-      </div>
-      <Suspense key={`${mes}-${aba}-${regime}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} largura="max-w-7xl" />}>
-        <Demonstrativo mes={mes} aba={aba} hoje={hoje} query={query} detalhe={lerDetalhe(endereco)} regime={regime} />
+      </CabecalhoDaTela>
+      {aba !== "todas" && (
+        <div className="print:hidden">
+          <AvisoDeUnidade aba={aba} />
+        </div>
+      )}
+      <Suspense key={`${mes}-${aba}-${regime}`} fallback={<EsqueletoDeTela indicadores={4} tabelas={1} soConteudo />}>
+        <Demonstrativo mes={mes} aba={aba} hoje={hoje} query={query} detalhe={lerDetalhe(endereco)} regime={regime} comItens={primeiro(endereco, "linhas") !== "grupos"} />
       </Suspense>
-    </div>
+    </Tela>
   );
 }
 

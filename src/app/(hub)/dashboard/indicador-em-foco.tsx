@@ -16,6 +16,7 @@ import {
   type Polaridade,
 } from "@/painel/indicador-em-foco";
 import { avisoDoMes } from "@/components/linha-de-variacao";
+import { FiltroNoEndereco } from "@/components/filtro-no-endereco";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { lerIndicadoresDoMes, lerTendencia, mesCorrente, MESES_DA_TENDENCIA } from "./dados";
@@ -105,11 +106,22 @@ export async function IndicadorEmFoco({
 
   return (
     <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-      {/* No celular, a lista vira uma faixa que rola de lado: o detalhe fica logo abaixo, sem rolar oito linhas. */}
-      <nav aria-label="Escolher o indicador" className="min-w-0 rounded-[1.25rem] bg-card p-1.5">
-        <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      {/* Abaixo de `lg`, a lista vira um seletor: o detalhe fica logo abaixo, sem rolar oito linhas. */}
+      <div className="lg:hidden">
+        <FiltroNoEndereco
+          rotulo="Escolher o indicador"
+          atual={escolhido}
+          opcoes={[...(INDICADORES_DO_TOPO.includes(escolhido) ? [escolhido] : []), ...CHAVES_DA_LISTA].map((chave) => ({
+            valor: chave,
+            rotulo: INDICADORES[chave].rotulo,
+            href: comIndicador(query, chave),
+          }))}
+        />
+      </div>
+      <nav aria-label="Escolher o indicador" className="min-w-0 rounded-[1.25rem] bg-card p-1.5 max-lg:hidden">
+        <ul className="flex flex-col gap-1">
           {INDICADORES_DO_TOPO.includes(escolhido) && (
-            <li className="shrink-0 lg:shrink">
+            <li>
               <span
                 aria-current="true"
                 className="flex items-center justify-between gap-3 rounded-xl bg-foreground px-3 py-2.5 text-background"
@@ -123,7 +135,7 @@ export async function IndicadorEmFoco({
             const ind = INDICADORES[chave];
             const ativo = chave === escolhido;
             return (
-              <li key={chave} className="shrink-0 lg:shrink">
+              <li key={chave}>
                 <Link
                   href={comIndicador(query, chave)}
                   scroll={false}
@@ -134,7 +146,7 @@ export async function IndicadorEmFoco({
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium whitespace-nowrap lg:truncate">{ind.rotulo}</span>
+                    <span className="block text-sm font-medium truncate">{ind.rotulo}</span>
                     <Variacao
                       c={ind.comparar(atual, anterior)}
                       polaridade={ind.polaridade}
@@ -216,21 +228,24 @@ async function Tendencia({ selecao, escolhido, regime }: { selecao: Selecao; esc
   });
 
   return (
-    <section aria-label={`Tendência dos últimos ${MESES_DA_TENDENCIA} meses`}>
+    <section className="relative" aria-label={`Tendência dos últimos ${MESES_DA_TENDENCIA} meses`}>
       <GraficoDoIndicador pontos={pontos} unidade={indicador.unidade} rotulo={indicador.rotulo} />
-      <table className="sr-only">
-        <caption>
-          {indicador.rotulo} nos últimos {MESES_DA_TENDENCIA} meses
-        </caption>
-        <tbody>
-          {pontos.map((p) => (
-            <tr key={p.mes}>
-              <th scope="row">{p.rotulo}</th>
-              <td>{p.valor}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* O `sr-only` direto na tabela deixa a legenda à vista: ela não respeita a largura da tabela. */}
+      <div className="sr-only">
+        <table>
+          <caption>
+            {indicador.rotulo} nos últimos {MESES_DA_TENDENCIA} meses
+          </caption>
+          <tbody>
+            {pontos.map((p) => (
+              <tr key={p.mes}>
+                <th scope="row">{p.rotulo}</th>
+                <td>{p.valor}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

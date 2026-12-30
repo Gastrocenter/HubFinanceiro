@@ -13,7 +13,7 @@ export function FiltroNoEndereco({ rotulo, atual, opcoes }: { rotulo: string; at
       value={atual}
       onValueChange={(valor) => {
         const opcao = opcoes.find((o) => o.valor === valor);
-        if (opcao) iniciar(() => router.push(opcao.href));
+        if (opcao) iniciar(() => router.push(opcao.href, { scroll: false }));
       }}
     >
       <SelectTrigger aria-label={rotulo} aria-busy={mudando || undefined} className="max-w-full">

@@ -9,6 +9,10 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
 - Conferir várias de uma vez só nos tipos que apenas pedem confirmação (conta, procedimento e repasse apagados; repasse sem procedimento). Cada pendência fecha na sua transação, por `resolver_pendencia`, com a mesma justificativa: sem migration.
 - `shadcn/tailwind.css` entra no `globals.css`: sem ele as variantes de estado (`data-active`, `data-checked`, `data-open`) não funcionavam.
 
+- Receita abre no resumo (unidade e profissional); a lista de procedimentos fica na segunda aba (`?ver=procedimentos`). Link antigo com `?glosa=` ou `?pagina=` abre nela.
+- A produção por unidade do Dashboard mostra uma medida por linha: com oito medidas em colunas, ela não cabia no bloco.
+- A etiqueta de variação mostra só o percentual e o mês; a diferença em reais fica no título.
+
 ## Etapas
 - [x] 1. Base: segundo menu, skill, componentes, padrão escrito
 - [x] 2. Conferência
@@ -16,4 +20,6 @@ Pedido (29/12/2026): as telas de Configurações, a começar pelo segundo menu, 
   - [x] Usuários, Ligações e envio, Auditoria
   - [x] Cadastros, Fornecedores, Categorias, Preparar Omie, Minha conta
 - [ ] 4. O resto do Hub, por gravidade
+  - [x] Painéis: Dashboard, Receita, Convênios, Médicos, DRE, Relatórios
+  - [ ] Trabalho: Contas, Conciliação, Repasses, assistente
 - [ ] 5. Lint que recusa botão, campo e tabela feitos à mão
