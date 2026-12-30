@@ -230,7 +230,7 @@ async function TabelaDoFiltro(props: DaPagina) {
       mudaram.has(envios.get(l.id)?.chave ?? ""),
       aprovacaoDa(prontidao.get(l.id), nomes),
     );
-    const etapa = etapaDaConta({ situacao, efetivacao: l.data_efetivacao ?? "", omie }, t.efetivado);
+    const etapa = etapaDaConta({ situacao, efetivacao: l.data_efetivacao ?? "", omie, semFavorecido: prontidao.get(l.id)?.sem_favorecido }, t.efetivado);
     const hub = doHub.get(l.id);
     const lancadaPorMim = Boolean(hub && hub.lancado_por === sessao.usuarioId);
     const mudancas = mudancasDaContaDoHub({

@@ -46,6 +46,13 @@ Pedido em 30/12/2026, para apagar os envios de teste. A conta enviada que algué
 ### Conta de pagamento e conta de recebimento
 Pedido em 30/12/2026. Em Ligações e envio, cada unidade tem duas contas correntes do Omie: a de pagamento (contas a pagar e repasse) e a de recebimento (contas a receber). A escolha antiga vale para as duas até alguém mudar. O pagamento pela Omie.CASH, com o token, é feito no Omie pelo administrador da conta: a API não aprova nem paga pela Omie.CASH (ajuda do Omie, artigos 5985837 e 6909548, lidos em 30/12/2026).
 
+### Pix ou conta do fornecedor no título
+Pedido em 30/12/2026. Quando a conta de pagamento da unidade é a Omie.CASH (banco 450), a conta a pagar aprovada e o repasse aprovado vão ao Omie com o Pix ou, sem ele, a conta bancária do cadastro do fornecedor no Omie (`cnab_integracao_bancaria`, forma `TRA`, finalidade `01.3` para Pix e `01` para conta).
+- A aprovação guarda o md5 desses dados. Mudou o Pix ou a conta, ou foram preenchidos depois, a conta volta a esperar aprovação. O que já está no Omie não muda.
+- Sem Pix nem conta, a tela avisa "Falta Pix ou conta no Omie"; o envio continua permitido, porque boleto e imposto não usam esses dados. Em Fornecedores, o filtro "Sem Pix ou conta no Omie" lista quem completar.
+- Conta já paga no ProDoctor vai sem dados de pagamento. O Hub não guarda o Pix nem a conta no registro do envio.
+- Falta conferir com um título real se a tela do Omie mostra os dados preenchidos.
+
 O envio em massa a pagar continua mandando a taxa de cartão sem esperar a venda; a confirmação mostra quanto é.
 
 ## Limites

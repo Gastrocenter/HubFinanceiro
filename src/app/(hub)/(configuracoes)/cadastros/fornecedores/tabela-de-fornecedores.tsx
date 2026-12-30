@@ -16,7 +16,7 @@ import { ligarCadastroDoOmie } from "../acoes";
 export type ClienteDoOmie = { codigo: string; nome: string; documento: string | null };
 
 /** Onde o nome fica num app do Omie: ligado a um cadastro, criado no envio (`codigo` nulo) ou ligado a um que sumiu. */
-type Ligacao = { app: string; nomeDoApp: string; codigo: string | null; nome: string | null; sumiu: boolean };
+type Ligacao = { app: string; nomeDoApp: string; codigo: string | null; nome: string | null; sumiu: boolean; semPagamento: boolean };
 
 export type LinhaDeFornecedor = {
   tipo: string;
@@ -38,6 +38,12 @@ function Nome({ linha }: { linha: LinhaDeFornecedor }) {
       <span className="text-xs text-muted-foreground">
         {linha.tipo} · {linha.unidades}
       </span>
+      {linha.ligacoes.some((l) => l.semPagamento) && (
+        <span className="text-xs font-medium">
+          Falta Pix ou conta no Omie
+          {linha.ligacoes.length > 1 && !linha.ligacoes.every((l) => l.semPagamento) && ` de ${linha.ligacoes.find((l) => l.semPagamento)!.nomeDoApp}`}
+        </span>
+      )}
     </span>
   );
 }

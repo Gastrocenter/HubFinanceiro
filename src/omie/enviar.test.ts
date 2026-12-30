@@ -43,6 +43,7 @@ function cenario(fila: TituloDaFila[], responder: (c: Chamada) => unknown = () =
   let proximo = 1000;
   const repositorio: RepositorioDoEnvio = {
     lerFila: async (chaves) => fila.filter((t) => chaves.includes(t.chave)),
+    lerFavorecido: async () => null,
     registrarEnvio: async (r) => void envios.push(r),
     registrarCadastroCriado: async (r) => void cadastros.push(r),
   };
@@ -159,5 +160,22 @@ describe("cancelamento no Omie", () => {
     });
     expect(pedidoDeCancelamento({ chave: "c", natureza: "receber", codigo_omie: "78" }).param).toEqual({ chave_lancamento: 78 });
     expect(() => pedidoDeCancelamento({ chave: "c", natureza: "pagar", codigo_omie: null })).toThrow();
+  });
+
+  it("o Pix aprovado vai no título, não fica guardado no Hub, e a mudança depois da aprovação segura o envio", async () => {
+    const pagar = titulo({ chave: "PD-A-1-1", cliente_a_criar: false });
+    const c = cenario([pagar]);
+    c.repositorio.lerFavorecido = async () => ({ forma: "pix", chave: "a@b.com" });
+    await enviarAoOmie({ chaves: ["PD-A-1-1"], repositorio: c.repositorio, clienteDoApp: c.clienteDoApp });
+    expect(c.chamadas[0].param).toMatchObject({ cnab_integracao_bancaria: { finalidade_transferencia: "01.3", pix_qrcode: "a@b.com" } });
+    expect(JSON.stringify(c.envios)).not.toContain("a@b.com");
+
+    const d = cenario([pagar]);
+    d.repositorio.lerFavorecido = async () => {
+      throw new Error("mudou depois da aprovação");
+    };
+    const r = await enviarAoOmie({ chaves: ["PD-A-1-1"], repositorio: d.repositorio, clienteDoApp: d.clienteDoApp });
+    expect(d.chamadas).toHaveLength(0);
+    expect(r.erros).toEqual([{ chave: "PD-A-1-1", erro: "mudou depois da aprovação" }]);
   });
 });

@@ -25,6 +25,8 @@ export type ProntidaoDoBanco = {
   motivo?: string | null;
   decidido_por?: string | null;
   decidido_em?: string | null;
+  /** A pagar pela Omie.CASH e o cadastro do fornecedor no Omie não tem Pix nem conta (issue 57). Não impede o envio. */
+  sem_favorecido?: boolean;
 };
 
 export type Prontidao =

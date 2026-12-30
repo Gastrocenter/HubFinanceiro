@@ -13,12 +13,15 @@ import {
   pedidoDoTitulo,
   type TituloDaFila,
 } from "./envio";
+import { pagamentoDoTitulo, semDadosBancarios, type Favorecido } from "./favorecido";
 
 /** Um lote cabe numa função do Vercel: o cliente do Omie faz no máximo 120 chamadas por minuto por app. */
 export const MAXIMO_POR_ENVIO = 100;
 
 export type RepositorioDoEnvio = {
   lerFila: (chaves: readonly string[]) => Promise<TituloDaFila[]>;
+  /** O Pix ou a conta aprovados, ou null se o título vai sem eles. Falha se mudaram depois da aprovação. */
+  lerFavorecido: (t: TituloDaFila) => Promise<Favorecido | null>;
   registrarEnvio: (r: {
     titulo: TituloDaFila;
     payload: Record<string, unknown> | null;
@@ -62,7 +65,7 @@ export async function enviarAoOmie({
   }
 
   const falhar = async (t: TituloDaFila, erro: string, payload: Record<string, unknown> | null = null, resposta: unknown = null) => {
-    await repositorio.registrarEnvio({ titulo: t, payload, codigoOmie: null, erro, resposta });
+    await repositorio.registrarEnvio({ titulo: t, payload: semDadosBancarios(payload), codigoOmie: null, erro, resposta });
     resultado.erros.push({ chave: t.chave, erro });
   };
 
@@ -102,6 +105,8 @@ export async function enviarAoOmie({
       let payload: Record<string, unknown>;
       try {
         payload = pedidoDoTitulo(t);
+        const favorecido = t.natureza === "pagar" && t.tipo !== "taxa_de_cartao" ? await repositorio.lerFavorecido(t) : null;
+        if (favorecido) payload = { ...payload, cnab_integracao_bancaria: pagamentoDoTitulo(favorecido) };
       } catch (erro) {
         await falhar(t, mensagem(erro));
         continue;
@@ -119,7 +124,7 @@ export async function enviarAoOmie({
         await falhar(t, "O Omie respondeu sem o código do título.", payload, resposta);
         continue;
       }
-      await repositorio.registrarEnvio({ titulo: t, payload, codigoOmie: codigo, erro: null, resposta });
+      await repositorio.registrarEnvio({ titulo: t, payload: semDadosBancarios(payload), codigoOmie: codigo, erro: null, resposta });
       resultado.enviados.push(t.chave);
     }
   }

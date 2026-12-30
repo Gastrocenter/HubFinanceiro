@@ -134,7 +134,7 @@ export async function lerProntidaoParaOmie(db: SupabaseClient, ids: readonly num
     lotes.map((lote) =>
       db
         .rpc("prontidao_omie_das_contas", { p_ids: lote })
-        .select("id, app, fora, faltas, envio, chave, valor:valor::text, aprovacao, motivo, decidido_por, decidido_em"),
+        .select("id, app, fora, faltas, envio, chave, valor:valor::text, aprovacao, motivo, decidido_por, decidido_em, sem_favorecido"),
     ),
   );
   const porId = new Map<number, ProntidaoDoBanco>();

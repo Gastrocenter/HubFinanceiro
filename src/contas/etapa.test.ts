@@ -25,6 +25,14 @@ describe("etapaDaConta: situação e Omie numa coluna só", () => {
     expect(etapaDaConta(aberta({ estado: "enviada", chave: "k", pagoEm: null }), "Pago")).toMatchObject({ rotulo: "No Omie", paga: false });
   });
 
+  it("avisa que falta o Pix ou a conta antes de aprovar e de enviar, nunca na paga", () => {
+    const sem = (omie: ContaParaEtapa["omie"], situacao: ContaParaEtapa["situacao"] = "aberta") =>
+      etapaDaConta({ situacao, efetivacao: "", omie, semFavorecido: true }, "Pago").detalhe;
+    expect(sem({ estado: "esperando", chave: "k", valor: "1", falta: null })).toBe("Falta Pix ou conta no Omie");
+    expect(sem({ estado: "aprovada", app: "stella", decisao: "Aprovada por Ana" })).toBe("Falta Pix ou conta no Omie · Aprovada por Ana");
+    expect(sem({ estado: "aprovada", app: "stella" }, "efetivada")).not.toContain("Falta Pix");
+  });
+
   it("paga com a baixa do Omie, mesmo em aberto no ProDoctor", () => {
     expect(etapaDaConta(aberta({ estado: "enviada", chave: "k", pagoEm: "2027-01-10" }), "Pago")).toEqual({
       rotulo: "Pago",

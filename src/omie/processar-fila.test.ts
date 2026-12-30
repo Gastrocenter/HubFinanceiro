@@ -41,6 +41,7 @@ function cenario(lotes: PedidoDeEnvio[][], titulos: TituloDaFila[], chamar: () =
   let chamadas = 0;
   const repositorio: RepositorioDoEnvio = {
     lerFila: async (chaves) => titulos.filter((t) => chaves.includes(t.chave)),
+    lerFavorecido: async () => null,
     registrarEnvio: async () => {},
     registrarCadastroCriado: async () => {},
   };

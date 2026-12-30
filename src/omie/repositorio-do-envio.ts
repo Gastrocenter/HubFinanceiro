@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import { SELECT_DA_FILA, type TituloDaFila } from "./envio";
 import type { RepositorioDoEnvio } from "./enviar";
+import { lerFavorecido } from "./favorecido";
 import type { EnvioDaConta } from "./estado-da-conta";
 
 /** A fila inteira, ou só estas chaves. Sempre do banco: a tela nunca diz o que vai. */
@@ -41,6 +42,18 @@ export function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Pr
 export function repositorioDoEnvio(db: SupabaseClient, usuarioId: string | null): RepositorioDoEnvio {
   return {
     lerFila: (chaves) => lerFilaDoOmie(db, chaves),
+    lerFavorecido: async (t) => {
+      const { data, error } = await db.rpc("favorecido_do_titulo", {
+        p_chave: t.chave,
+        p_app: t.app,
+        p_codigo: t.cliente_codigo_omie,
+        p_integracao: t.cliente_integracao,
+        p_conta_corrente: t.id_conta_corrente,
+        p_contas: t.contas,
+      });
+      if (error) throw new Error(error.message);
+      return lerFavorecido(data);
+    },
     registrarEnvio: async ({ titulo, payload, codigoOmie, erro, resposta }) => {
       const { error } = await db.rpc("registrar_envio_omie", {
         p_chave: titulo.chave,

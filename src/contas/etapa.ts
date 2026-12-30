@@ -16,6 +16,8 @@ export type TomDaEtapa = "sucesso" | "atencao" | "erro" | "neutro" | "info";
 export type Etapa = { rotulo: string; tom: TomDaEtapa; detalhe: string | null; ordem: number; paga: boolean };
 
 export type ContaParaEtapa = {
+  /** Vai ser paga pela Omie.CASH e o fornecedor não tem Pix nem conta no Omie: avisa antes de aprovar e de enviar. */
+  semFavorecido?: boolean;
   situacao: SituacaoDoFiltro;
   /** Data ISO do pagamento ou recebimento no ProDoctor (ou no Omie, depois do corte). */
   efetivacao: string;
@@ -44,7 +46,15 @@ function ressalvaDoPago(e: EstadoDaContaNoOmie): string | null {
   }
 }
 
+const SEM_FAVORECIDO = "Falta Pix ou conta no Omie";
+
 export function etapaDaConta(c: ContaParaEtapa, efetivado: "Pago" | "Recebido"): Etapa {
+  const etapa = etapaSemAviso(c, efetivado);
+  const avisa = c.semFavorecido && !etapa.paga && ["esperando", "aprovada", "devolvida"].includes(c.omie.estado);
+  return avisa ? { ...etapa, detalhe: [SEM_FAVORECIDO, etapa.detalhe].filter(Boolean).join(" · ") } : etapa;
+}
+
+function etapaSemAviso(c: ContaParaEtapa, efetivado: "Pago" | "Recebido"): Etapa {
   const e = c.omie;
   const pagaNoProDoctor = c.situacao === "efetivada";
   const rotulo = rotuloDoEstado(e);
