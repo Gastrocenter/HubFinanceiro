@@ -14,7 +14,7 @@ import { definirContaCorrenteDaUnidade, definirDepartamentoDaUnidade } from "../
 import { ChaveDoEnvio, EscolhaDoOmie, MudarCorte } from "./controles";
 import { LigarEnvioAutomatico } from "@/app/(hub)/omie/ligar-envio-automatico";
 
-type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean; envio_automatico_receber: boolean };
+type App = { codigo: string; nome: string; unidades: string[]; data_de_corte: string | null; envio_ligado: boolean; envio_automatico_receber: boolean; envio_automatico_pagar: boolean };
 type Departamento = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null };
 type ContaCorrente = { app: string; codigo_omie: string; descricao: string | null; inativo: string | null; bloqueado: string | null };
 
@@ -26,7 +26,7 @@ async function Conteudo() {
   const sessao = await exigirAcesso("revisar_cadastros");
   const db = criarClienteAdmin();
   const [apps, departamentos, ligados, itensSemCategoria, medicosSemPj, contasCorrentes, ccLigadas] = await Promise.all([
-    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado, envio_automatico_receber").order("codigo", { ascending: false }).then(({ data, error }) => {
+    db.from("omie_apps").select("codigo, nome, unidades, data_de_corte, envio_ligado, envio_automatico_receber, envio_automatico_pagar").order("codigo", { ascending: false }).then(({ data, error }) => {
       if (error) throw new Error(`ler apps do Omie: ${error.message}`);
       return (data ?? []) as App[];
     }),
@@ -120,14 +120,18 @@ async function Conteudo() {
                 {!ehAdmin && <CardDescription>Só o administrador liga e desliga o envio e muda o mês.</CardDescription>}
               </CardHeader>
               <CardContent className="flex flex-col gap-6">
-                <ChaveDoEnvio app={app.codigo} nome={app.nome} ligado={app.envio_ligado} automatico={app.envio_automatico_receber} podeMudar={ehAdmin} />
-                <LigarEnvioAutomatico
-                  app={app.codigo}
-                  nome={app.nome}
-                  ligado={app.envio_automatico_receber}
-                  envioLigado={app.envio_ligado}
-                  podeMudar={ehAdmin}
-                />
+                <ChaveDoEnvio app={app.codigo} nome={app.nome} ligado={app.envio_ligado} automatico={app.envio_automatico_receber || app.envio_automatico_pagar} podeMudar={ehAdmin} />
+                {(["receber", "pagar"] as const).map((natureza) => (
+                  <LigarEnvioAutomatico
+                    key={natureza}
+                    app={app.codigo}
+                    nome={app.nome}
+                    natureza={natureza}
+                    ligado={natureza === "pagar" ? app.envio_automatico_pagar : app.envio_automatico_receber}
+                    envioLigado={app.envio_ligado}
+                    podeMudar={ehAdmin}
+                  />
+                ))}
                 {app.unidades.map((unidade) => {
                   // Um app com mais de uma unidade repete os campos: aí o rótulo diz de qual é.
                   const de = app.unidades.length > 1 ? ` de ${unidade === "stella" || unidade === "sabin" ? ROTULO_DA_ABA[unidade] : unidade}` : "";
@@ -153,10 +157,10 @@ async function Conteudo() {
                 <div className="flex items-start justify-between gap-4 text-sm">
                   <div className="flex flex-col gap-0.5">
                     <span className="font-medium">
-                      {app.data_de_corte ? `Baixa do Omie vale desde ${rotuloDoMes(app.data_de_corte.slice(0, 7))}` : "Baixa do Omie ainda não vale"}
+                      {app.data_de_corte ? `Começo no Omie: ${rotuloDoMes(app.data_de_corte.slice(0, 7))}` : "Começo no Omie ainda não escolhido"}
                     </span>
                     <span className="text-muted-foreground">
-                      {app.data_de_corte ? "Antes desse mês, o pago e o recebido vêm do ProDoctor." : "Todo o pago e o recebido vem do ProDoctor."}
+                      {app.data_de_corte ? "Desse mês em diante, a conta já paga no ProDoctor também vai ao Omie. Antes dele, só a que está em aberto." : "Só a conta em aberto vai ao Omie."}
                     </span>
                   </div>
                   {ehAdmin && <MudarCorte app={app.codigo} nome={app.nome} mes={app.data_de_corte?.slice(0, 7) ?? null} />}
@@ -174,7 +178,7 @@ async function Conteudo() {
           </h2>
           <p className="text-sm text-muted-foreground">
             {apps.some((a) => a.data_de_corte === null)
-              ? "O Hub só procura os itens sem categoria depois de escolhido o mês da baixa do Omie."
+              ? "O Hub só procura os itens sem categoria depois de escolhido o mês de começo no Omie."
               : faltam.length === 0
                 ? "Todo item tem categoria do Omie e todo médico tem CNPJ ou CPF."
                 : "Resolva para que nenhuma conta fique para trás."}

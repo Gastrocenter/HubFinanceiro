@@ -25,29 +25,32 @@ describe("etapaDaConta: situação e Omie numa coluna só", () => {
     expect(etapaDaConta(aberta({ estado: "enviada", chave: "k", pagoEm: null }), "Pago")).toMatchObject({ rotulo: "No Omie", paga: false });
   });
 
-  it("paga no Omie: a data do Omie, e conta como paga", () => {
+  it("paga com a baixa do Omie, mesmo em aberto no ProDoctor", () => {
     expect(etapaDaConta(aberta({ estado: "enviada", chave: "k", pagoEm: "2027-01-10" }), "Pago")).toEqual({
-      rotulo: "Pago no Omie",
+      rotulo: "Pago",
       tom: "sucesso",
-      detalhe: "em 10/01/2027",
+      detalhe: "em 10/01/2027, no Omie",
       ordem: 9,
       paga: true,
     });
   });
 
-  it("paga no ProDoctor depois do corte vai ao Omie sem aprovação: pronta, com a data do pagamento", () => {
-    expect(etapaDaConta({ situacao: "efetivada", efetivacao: "2027-01-05", omie: { estado: "aprovada", app: "stella" } }, "Pago")).toMatchObject({
-      rotulo: "Pronta",
-      detalhe: "Pago no ProDoctor em 05/01/2027",
+  it("paga com a baixa do ProDoctor, dizendo o que falta no Omie", () => {
+    const paga = (omie: ContaParaEtapa["omie"]) => etapaDaConta({ situacao: "efetivada", efetivacao: "2027-01-05", omie }, "Pago");
+    expect(paga({ estado: "enviada", chave: "k", pagoEm: null })).toMatchObject({
+      rotulo: "Pago",
+      detalhe: "em 05/01/2027, no ProDoctor · falta a baixa no Omie",
       paga: true,
     });
+    expect(paga({ estado: "aprovada", app: "stella" })).toMatchObject({ rotulo: "Pago", detalhe: "em 05/01/2027 · não está no Omie", ordem: 9 });
+    expect(paga({ estado: "erro", app: "stella", erro: "x" })).toMatchObject({ rotulo: "Pago", detalhe: "em 05/01/2027 · erro no envio ao Omie: x" });
   });
 
   it("fora do Omie, vale a situação no ProDoctor", () => {
     expect(etapaDaConta({ situacao: "efetivada", efetivacao: "2026-12-10", omie: { estado: "fora" } }, "Recebido")).toMatchObject({
-      rotulo: "Recebido em 10/12/2026",
+      rotulo: "Recebido",
       tom: "sucesso",
-      detalhe: "Não vai ao Omie",
+      detalhe: "em 10/12/2026 · Não vai ao Omie",
       paga: true,
     });
     expect(etapaDaConta({ situacao: "vencida", efetivacao: "", omie: { estado: "desconhecida" } }, "Pago")).toMatchObject({

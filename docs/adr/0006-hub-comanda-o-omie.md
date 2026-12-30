@@ -5,7 +5,7 @@ status: accepted
 
 As atendentes e o administrativo continuam usando o ProDoctor, que segue sendo a fonte de tudo: produção, contas a pagar e a receber e o repasse calculado. O Omie entra como registro do dinheiro, operado pelo financeiro e lido pela contabilidade. O Hub fica entre os dois e comanda a operação: lê o ProDoctor, e o usuário do Hub decide o que vai para o Omie. Nada é enviado sozinho. O Omie faz a baixa e a conciliação bancária e devolve o resultado ao Hub, que passa a usar essa baixa como o realizado. Este ADR completa o ADR-0003, que continua valendo: o Omie só entra depois da validação do Hub (issue 09), e a escrita fica atrás de uma chave liga/desliga. Decidido com o usuário em 01/12/2026.
 
-> **Alterado em 26/12/2026 ([ADR-0010](0010-envio-automatico-ao-omie.md)):** o envio pode ser automático, por app, e a aprovação da conta a pagar do ProDoctor passará a ser do pagamento, depois do envio. Até essa segunda entrega ficar pronta, a conta a pagar continua aprovada antes de ir.
+> **Alterado em 26/12/2026 ([ADR-0010](0010-envio-automatico-ao-omie.md)):** o envio pode ser automático, por app, e a aprovação da conta a pagar do ProDoctor passará a ser do pagamento, depois do envio. Alterado de novo em 30/12/2026: a conta a pagar continua aprovada antes de ir, mas vai sozinha depois de aprovada; e a conta é paga com a baixa do Omie ou a do ProDoctor, em qualquer mês.
 
 > **Alterado em 26/12/2026 ([ADR-0009](0009-conciliacao-bancaria-no-hub.md)):** a conciliação bancária passa a ser feita no Hub, com o extrato lido do Omie. A baixa continua no Omie.
 

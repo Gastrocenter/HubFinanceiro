@@ -24,14 +24,19 @@ Status: ready-for-human
 - **Cadastro criado pelo Hub entra logo em `omie_registros`.** Antes, até a leitura seguinte, o segundo envio do mesmo cliente repetia o `UpsertCliente`, que o Omie recusava como alteração.
 - **Conta a receber num item de despesa não vai** (falta `categoria_de_despesa`). O Omie respondeu "Categoria não cadastrada" para Sindicatos (2.10.87), que existe e está ativa. São itens de folha; o financeiro ainda vai dizer o que são.
 
-## Segunda entrega: aprovação do pagamento e automático a pagar
-- Conta a pagar do ProDoctor vai sem aprovação e, já no Omie, aparece como "Aguardando aprovação do pagamento".
-- Aprovar no Hub, uma ou várias, chama `AprovarPagamento`. O Hub guarda o `status_aprovacao` que o Omie devolve.
-- Conta que depende de um recebimento aparece como "Aguardando recebimento" e não pode ser aprovada antes da baixa dele.
-- **A taxa de cartão aponta para a venda** (conferido em 28/12/2026): `conta_pagar_receber_pai` traz o número da conta a receber em 5.789 das 5.823 taxas, e em 5.779 o vencimento é o mesmo. O título da taxa junta as vendas do dia; só deve ser liberado quando todas as contas a receber dele tiverem baixa. As 34 sem ligação precisam de liberação à mão. `lancamento_financeiro` não serve.
-- **Parada em 30/12/2026, à espera de escolha.** `AprovarPagamento` só aceita conta que alguém enviou para aprovação na tela do Omie (ver ADR-0010). Caminhos:
-  - **A. Aprovar no Hub e a conta vai sozinha ao Omie** (recomendado): o que não foi aprovado não está lá para ser pago. Sem passo manual no Omie. A previsão do Omie não mostra as contas ainda não aprovadas.
-  - **B. A conta vai direto e o Hub aprova no Omie:** alguém sem a permissão de aprovar seleciona as contas novas no Omie e clica em "Enviar para Aprovação"; depois o Hub aprova pela API. Não serve para Omie.CASH.
+## Segunda entrega: automático a pagar e "Pago"
+Caminho escolhido em 30/12/2026 (ver ADR-0010): aprovar no Hub manda a conta ao Omie.
+
+- [ ] Chave do automático a pagar por app, separada da de receber, desligada no começo. Antes de ligar, mostra o que iria na hora.
+- [ ] Só vai sozinha a conta aprovada e em aberto. A sem aprovação, a já paga no ProDoctor e o repasse não vão.
+- [ ] A taxa de cartão vai quando todas as vendas do título foram recebidas (`conta_pagar_receber_pai`).
+- [ ] A conta aparece como "Pago" ou "Recebido" com a baixa do Omie ou a do ProDoctor, e o detalhe diz o que falta no Omie.
+- [ ] Migration aplicada, testes SQL, advisor de segurança e isolamento do navegador.
+- [ ] Uma conta aprovada chegando sozinha ao Omie, conferida lá.
+
+Conferido em 30/12/2026, só lendo: a taxa em aberto sempre tem a venda ainda a receber (2.172 contas), e o ProDoctor baixa as duas juntas (3.652). Ligar a chave naquele dia mandaria 8 contas já aprovadas, R$ 68.830,51, todas com vencimento em 01/12.
+
+O envio em massa a pagar continua mandando a taxa de cartão sem esperar a venda; a confirmação mostra quanto é.
 
 ## Limites
 - Em 28/12/2026, a prévia dava 1.277 títulos a receber (R$ 433.164,78; 245 já vencidos, R$ 222.523,55), todos de Stella. As contas de Sabin vistas na tela estavam bloqueadas por falta de categoria do Omie (issue 58). A pagar, os 260 prontos eram todos taxa de cartão (R$ 8.812,01).

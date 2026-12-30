@@ -7,6 +7,9 @@ import type { SituacaoDoFiltro } from "./filtros";
  * pronta, no Omie, paga no Omie…); fora dele, vale a situação (em aberto, vencida, paga). A urgência do vencimento fica
  * na coluna de vencimento (`prazoDoVencimento`), porque cruza com qualquer etapa.
  *
+ * Paga vence tudo (30/12/2026): com a baixa do Omie ou a do ProDoctor, a etapa é "Pago", e o detalhe diz o que ainda falta
+ * no Omie.
+ *
  * `ordem` ordena a coluna pelo fluxo, não pelo texto: primeiro o que pede uma decisão, por último o que já foi pago.
  */
 export type TomDaEtapa = "sucesso" | "atencao" | "erro" | "neutro" | "info";
@@ -21,46 +24,67 @@ export type ContaParaEtapa = {
 
 const data = (iso: string) => iso.split("-").reverse().join("/");
 
+/** O que falta no Omie de uma conta já paga no ProDoctor: sem isso, alguém poderia pagá-la de novo por lá. */
+function ressalvaDoPago(e: EstadoDaContaNoOmie): string | null {
+  switch (e.estado) {
+    case "enviada":
+      return "falta a baixa no Omie";
+    case "mudou":
+      return "mudou depois de ir ao Omie";
+    case "erro":
+      return `erro no envio ao Omie: ${e.erro}`;
+    case "fora":
+      return "Não vai ao Omie";
+    case "desconhecida":
+      return null;
+    default:
+      return "não está no Omie";
+  }
+}
+
 export function etapaDaConta(c: ContaParaEtapa, efetivado: "Pago" | "Recebido"): Etapa {
   const e = c.omie;
   const pagaNoProDoctor = c.situacao === "efetivada";
   const rotulo = rotuloDoEstado(e);
+  const pagoEm = e.estado === "enviada" ? e.pagoEm : null;
+  if (pagoEm || pagaNoProDoctor) {
+    const quando = pagoEm
+      ? `em ${data(pagoEm)}, no Omie`
+      : c.efetivacao
+        ? `em ${data(c.efetivacao)}${e.estado === "enviada" ? ", no ProDoctor" : ""}`
+        : null;
+    return { rotulo: efetivado, tom: "sucesso", detalhe: [quando, pagoEm ? null : ressalvaDoPago(e)].filter(Boolean).join(" · ") || null, ordem: 9, paga: true };
+  }
   switch (e.estado) {
     case "esperando":
-      return { rotulo, tom: "info", detalhe: e.falta, ordem: 0, paga: pagaNoProDoctor };
+      return { rotulo, tom: "info", detalhe: e.falta, ordem: 0, paga: false };
     case "devolvida":
       return {
         rotulo,
         tom: "erro",
         detalhe: [e.motivo ? `Motivo: ${e.motivo}` : null, e.decisao].filter(Boolean).join(" · ") || null,
         ordem: 1,
-        paga: pagaNoProDoctor,
+        paga: false,
       };
     case "bloqueada":
-      return { rotulo, tom: "atencao", detalhe: e.motivo, ordem: 2, paga: pagaNoProDoctor };
+      return { rotulo, tom: "atencao", detalhe: e.motivo, ordem: 2, paga: false };
     case "erro":
-      return { rotulo, tom: "erro", detalhe: e.erro, ordem: 3, paga: pagaNoProDoctor };
+      return { rotulo, tom: "erro", detalhe: e.erro, ordem: 3, paga: false };
     case "mudou":
-      return { rotulo, tom: "atencao", detalhe: "Envie de novo para atualizar o Omie, ou cancele lá.", ordem: 4, paga: pagaNoProDoctor };
+      return { rotulo, tom: "atencao", detalhe: "Envie de novo para atualizar o Omie, ou cancele lá.", ordem: 4, paga: false };
     case "aprovada":
       return {
         rotulo,
         tom: "sucesso",
-        // Depois do corte, a conta já paga no ProDoctor também vai ao Omie, sem aprovação (ADR-0006).
-        detalhe: e.decisao ?? (pagaNoProDoctor && c.efetivacao ? `${efetivado} no ProDoctor em ${data(c.efetivacao)}` : null),
+        detalhe: e.decisao ?? null,
         ordem: 5,
-        paga: pagaNoProDoctor,
+        paga: false,
       };
     case "enviada":
-      return e.pagoEm
-        ? { rotulo, tom: "sucesso", detalhe: `em ${data(e.pagoEm)}`, ordem: 9, paga: true }
-        : { rotulo, tom: "info", detalhe: null, ordem: 6, paga: pagaNoProDoctor };
+      return { rotulo, tom: "info", detalhe: null, ordem: 6, paga: false };
     case "fora":
     case "desconhecida": {
       const fora = e.estado === "fora" ? "Não vai ao Omie" : null;
-      if (pagaNoProDoctor) {
-        return { rotulo: c.efetivacao ? `${efetivado} em ${data(c.efetivacao)}` : efetivado, tom: "sucesso", detalhe: fora, ordem: 9, paga: true };
-      }
       return c.situacao === "vencida"
         ? { rotulo: "Vencida", tom: "erro", detalhe: fora, ordem: 7, paga: false }
         : { rotulo: "Em aberto", tom: "neutro", detalhe: fora, ordem: 8, paga: false };

@@ -6,9 +6,10 @@ import { ABAS, hojeEmSaoPaulo, type Aba } from "@/dominio/selecao";
 import { enviarFilaAoOmie } from "@/sync/fila-de-envio-omie";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
+import { lerTudo } from "@/lib/ler-tudo";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { criarClienteOmie } from "@/conectores/omie/cliente";
-import { motivoParaNaoEnviar, perfilDoEnvio, resumoDoEnvio, type PerfilDoEnvio, type ResumoDoEnvio } from "@/omie/envio";
+import { motivoParaNaoEnviar, perfilDoEnvio, resumoDoEnvio, type PerfilDoEnvio, type ResumoDoEnvio, type TituloDaFila } from "@/omie/envio";
 import { enviarAoOmie, MAXIMO_POR_ENVIO, pedidoDeCancelamento, textoDoResultado } from "@/omie/enviar";
 import { lerFilaDasContas, lerFilaDoOmie, repositorioDoEnvio } from "@/omie/repositorio-do-envio";
 
@@ -119,9 +120,9 @@ const ORCAMENTO_DO_ENVIO_MS = 180_000;
 
 /**
  * O que a confirmação do envio em massa mostra (issue 57). O recorte é o mesmo de `enfileirar_envio_em_massa`: se um dia
- * os dois divergirem, o banco recusa pela quantidade ou pelo total. `app` é a prévia do automático, que é por app.
+ * os dois divergirem, o banco recusa pela quantidade ou pelo total.
  */
-export async function prepararEnvioEmMassa(natureza: "pagar" | "receber", aba: Aba, app?: string): Promise<PreparoEmMassa> {
+export async function prepararEnvioEmMassa(natureza: "pagar" | "receber", aba: Aba): Promise<PreparoEmMassa> {
   await exigirAcesso("enviar_omie");
   const db = criarClienteAdmin();
   const [fila, { data: apps, error }] = await Promise.all([lerFilaDoOmie(db), db.from("omie_apps").select("codigo, nome")]);
@@ -132,16 +133,34 @@ export async function prepararEnvioEmMassa(natureza: "pagar" | "receber", aba: A
       t.tipo !== "repasse" &&
       t.situacao !== "mudou" &&
       (aba === "todas" || t.unidade === aba) &&
-      (app === undefined || t.app === app) &&
       motivoParaNaoEnviar(t) === null,
   );
   if (prontos.length === 0) return { ok: false, erro: "Nenhuma conta pronta para enviar." };
-  return {
-    ok: true,
-    resumo: resumoDoEnvio(prontos),
-    perfil: perfilDoEnvio(prontos, hojeEmSaoPaulo()),
-    nomeDoApp: Object.fromEntries((apps ?? []).map((a) => [a.codigo, a.nome])),
-  };
+  return preparo(prontos, apps ?? []);
+}
+
+const preparo = (prontos: TituloDaFila[], apps: { codigo: string; nome: string }[]): PreparoEmMassa => ({
+  ok: true,
+  resumo: resumoDoEnvio(prontos),
+  perfil: perfilDoEnvio(prontos, hojeEmSaoPaulo()),
+  nomeDoApp: Object.fromEntries(apps.map((a) => [a.codigo, a.nome])),
+});
+
+/** O que iria assim que o automático fosse ligado: a lista é a do banco, a mesma que a fila usa (`prontos_para_o_automatico`). */
+export async function prepararAutomatico(natureza: "pagar" | "receber", app: string): Promise<PreparoEmMassa> {
+  await exigirAcesso("preparar_omie");
+  const db = criarClienteAdmin();
+  const [fila, prontos] = await Promise.all([
+    lerFilaDoOmie(db),
+    lerTudo<{ chave: string }>(
+      (de, ate) =>
+        db.rpc("prontos_para_o_automatico").eq("app", app).eq("natureza", natureza).order("chave").range(de, ate),
+      "contas prontas para o automático",
+    ),
+  ]);
+  const chaves = new Set(prontos.map((p) => p.chave));
+  const titulos = fila.filter((t) => chaves.has(t.chave));
+  return titulos.length === 0 ? { ok: false, erro: "Nenhuma conta iria agora." } : preparo(titulos, []);
 }
 
 /** Põe na fila todas as contas prontas e começa a enviar depois da resposta. O que não couber vai no agendamento. */
@@ -175,15 +194,17 @@ export async function enviarEmMassa(formulario: FormData): Promise<ResultadoDeAc
   return sucesso(`${naFila} ${naFila === 1 ? "título entrou" : "títulos entraram"} na fila de envio ao Omie.`);
 }
 
-/** Liga ou desliga o envio automático das contas a receber de um app (issue 57). Só admin; auditado no banco. */
+/** Liga ou desliga o envio automático de um app, a pagar ou a receber (issue 57). Só admin; auditado no banco. */
 export async function definirEnvioAutomatico(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("preparar_omie");
   const app = String(formulario.get("app") ?? "");
+  const natureza = formulario.get("natureza");
   const ligado = formulario.get("ligado");
-  if (app === "" || (ligado !== "sim" && ligado !== "nao")) return falha("Pedido inválido.");
+  if (app === "" || (ligado !== "sim" && ligado !== "nao") || (natureza !== "pagar" && natureza !== "receber")) return falha("Pedido inválido.");
 
   const { data: mudou, error } = await criarClienteAdmin().rpc("definir_envio_automatico", {
     p_app: app,
+    p_natureza: natureza,
     p_ligado: ligado === "sim",
     p_usuario: sessao.usuarioId,
   });

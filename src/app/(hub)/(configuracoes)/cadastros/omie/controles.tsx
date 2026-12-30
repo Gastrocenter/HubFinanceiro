@@ -55,7 +55,7 @@ export function ChaveDoEnvio({ app, nome, ligado, automatico, podeMudar }: { app
           <AlertDialogHeader>
             <AlertDialogTitle>Ligar o envio de {nome}?</AlertDialogTitle>
             <AlertDialogDescription>
-              O automático deste app já está ligado. As contas a receber prontas começam a ir ao Omie em até 15 minutos, sem ninguém clicar.
+              O automático deste app já está ligado. As contas prontas começam a ir ao Omie em até 15 minutos, sem ninguém clicar.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -130,7 +130,7 @@ function mesesParaEscolher(atual: string | null): string[] {
   return atual && !meses.includes(atual) ? [...meses, atual].sort() : meses;
 }
 
-/** O mês do corte muda de onde vêm os números: por isso tem janela própria, com a consequência escrita. */
+/** O mês do corte muda quais contas já pagas vão ao Omie: por isso tem janela própria, com a consequência escrita. */
 export function MudarCorte({ app, nome, mes }: { app: string; nome: string; mes: string | null }) {
   const id = useId();
   const [aberto, setAberto] = useState(false);
@@ -151,10 +151,10 @@ export function MudarCorte({ app, nome, mes }: { app: string; nome: string; mes:
       <DialogContent className="sm:max-w-lg">
         <FormularioDeAcao acao={definirDataDeCorte} aoConcluir={() => setAberto(false)} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>Desde quando vale a baixa do Omie, em {nome}</DialogTitle>
+            <DialogTitle>Mês de começo no Omie, em {nome}</DialogTitle>
             <DialogDescription>
-              Para as contas enviadas que vencem a partir deste mês, o pago e o recebido vêm da baixa no Omie. Antes dele, vêm do ProDoctor. Mudar o mês
-              muda os números do Dashboard e do DRE.
+              A conta já paga no ProDoctor também vai ao Omie se vencer deste mês em diante. Antes dele, só vai a que está em aberto. A conta aparece como
+              paga com a baixa do Omie ou a do ProDoctor, em qualquer mês.
             </DialogDescription>
           </DialogHeader>
           <input type="hidden" name="app" value={app} />

@@ -59,8 +59,11 @@ begin
          (values ('PD-TESTE28-1', v_a.id), ('PD-TESTE28-2', v_b.id), ('PD-TESTE28-2', v_c.id)) x(chave, conta)
    where e.chave = x.chave;
 
-  -- Sem corte, nada muda.
-  if exists (select 1 from public.baixas_do_omie_das_contas()) then raise exception 'regra do Omie valeu sem corte'; end if;
+  -- Pago em qualquer um dos dois (30/12/2026): sem baixa no Omie, vale a do ProDoctor, com ou sem data de corte.
+  select o.* into v_r from public.baixas_do_omie_das_contas() o where o.conta_id = v_a.id;
+  if not v_r.efetivada or v_r.baixada_no_omie or v_r.data_efetivacao is distinct from v_a.data_efetivacao then
+    raise exception 'a baixa do ProDoctor não valeu';
+  end if;
 
   select count(*) into v_aud from public.auditoria where acao = 'data_de_corte_do_omie_alterada';
   if not public.definir_data_de_corte('stella', v_corte, null) then raise exception 'não gravou o corte'; end if;
@@ -69,9 +72,9 @@ begin
     raise exception 'auditoria do corte errada';
   end if;
 
-  -- Com corte e sem baixa no Omie: a conta paga no ProDoctor passa a estar em aberto (vale o Omie) e vira pendência.
+  -- Sem baixa no Omie: a conta paga no ProDoctor continua paga, com o mesmo valor, e vira pendência.
   select c.* into v_r from public.contas_do_resultado('stella') c where c.id = v_a.id;
-  if v_r.efetivada or not v_r.aberta then raise exception 'conta enviada sem baixa no Omie continuou paga'; end if;
+  if v_r.aberta or not v_r.efetivada or v_r.valor is distinct from v_a.valor then raise exception 'conta paga no ProDoctor deixou de estar paga'; end if;
   if not (select l.baixa_pelo_omie from public.listar_contas('pagar', 'stella', v_a.data_vencimento, v_a.data_vencimento,
                                                               'vencimento', '{}', '{}', null) l where l.id = v_a.id) then
     raise exception 'tela de contas não mostra a baixa pelo Omie';
@@ -93,7 +96,7 @@ begin
   select sum(c.valor) into v_soma from public.contas_do_resultado('stella') c
    where c.id in (v_a.id, v_b.id, v_c.id) and c.efetivada and to_char(c.data_efetivacao, 'YYYY-MM') = v_mes;
   if v_soma <> v_pago_a + v_pago_bc then raise exception 'realizado não é a soma das baixas: %', v_soma; end if;
-  if exists (select 1 from public.baixas_do_omie_das_contas() o where o.valor_efetivado <> round(o.valor_efetivado, 2)) then
+  if exists (select 1 from public.baixas_do_omie_das_contas() o where o.baixada_no_omie and o.valor_efetivado <> round(o.valor_efetivado, 2)) then
     raise exception 'parte do agrupado com fração de centavo';
   end if;
   -- E entra no painel pelas funções de sempre (12 meses e categorias leem a mesma regra).
