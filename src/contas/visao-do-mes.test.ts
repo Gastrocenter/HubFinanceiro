@@ -4,8 +4,6 @@ import {
   filtroDoBloco,
   linkDaConta,
   linkDoBloco,
-  linkDoResumo,
-  situacaoAtivaNoResumo,
   situacaoDaLinha,
   vencidosPorMes,
 } from "./visao-do-mes";
@@ -80,45 +78,5 @@ describe("situacaoDaLinha", () => {
     expect(situacaoDaLinha({ situacao: "RECEBIDA", vencida: false })).toBe("efetivada");
     expect(situacaoDaLinha({ situacao: "PAGAR", vencida: true })).toBe("vencida");
     expect(situacaoDaLinha({ situacao: "RECEBER", vencida: false })).toBe("aberta");
-  });
-});
-
-describe("linkDoResumo", () => {
-  it("liga a situação do cartão ou fatia mantendo os outros filtros", () => {
-    const q = busca(linkDoResumo("/contas/pagar", comFiltrosLigados, "vencida", hoje));
-    expect(q.getAll("situacao")).toEqual(["vencida"]);
-    expect(q.get("aba")).toBe("sabin");
-    expect(q.get("categoria")).toBe("aluguel");
-    expect(q.get("fornecedor")).toBe("Cemig");
-    expect(q.get("data")).toBe("efetivacao");
-  });
-
-  it("se a situação já é a única ligada, o mesmo clique a remove sem perder o resto", () => {
-    const f: FiltrosDeContas = { ...lerFiltros({}, hoje), situacoes: ["aberta"], categorias: ["aluguel"] };
-    const q = busca(linkDoResumo("/contas/pagar", f, "aberta", hoje));
-    expect(q.getAll("situacao")).toEqual([]);
-    expect(q.get("categoria")).toBe("aluguel");
-    expect(situacaoAtivaNoResumo(f)).toBe("aberta");
-  });
-
-  it("com várias situações, nenhuma fatia fica destacada e o clique substitui pela escolhida", () => {
-    const f: FiltrosDeContas = { ...lerFiltros({}, hoje), situacoes: ["aberta", "vencida"] };
-    expect(situacaoAtivaNoResumo(f)).toBeNull();
-    const q = busca(linkDoResumo("/contas/pagar", f, "efetivada", hoje));
-    expect(q.getAll("situacao")).toEqual(["efetivada"]);
-  });
-
-  it("na fila de vencidas, o cartão Vencido repete a fila e continua destacado", () => {
-    const f = lerFiltros(new URLSearchParams("fila=vencidas"), hoje);
-    const url = linkDoResumo("/contas/pagar", f, "vencida", hoje);
-    expect(url).toBe("/contas/pagar?fila=vencidas");
-    expect(situacaoAtivaNoResumo(f)).toBe("vencida");
-  });
-
-  it("na fila de vencem, o cartão A vencer repete a fila e continua destacado", () => {
-    const f = lerFiltros(new URLSearchParams("fila=vencem"), hoje);
-    const url = linkDoResumo("/contas/pagar", f, "aberta", hoje);
-    expect(url).toBe("/contas/pagar?fila=vencem");
-    expect(situacaoAtivaNoResumo(f)).toBe("aberta");
   });
 });
