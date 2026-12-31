@@ -3,10 +3,10 @@ const ROTAS_PUBLICAS = ["/login", "/convite"];
 
 /**
  * Nem passam pela sessão: as ilustrações (arquivos estáticos), os agendamentos (o agendador não tem sessão de
- * usuário; a rota confere o próprio segredo), o webhook do Omie (confere o token da URL) e os ícones do Hub, que o
- * navegador e o celular pedem já na tela de login.
+ * usuário; a rota confere o próprio segredo), o webhook do Omie (confere o token da URL), a versão que está no ar (só o
+ * código do deploy) e os ícones do Hub, que o navegador e o celular pedem já na tela de login.
  */
-const ROTAS_FORA_DA_SESSAO = ["/illustrations", "/api/agendamentos", "/api/omie/webhook", "/icon.png", "/apple-icon.png"];
+const ROTAS_FORA_DA_SESSAO = ["/illustrations", "/api/agendamentos", "/api/omie/webhook", "/api/versao", "/icon.png", "/apple-icon.png"];
 
 /** A rota é ela mesma ou está abaixo dela. `/login-suporte` não está abaixo de `/login` (code-review item 10). */
 const dentroDe = (pathname: string) => (rota: string) => pathname === rota || pathname.startsWith(`${rota}/`);

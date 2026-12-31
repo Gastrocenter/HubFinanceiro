@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { motivoDaVersao } from "@/lib/versao-do-hub";
 import { montarDetalhe, type ContaLigada, type DetalheDoPopUp, type DetalheNoBanco } from "@/contas/detalhe";
 import { lerContaDoHub, lerContaNova } from "@/contas/conta-do-hub";
 
@@ -31,6 +32,8 @@ function lerPedido(formulario: FormData): { chaves: string[]; valores: string[] 
 /** Aprova uma conta (botão da linha) ou várias (as marcadas na tabela). */
 export async function aprovarContas(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("aprovar_despesa");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const pedido = lerPedido(formulario);
   if (!pedido) return falha("Pedido inválido.");
 
@@ -51,6 +54,8 @@ export async function aprovarContas(formulario: FormData): Promise<ResultadoDeAc
 /** Devolve uma conta com o motivo: ela não vai ao Omie até ser aprovada. */
 export async function devolverConta(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("aprovar_despesa");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const pedido = lerPedido(formulario);
   if (!pedido || pedido.chaves.length !== 1) return falha("Pedido inválido.");
   const motivo = String(formulario.get("motivo") ?? "").trim();

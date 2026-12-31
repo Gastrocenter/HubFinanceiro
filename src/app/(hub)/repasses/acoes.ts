@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { motivoDaVersao } from "@/lib/versao-do-hub";
 import { criarClienteOmie } from "@/conectores/omie/cliente";
 import { enviarAoOmie, textoDoResultado } from "@/omie/enviar";
 import { repositorioDoEnvio } from "@/omie/repositorio-do-envio";
@@ -24,6 +25,8 @@ function lerPedido(formulario: FormData) {
  */
 async function decidir(formulario: FormData, decisao: "aprovado" | "devolvido"): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("aprovar_despesa");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const pedido = lerPedido(formulario);
   if (!pedido) return falha("Pedido inválido.");
   const motivo = decisao === "devolvido" ? String(formulario.get("motivo") ?? "").trim() : null;
@@ -57,6 +60,8 @@ export async function devolverRepasse(formulario: FormData): Promise<ResultadoDe
  */
 export async function enviarRepasseAoOmie(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const chave = String(formulario.get("chave") ?? "");
   if (!CHAVE_DE_REPASSE.test(chave)) return falha("Pedido inválido.");
 

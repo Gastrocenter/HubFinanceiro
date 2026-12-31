@@ -18,6 +18,8 @@ describe("ehRotaSemSessao", () => {
     expect(ficaForaDaSessao("/api/agendamentos/sincronizar")).toBe(true);
     expect(ficaForaDaSessao("/illustrations/logo.svg")).toBe(true);
     expect(ficaForaDaSessao("/api/omie/webhook")).toBe(true);
+    expect(ficaForaDaSessao("/api/versao")).toBe(true);
+    expect(ficaForaDaSessao("/api/versaox")).toBe(false);
     expect(ficaForaDaSessao("/api/omie")).toBe(false);
     expect(ficaForaDaSessao("/api/omie/webhookx")).toBe(false);
     expect(ficaForaDaSessao("/api/agendamentos-x")).toBe(false);

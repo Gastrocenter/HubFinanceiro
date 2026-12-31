@@ -8,6 +8,7 @@ import { exigirAcesso } from "@/lib/sessao";
 import { falha, sucesso, type ResultadoDeAcao } from "@/lib/resultado-de-acao";
 import { lerTudo } from "@/lib/ler-tudo";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { motivoDaVersao } from "@/lib/versao-do-hub";
 import { criarClienteOmie } from "@/conectores/omie/cliente";
 import { motivoParaNaoEnviar, perfilDoEnvio, resumoDoEnvio, type PerfilDoEnvio, type ResumoDoEnvio, type TituloDaFila } from "@/omie/envio";
 import { enviarAoOmie, MAXIMO_POR_ENVIO, pedidoDeCancelamento, textoDoResultado } from "@/omie/enviar";
@@ -34,6 +35,8 @@ const lerChaves = (formulario: FormData) => [...new Set(formulario.getAll("chave
  */
 export async function prepararEnvioAoOmie(escolha: { chaves: string[]; contas?: never } | { contas: number[]; chaves?: never }): Promise<Preparo> {
   await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return { ok: false, erro: desatualizada };
   const db = criarClienteAdmin();
   const contas = (escolha.contas ?? []).filter((id) => Number.isInteger(id));
   // A tela de contas escolhe contas; a da fila, chaves. Cada caminho lê a fila uma vez.
@@ -57,6 +60,8 @@ export async function prepararEnvioAoOmie(escolha: { chaves: string[]; contas?: 
 /** Envia os títulos escolhidos. Clicar é a aprovação (ADR-0006); cada título fica auditado com o usuário. */
 export async function enviarTitulosAoOmie(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const chaves = lerChaves(formulario);
   if (chaves.length === 0) return falha("Escolha ao menos um título.");
   if (chaves.length > MAXIMO_POR_ENVIO) return falha(`Envie no máximo ${MAXIMO_POR_ENVIO} títulos de cada vez.`);
@@ -89,6 +94,8 @@ export async function enviarTitulosAoOmie(formulario: FormData): Promise<Resulta
  */
 export async function cancelarTituloNoOmie(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const chave = String(formulario.get("chave") ?? "");
   if (chave === "") return falha("Título inválido.");
 
@@ -124,6 +131,8 @@ const ORCAMENTO_DO_ENVIO_MS = 180_000;
  */
 export async function prepararEnvioEmMassa(natureza: "pagar" | "receber", aba: Aba): Promise<PreparoEmMassa> {
   await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return { ok: false, erro: desatualizada };
   const db = criarClienteAdmin();
   const [fila, { data: apps, error }] = await Promise.all([lerFilaDoOmie(db), db.from("omie_apps").select("codigo, nome")]);
   if (error) return { ok: false, erro: "Não foi possível ler os apps do Omie." };
@@ -166,6 +175,8 @@ export async function prepararAutomatico(natureza: "pagar" | "receber", app: str
 /** Põe na fila todas as contas prontas e começa a enviar depois da resposta. O que não couber vai no agendamento. */
 export async function enviarEmMassa(formulario: FormData): Promise<ResultadoDeAcao> {
   const sessao = await exigirAcesso("enviar_omie");
+  const desatualizada = await motivoDaVersao();
+  if (desatualizada) return falha(desatualizada);
   const natureza = String(formulario.get("natureza") ?? "");
   const aba = String(formulario.get("aba") ?? "");
   const titulos = String(formulario.get("titulos") ?? "");
