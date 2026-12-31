@@ -9,7 +9,7 @@ import type { ProntidaoDoBanco } from "@/omie/prontidao";
 
 export type Natureza = "pagar" | "receber";
 
-/** Uma linha da tabela (D-9). Dinheiro em texto exato (ADR-0004); paciente vem só como "Paciente" (ADR-0005). */
+/** Uma linha da tabela (D-9). Dinheiro em texto exato (ADR-0004); o nome do paciente vem no fornecedor (ADR-0011). */
 export type LinhaDeConta = {
   id: number;
   codigo_local: string;
@@ -121,8 +121,31 @@ export async function lerUnidadesDasContas(
 }
 
 /**
+ * O nome dos pacientes das contas (ADR-0011), só das que são de paciente: o resto fica fora do mapa. Nome vazio fica
+ * como null. Em lotes, em paralelo. O assistente usa o mapa para esconder o nome (ADR-0007) e o envio ao Omie para
+ * escrevê-lo na observação do título.
+ */
+export async function lerPacientesDasContas(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, string | null>> {
+  const lotes: number[][] = [];
+  for (let i = 0; i < ids.length; i += 300) lotes.push(ids.slice(i, i + 300));
+  const respostas = await Promise.all(
+    lotes.map((lote) =>
+      db.from("contas_pagar_receber").select("id, cliente_fornecedor").eq("tipo_cliente_fornecedor", "Paciente").in("id", lote),
+    ),
+  );
+  const pacientes = new Map<number, string | null>();
+  for (const { data, error } of respostas) {
+    if (error) throw new Error(`pacientes das contas: ${error.message}`);
+    for (const l of (data ?? []) as { id: number; cliente_fornecedor: string | null }[]) {
+      pacientes.set(l.id, l.cliente_fornecedor?.trim() || null);
+    }
+  }
+  return pacientes;
+}
+
+/**
  * O que o relatório do ProDoctor tem e a tabela não (issue 42): local, item com o sufixo da unidade, forma de
- * pagamento, conta corrente e documento. Lido em lotes pelo id; nunca o histórico nem o fornecedor (paciente, ADR-0005).
+ * pagamento, conta corrente e documento. Lido em lotes pelo id; nunca o histórico nem o fornecedor.
  */
 export async function lerDetalhesDasContas(db: SupabaseClient, ids: readonly number[]): Promise<Map<number, DetalheDaConta>> {
   const { data: unidades, error: e1 } = await db.from("unidades").select("id, nome");

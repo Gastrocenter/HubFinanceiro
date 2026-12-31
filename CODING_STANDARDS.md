@@ -26,7 +26,7 @@ Lido na revisão (`/code-review`). Cada regra é um julgamento que nenhum linter
 
 ## Dados de paciente
 
-**Parser de exportação copia campo a campo, nomeando cada um; tabela do Hub não tem coluna de paciente** (ADR-0005). O vínculo com o paciente fica só no ProDoctor.
+**Parser de exportação copia campo a campo, nomeando cada um; da conta de paciente fica só o nome, nunca histórico nem documento** (ADR-0005 e ADR-0011). O assistente de IA nunca recebe o nome (ADR-0007).
 - Certo: `lerProcedimentos` (`src/receita/ler-procedimentos.ts`) e o teste "não deixa sair nenhum dado de paciente".
 - Sinal na revisão: espalhar o registro bruto (`...linha`, `Object.assign` do bruto) num tipo do Hub; coluna com nome, prontuário, matrícula ou guia de paciente; parser novo sem o teste de vazamento.
 

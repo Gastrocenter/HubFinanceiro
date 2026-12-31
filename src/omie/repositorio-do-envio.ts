@@ -3,12 +3,25 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { lerTudo } from "@/lib/ler-tudo";
 import { SELECT_DA_FILA, type TituloDaFila } from "./envio";
 import type { RepositorioDoEnvio } from "./enviar";
+import { lerPacientesDasContas } from "@/contas/consultar-contas";
 import { lerFavorecido } from "./favorecido";
 import type { EnvioDaConta } from "./estado-da-conta";
 
+/** Junta o nome do paciente às contas a receber do título (ADR-0011), para a observação. Só a conta de paciente tem nome. */
+async function comPacientes(db: SupabaseClient, titulos: TituloDaFila[]): Promise<TituloDaFila[]> {
+  const ids = [...new Set(titulos.filter((t) => t.tipo === "conta" && t.natureza === "receber").flatMap((t) => t.contas.map(Number)))];
+  if (ids.length === 0) return titulos;
+  const nomes = await lerPacientesDasContas(db, ids);
+  return titulos.map((t) => {
+    if (t.tipo !== "conta" || t.natureza !== "receber") return t;
+    const pacientes = t.contas.map((c) => nomes.get(Number(c))).filter((n): n is string => Boolean(n));
+    return pacientes.length ? { ...t, pacientes } : t;
+  });
+}
+
 /** A fila inteira, ou só estas chaves. Sempre do banco: a tela nunca diz o que vai. */
-export function lerFilaDoOmie(db: SupabaseClient, chaves: readonly string[] | null = null): Promise<TituloDaFila[]> {
-  return lerTudo<TituloDaFila>(
+export async function lerFilaDoOmie(db: SupabaseClient, chaves: readonly string[] | null = null): Promise<TituloDaFila[]> {
+  return comPacientes(db, await lerTudo<TituloDaFila>(
     (de, ate) =>
       db
         .rpc("fila_do_omie", { p_chaves: chaves })
@@ -17,15 +30,15 @@ export function lerFilaDoOmie(db: SupabaseClient, chaves: readonly string[] | nu
         .order("chave")
         .range(de, ate) as unknown as PromiseLike<{ data: TituloDaFila[] | null; error: { message: string } | null }>,
     "fila do Omie",
-  );
+  ));
 }
 
 /**
  * Os títulos da fila que contêm estas contas (a taxa de cartão vai com o dia inteiro). Uma leitura só: achar as chaves e
  * depois ler a fila por elas calculava a fila inteira duas vezes, e a confirmação estourava o tempo do banco (issue 48).
  */
-export function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Promise<TituloDaFila[]> {
-  return lerTudo<TituloDaFila>(
+export async function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Promise<TituloDaFila[]> {
+  return comPacientes(db, await lerTudo<TituloDaFila>(
     (de, ate) =>
       db
         .rpc("fila_do_omie", { p_chaves: null })
@@ -35,7 +48,7 @@ export function lerFilaDasContas(db: SupabaseClient, ids: readonly number[]): Pr
         .order("chave")
         .range(de, ate) as unknown as PromiseLike<{ data: TituloDaFila[] | null; error: { message: string } | null }>,
     "fila do Omie",
-  );
+  ));
 }
 
 /** Grava cada resultado no banco, que audita com o usuário (nulo: o envio automático). Falha ao gravar para o envio: nada fica sem registro. */

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (substituída em parte pela ADR-0011: o nome do paciente passou a ser guardado na conta; o resto vale)
 ---
 # Nenhum dado de paciente no modelo do Hub; payload bruto de exportação apagado após 120 dias
 

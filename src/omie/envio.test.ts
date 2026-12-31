@@ -61,6 +61,12 @@ describe("pedido do título ao Omie (issue 26)", () => {
     });
   });
 
+  it("conta de paciente leva o nome dele só na observação (ADR-0011)", () => {
+    const p = pedidoDoTitulo(titulo({ natureza: "receber", pacientes: ["Maria Teste", "Maria Teste"] }));
+    expect(p.observacao).toBe("Hub: conta 100 do ProDoctor. Paciente: Maria Teste.");
+    expect(pedidoDoTitulo(titulo({ natureza: "receber" })).observacao).toBe("Hub: conta 100 do ProDoctor.");
+  });
+
   it("fornecedor ligado vai pelo código do Omie", () => {
     const p = pedidoDoTitulo(titulo({ cliente_codigo_omie: "123456", cliente_a_criar: false }));
     expect(p.codigo_cliente_fornecedor).toBe(123456);

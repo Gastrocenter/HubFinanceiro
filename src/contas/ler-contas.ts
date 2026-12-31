@@ -3,7 +3,8 @@ import { lerValorProDoctor, type ValorExato } from "@/dominio/valor";
 
 /**
  * Uma conta a pagar ou a receber do ProDoctor, como o Hub guarda (issue 08b). Chave: (codigoLocal, numero).
- * Sem dado de paciente (ADR-0005, D-1): de paciente fica só o tipo; nunca nome de funcionário nem dado bancário.
+ * De paciente fica o nome (ADR-0011, que substitui em parte a ADR-0005); nunca o histórico nem o documento dele, nem
+ * nome de funcionário ou dado bancário.
  */
 export type RegistroDeConta = {
   codigoLocal: string;
@@ -20,7 +21,7 @@ export type RegistroDeConta = {
   situacao: string;
   /** Paciente, Fornecedor, Convênio ou Prestador de Serviço. */
   tipoClienteFornecedor: string;
-  /** Nulo fora de TIPOS_COM_NOME, como paciente (D-1). */
+  /** Nulo fora de TIPOS_COM_NOME e de paciente (ADR-0011). */
   clienteFornecedor: string | null;
   /** Texto livre; nulo fora de TIPOS_COM_NOME (D-1). */
   historico: string | null;
@@ -47,10 +48,13 @@ export type RegistroDeConta = {
 type Bruto = Record<string, string | undefined>;
 
 /**
- * Só estes tipos guardam nome, histórico e documento (D-1). Lista fechada, à prova de falha: paciente, tipo vazio
- * ou com outra grafia ("PACIENTE", "Paciente ") ficam sem nada. A mesma lista está na constraint do banco.
+ * Só estes tipos guardam nome, histórico e documento (D-1). Lista fechada, à prova de falha: tipo vazio ou com outra
+ * grafia ("PACIENTE", "Paciente ") fica sem nada. A mesma lista está na constraint do banco.
  */
 export const TIPOS_COM_NOME = ["Fornecedor", "Convênio", "Prestador de Serviço"] as const;
+
+/** O paciente guarda só o nome (ADR-0011): sem histórico nem documento, que trazem outros dados dele. */
+export const TIPO_PACIENTE = "Paciente";
 
 /** Situações que o ProDoctor devolve: a natureza (pagar ou receber) sai daqui, não do sinal do valor. */
 export type SituacaoDaConta = "PAGAR" | "PAGA" | "RECEBER" | "RECEBIDA";
@@ -77,6 +81,7 @@ export function lerContas(pagina: unknown): RegistroDeConta[] {
     const b = r as Bruto;
     const tipoClienteFornecedor = b.tipoClienteFornecedor ?? "";
     const podeTerNome = (TIPOS_COM_NOME as readonly string[]).includes(tipoClienteFornecedor);
+    const ehPaciente = tipoClienteFornecedor === TIPO_PACIENTE;
     const valores = Object.fromEntries(VALORES.map((c) => [c, lerValorProDoctor(b[c])])) as Pick<RegistroDeConta, (typeof VALORES)[number]>;
     return {
       codigoLocal: obrigatorio(b, "codigoLocalProDoctor"),
@@ -89,7 +94,7 @@ export function lerContas(pagina: unknown): RegistroDeConta[] {
       dataCompensacao: dataOpcional(b, "dataCompensacao"),
       situacao: b.situacao ?? "",
       tipoClienteFornecedor,
-      clienteFornecedor: podeTerNome ? (b.clienteFornecedor ?? "") : null,
+      clienteFornecedor: podeTerNome || ehPaciente ? (b.clienteFornecedor ?? "") : null,
       historico: podeTerNome ? (b.historico ?? "") : null,
       numeroDocumento: podeTerNome ? (b.numeroDocumento ?? "") : null,
       creditoValor: valores.creditoValor,

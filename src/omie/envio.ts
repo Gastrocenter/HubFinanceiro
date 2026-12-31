@@ -62,6 +62,8 @@ export type TituloDaFila = {
   codigo_omie: string | null;
   erro: string | null;
   envio_ligado: boolean;
+  /** Nome dos pacientes das contas do título (ADR-0011), lido à parte pelo repositório; vai só na observação. */
+  pacientes?: string[];
 };
 
 const NOME_DO_BLOQUEIO: Record<string, string> = {
@@ -121,7 +123,7 @@ export function valorParaOmie(valor: ValorExato): number {
 
 /**
  * O cadastro que o envio cria por `UpsertCliente` (geral/clientes): o genérico, o fornecedor ou, no repasse, quem
- * recebe pelo médico, com o CNPJ ou CPF do Hub. Nunca dado de paciente nem endereço.
+ * recebe pelo médico, com o CNPJ ou CPF do Hub. O paciente não vira cadastro (ADR-0011): vai só na observação do título.
  */
 export function pedidoDoCliente(t: TituloDaFila): Record<string, unknown> {
   if (!t.cliente_integracao || !t.cliente_nome) throw new Error(`O título ${t.chave} não tem cliente para criar.`);
@@ -134,7 +136,7 @@ export function pedidoDoCliente(t: TituloDaFila): Record<string, unknown> {
   };
 }
 
-/** A observação do título: de onde ele veio, sem dado de paciente (o número da conta não identifica ninguém). */
+/** A observação do título: de onde ele veio e, na conta de paciente, o nome dele (ADR-0011). */
 function observacao(t: TituloDaFila): string {
   const numeros = t.numeros ?? [];
   if (t.tipo === "taxa_de_cartao") {
@@ -148,7 +150,8 @@ function observacao(t: TituloDaFila): string {
     const debito = anterior < 0n ? `, menos o débito anterior de ${formatarCentavos(-anterior)}` : "";
     return `Hub: repasse médico${medico}${mes}, ${lotes}${debito}.`;
   }
-  return `Hub: conta ${numeros.join(", ")} do ProDoctor.`;
+  const pacientes = t.pacientes?.length ? ` Paciente: ${[...new Set(t.pacientes)].join(", ")}.` : "";
+  return `Hub: conta ${numeros.join(", ")} do ProDoctor.${pacientes}`;
 }
 
 /**

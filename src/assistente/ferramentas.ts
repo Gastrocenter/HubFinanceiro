@@ -1,5 +1,6 @@
 import "server-only";
 import { jsonSchema, tool, type ToolSet } from "ai";
+import { lerPacientesDasContas } from "@/contas/consultar-contas";
 import { somarDias } from "@/contas/periodo";
 import {
   ferramentasPara,
@@ -159,10 +160,13 @@ export function ferramentasDoAssistente(perfis: readonly Perfil[]): FerramentasD
           const filtradas = natureza ? contas.filter((c) => c.natureza === natureza) : contas;
           const ordenadas = [...filtradas].sort((a, b) => a.vencimento.localeCompare(b.vencimento));
           const total = somarValores(ordenadas.map((c) => c.valor));
-          const mostradas = ordenadas.slice(0, 30).map((c) => ({
+          const visiveis = ordenadas.slice(0, 30);
+          // O nome de paciente não vai ao provedor de IA (ADR-0007 e ADR-0011): a tela mostra, o assistente não.
+          const pacientes = await lerPacientesDasContas(criarClienteAdmin(), visiveis.map((c) => Number(c.id)));
+          const mostradas = visiveis.map((c) => ({
             id: c.id,
             natureza: c.natureza,
-            fornecedor: c.fornecedor,
+            fornecedor: pacientes.has(Number(c.id)) ? "Paciente" : c.fornecedor,
             valor: formatarReais(c.valor),
             vencimento: c.vencimento,
             vencida: c.vencimento < hoje,

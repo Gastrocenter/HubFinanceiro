@@ -41,15 +41,15 @@ describe("lerContas", () => {
     });
   });
 
-  it("de paciente guarda só o tipo: sem nome, histórico nem número do documento (D-1)", () => {
+  it("de paciente guarda o nome, mas não o histórico nem o número do documento (ADR-0011)", () => {
     const [c] = lerContas(pagina(doPaciente));
     expect(c).toMatchObject({
-      tipoClienteFornecedor: "Paciente", clienteFornecedor: null, historico: null, numeroDocumento: null,
+      tipoClienteFornecedor: "Paciente", clienteFornecedor: "PACIENTE FICTICIO DA SILVA", historico: null, numeroDocumento: null,
       creditoValor: "350", creditoValorEfetivacao: "336.7", percentualTaxa: "3.8", fatura: "202610",
     });
   });
 
-  it("só fornecedor, convênio e prestador guardam nome: tipo vazio ou com outra grafia fica sem nome (D-1, à prova de falha)", () => {
+  it("só fornecedor, convênio, prestador e paciente guardam nome: tipo vazio ou com outra grafia fica sem nome (D-1, à prova de falha)", () => {
     for (const tipo of ["PACIENTE", "Paciente ", "", "Cliente"]) {
       const [c] = lerContas(pagina({ ...doPaciente, tipoClienteFornecedor: tipo }));
       expect({ nome: c.clienteFornecedor, historico: c.historico, documento: c.numeroDocumento }, JSON.stringify(tipo)).toEqual({
@@ -61,10 +61,10 @@ describe("lerContas", () => {
     }
   });
 
-  it("não deixa sair dado de paciente, nome de funcionário nem dado bancário (ADR-0005, D-1)", () => {
+  it("não deixa sair histórico nem documento de paciente, nome de funcionário nem dado bancário (ADR-0011, D-1)", () => {
     const contas = lerContas(pagina(linha(), doPaciente));
     const texto = JSON.stringify(contas);
-    for (const proibido of ["PACIENTE FICTICIO", "900001", "FUNCIONARIA FICTICIA", "FUNCIONARIO FICTICIO", "99999-9", "1234\""]) {
+    for (const proibido of ["Recebimento PACIENTE", "900001", "FUNCIONARIA FICTICIA", "FUNCIONARIO FICTICIO", "99999-9", "1234\""]) {
       expect(texto, proibido).not.toContain(proibido);
     }
     for (const campo of ["usuarioInclusao", "usuarioEfetivacao", "banco", "agencia", "contaCorrente", "cheque", "localProDoctor"]) {
