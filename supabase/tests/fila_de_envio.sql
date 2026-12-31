@@ -10,7 +10,8 @@ declare
   v_venda bigint;
 begin
   create table public.teste_da_fila (chave text, app text, unidade text, natureza text, tipo text, valor numeric,
-                                     bloqueios text[], situacao text, origem jsonb, contas bigint[]);
+                                     bloqueios text[], situacao text, origem jsonb, contas bigint[],
+                                     vencimento date default (now() at time zone 'America/Sao_Paulo')::date);
   -- A situação de cada conta, no lugar da leitura do resultado.
   create table public.teste_do_resultado (id bigint, aberta boolean);
   create or replace function public.contas_do_resultado(p_aba text)
@@ -33,7 +34,7 @@ begin
                  cliente_a_criar boolean, bloqueios text[], situacao text, origem jsonb, enviado jsonb, codigo_omie text,
                  erro text, envio_ligado boolean)
   language sql stable set search_path = '' as $f$
-    select t.chave, t.app, t.unidade, t.natureza, t.tipo, t.contas, null::text[], null::date, t.valor, null, null, null, null,
+    select t.chave, t.app, t.unidade, t.natureza, t.tipo, t.contas, null::text[], t.vencimento, t.valor, null, null, null, null,
            null, null, null, null, null, null, false, t.bloqueios, t.situacao, t.origem, null::jsonb, null, null, a.envio_ligado
       from public.teste_da_fila t join public.omie_apps a on a.codigo = t.app
      where p_chaves is null or t.chave = any (p_chaves);
@@ -95,6 +96,24 @@ begin
   update public.teste_da_fila set origem = '{"valor":"101"}', valor = 101 where chave = 'PD-T-1-1';
   if public.enfileirar_envio_automatico() <> 1 then raise exception 'não voltou depois de mudar'; end if;
 
+  -- Vencida não vai no automático (a que vence hoje foi, acima), mas continua no envio em massa.
+  update public.teste_da_fila set vencimento = vencimento - 1 where chave = 'PD-T-1-1';
+  if exists (select 1 from public.prontos_para_o_automatico() p where p.chave = 'PD-T-1-1') then raise exception 'vencida no automático'; end if;
+  -- Venceu esperando na fila: a do automático sai; a pedida por alguém vai.
+  update public.omie_fila_de_envio
+     set origem = origem || jsonb_build_object('vencimento', to_char((now() at time zone 'America/Sao_Paulo') - interval '1 day', 'YYYY-MM-DD'))
+   where chave = 'PD-T-1-1';
+  if exists (select 1 from public.reivindicar_envios(50, 60)) then raise exception 'mandou a que venceu na fila'; end if;
+  if (select estado from public.omie_fila_de_envio where chave = 'PD-T-1-1') <> 'descartado' then raise exception 'não descartou a vencida'; end if;
+  if public.enfileirar_envio_automatico() <> 0 then raise exception 'a vencida voltou à fila sozinha'; end if;
+  update public.omie_fila_de_envio set estado = 'pendente', automatico = false, pedido_por = v_u where chave = 'PD-T-1-1';
+  if (select count(*) from public.reivindicar_envios(50, 60)) <> 1 then raise exception 'a vencida pedida por alguém não foi'; end if;
+  delete from public.omie_fila_de_envio;
+  if public.enfileirar_envio_em_massa('receber', 'stella', 1, 101, v_u) <> 1 then raise exception 'a vencida não foi em massa'; end if;
+  delete from public.omie_fila_de_envio;
+  update public.teste_da_fila set vencimento = vencimento + 1 where chave = 'PD-T-1-1';
+  if public.enfileirar_envio_automatico() <> 1 then raise exception 'a que vence hoje não foi'; end if;
+
   -- Posse vencida volta à fila; desligar tira o que o automático pediu.
   perform public.reivindicar_envios(50, 60);
   update public.omie_fila_de_envio set posse_ate = now() - interval '1 second';
@@ -103,6 +122,7 @@ begin
   perform public.definir_envio_automatico('stella', false, null);
   if (select estado from public.omie_fila_de_envio where chave = 'PD-T-1-1') <> 'descartado' then raise exception 'desligar não limpou a fila'; end if;
 
+  select count(*) into v_aud from public.auditoria where acao = 'envio_em_massa_pedido' and usuario_id = v_u;
   -- Em massa: recusa quantidade ou total diferente e não grava nada; pega a pagar pronta e a taxa, nunca a sem aprovação,
   -- o repasse nem a que mudou.
   delete from public.omie_fila_de_envio;
@@ -117,7 +137,7 @@ begin
   exception when raise_exception then if sqlerrm <> 'Pedido inválido.' then raise; end if; end;
   if public.enfileirar_envio_em_massa('pagar', 'todas', 2, 23.33, v_u) <> 2 then raise exception 'em massa a pagar errado'; end if;
   if public.enfileirar_envio_em_massa('receber', 'sabin', 1, 30, v_u) <> 1 then raise exception 'em massa por unidade errado'; end if;
-  if (select count(*) from public.auditoria where acao = 'envio_em_massa_pedido' and usuario_id = v_u) <> 2 then
+  if (select count(*) from public.auditoria where acao = 'envio_em_massa_pedido' and usuario_id = v_u) <> v_aud + 2 then
     raise exception 'envio em massa não auditado';
   end if;
 

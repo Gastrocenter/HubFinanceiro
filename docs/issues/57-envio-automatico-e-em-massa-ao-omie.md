@@ -36,6 +36,9 @@ Caminho escolhido em 30/12/2026 (ver ADR-0010): aprovar no Hub manda a conta ao 
 
 Conferido em 30/12/2026, só lendo: a taxa em aberto sempre tem a venda ainda a receber (2.172 contas), e o ProDoctor baixa as duas juntas (3.652). Ligar a chave naquele dia mandaria 8 contas já aprovadas, R$ 68.830,51, todas com vencimento em 01/12.
 
+### Conta vencida só no envio manual
+Pedido em 31/12/2026. O automático, a pagar e a receber, não manda conta com vencimento anterior a hoje; a que vence hoje ainda vai. A que vencer esperando na fila sai dela. A vencida continua indo pelo botão da linha e por "Enviar todas as prontas", cuja confirmação mostra quantas já venceram. Vale também para a taxa de cartão: como a venda costuma ser baixada depois do vencimento, a maior parte das taxas passa a depender do botão.
+
 ### Conta excluída no Omie
 Pedido em 30/12/2026, para apagar os envios de teste. A conta enviada que alguém exclui no Omie volta a poder ser enviada:
 
@@ -51,7 +54,7 @@ Pedido em 30/12/2026. Quando a conta de pagamento da unidade é a Omie.CASH (ban
 - A aprovação guarda o md5 desses dados. Mudou o Pix ou a conta, ou foram preenchidos depois, a conta volta a esperar aprovação. O que já está no Omie não muda.
 - Sem Pix nem conta, a tela avisa "Falta Pix ou conta no Omie"; o envio continua permitido, porque boleto e imposto não usam esses dados. Em Fornecedores, o filtro "Sem Pix ou conta no Omie" lista quem completar.
 - Conta já paga no ProDoctor vai sem dados de pagamento. O Hub não guarda o Pix nem a conta no registro do envio.
-- Falta conferir com um título real se a tela do Omie mostra os dados preenchidos.
+- Conferido em 31/12/2026 com um título real: a tela do Omie mostra a transferência por chave Pix preenchida.
 
 ### Página desatualizada não aprova nem envia
 Pedido em 31/12/2026. Em 30/12/2026, dois envios saíram sem o Pix porque a página tinha sido aberta antes do deploy: a Vercel continua atendendo a página aberta com a versão antiga (até 12 horas). Agora, antes de aprovar, devolver, enviar ou cancelar um título, o servidor pergunta a `/api/versao`, no endereço de produção, qual versão está no ar. Se for outra, ou se não houver resposta, recusa sem gravar nada e pede para recarregar. O envio automático não passa por aqui: o agendador já usa a versão no ar. Páginas abertas antes desta entrega ainda não têm a trava.

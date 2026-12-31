@@ -14,16 +14,16 @@ import { TextoDoPerfil } from "./perfil-do-envio";
 const TEXTOS = {
   receber: {
     rotulo: "Enviar as contas a receber sozinho",
-    ligado: "A conta pronta vai ao Omie depois de cada busca no ProDoctor.",
+    ligado: "A conta pronta vai ao Omie depois de cada busca no ProDoctor. A vencida só vai pelo botão.",
     desligado: "Hoje cada conta só vai quando alguém envia.",
-    confirmacao: "As contas a receber prontas vão ao Omie sem ninguém clicar. As que já estão prontas começam a ir em até 15 minutos.",
+    confirmacao: "As contas a receber prontas vão ao Omie sem ninguém clicar. As que já estão prontas começam a ir em até 15 minutos. As vencidas só vão pelo botão.",
   },
   pagar: {
     rotulo: "Enviar as contas a pagar aprovadas sozinho",
-    ligado: "Aprovou no Hub, a conta vai ao Omie em até 15 minutos. A taxa de cartão vai quando as vendas do dia são recebidas.",
+    ligado: "Aprovou no Hub, a conta vai ao Omie em até 15 minutos. A taxa de cartão vai quando as vendas do dia são recebidas. A vencida só vai pelo botão.",
     desligado: "Hoje, depois de aprovar, alguém ainda precisa enviar.",
     confirmacao:
-      "A conta a pagar vai ao Omie assim que for aprovada no Hub; sem aprovação, não vai. As que já estão aprovadas começam a ir em até 15 minutos. O repasse e a conta já paga no ProDoctor continuam só pelo botão.",
+      "A conta a pagar vai ao Omie assim que for aprovada no Hub; sem aprovação, não vai. As que já estão aprovadas começam a ir em até 15 minutos. As vencidas, o repasse e a conta já paga no ProDoctor vão só pelo botão.",
   },
 } as const;
 

@@ -16,6 +16,7 @@ Este ADR altera o ADR-0006 nesses dois pontos e mantém o resto: idempotência, 
 - **Pago é a baixa do Omie ou a do ProDoctor** (30/12/2026): qualquer uma marca a conta como paga em todas as telas. Com as duas, valem a data e o valor do Omie. Substitui a regra da data de corte do ADR-0006 para o realizado; a data de corte continua dizendo quais contas já pagas vão ao Omie. A diferença entre os dois sistemas continua virando pendência.
 - **O Hub não move dinheiro.** O pagamento é concluído no Omie. A documentação do Omie.CASH, lida em 26/12/2026, diz que toda saída de dinheiro exige um token. `LancarPagamento` só registra a baixa e não é usado para pagar.
 - **A aprovação vale para quem recebe** (30/12/2026): o título vai com o Pix ou a conta do cadastro do fornecedor no Omie, e trocar esses dados depois da aprovação exige aprovar de novo. Assim, ninguém desvia um pagamento aprovado mudando o cadastro.
+- **Conta vencida não vai sozinha** (pedido do usuário em 31/12/2026), a pagar ou a receber: pode já ter sido paga ou recebida por fora. Só vai quando alguém envia, pela linha ou em massa.
 - **Só a versão no ar aprova e envia** (31/12/2026): página aberta antes de um deploy é recusada e pede para recarregar. Sem conseguir conferir a versão, o Hub também recusa. A trava vale para o clique, não para o agendador.
 - **Conta lançada no Hub** continua aprovada antes de ir, e essa aprovação vale para o pagamento.
 - **Repasse:** fica fora do automático e do envio em massa. Continua com aprovar e enviar na tela de Repasses.

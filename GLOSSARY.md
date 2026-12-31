@@ -24,7 +24,7 @@ _Avoid_: Conta Omie, instância
 As contas do ProDoctor e os repasses que ainda não foram enviados ao Omie ou que mudaram depois do envio. Vai pelo usuário com a permissão "enviar ao Omie" ou, na conta a receber, pelo envio automático.
 
 **Envio automático**:
-A chave, por app do Omie, que manda a conta pronta ao Omie depois de cada sincronização do ProDoctor, sem ninguém clicar (ADR-0010).
+A chave, por app do Omie, que manda a conta pronta ao Omie depois de cada sincronização do ProDoctor, sem ninguém clicar. A conta vencida fica de fora (ADR-0010).
 _Avoid_: Integração automática
 
 **Data de corte**:
