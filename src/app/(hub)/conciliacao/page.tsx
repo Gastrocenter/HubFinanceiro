@@ -18,7 +18,8 @@ import { Vazio } from "@/components/vazio";
 import { exigirAcesso } from "@/lib/sessao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { rotuloDoApp } from "@/omie/aprovacao";
-import { lerCandidatas, lerContasConciliadas, lerContasCorrentes, lerLinhasDoExtrato, lerSaldoDoExtrato, type Candidata, type ContaCorrente } from "./dados";
+import { ImportarExtrato, UltimaImportacao } from "./importar";
+import { lerCandidatas, lerContasConciliadas, lerContasCorrentes, lerLinhasDoExtrato, lerSaldoDoExtrato, lerUltimaImportacao, type Candidata, type ContaCorrente } from "./dados";
 import { AceitarSugestoes, ListaDePendentes, TabelaDeResolvidas, type ContaNaTela, type LinhaPendente, type LinhaResolvida } from "./linhas";
 
 const ABAS = [
@@ -77,7 +78,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
 
   return (
     <Tela>
-      <CabecalhoDaTela titulo="Conciliação bancária" descricao="Confira cada linha do extrato do banco, lido do Omie, com a conta do Hub.">
+      <CabecalhoDaTela titulo="Conciliação bancária" descricao="Confira cada linha do extrato do banco com a conta do Hub.">
         {conta && (
           <FiltroNoEndereco
             rotulo="Conta corrente"
@@ -90,6 +91,7 @@ async function Conteudo({ busca }: { busca: Promise<Busca> }) {
           />
         )}
         <ControleDePeriodo hoje={hoje} />
+        {conta && !conta.omieCash && podeConciliar && <ImportarExtrato key={conta.chave} conta={conta.chave} nomeDaConta={conta.descricao} />}
       </CabecalhoDaTela>
 
       {conta ? (
@@ -123,17 +125,38 @@ async function DaConta({
   const db = criarClienteAdmin();
   const de = `${mes}-01`;
   const ate = ultimoDia(mes);
-  const [linhas, saldo] = await Promise.all([lerLinhasDoExtrato(db, conta.app, conta.codigo, de, ate), lerSaldoDoExtrato(db, conta.app, conta.codigo)]);
+  const [linhas, saldo, importacao, nomes] = await Promise.all([
+    lerLinhasDoExtrato(db, conta.app, conta.codigo, de, ate),
+    lerSaldoDoExtrato(db, conta.app, conta.codigo),
+    lerUltimaImportacao(db, conta.app, conta.codigo),
+    lerNomesDosUsuarios(),
+  ]);
+  const origem = importacao && (
+    <UltimaImportacao
+      leitura={importacao.id}
+      texto={`Último arquivo: ${formatarData(importacao.de)} a ${formatarData(importacao.ate)}, importado por ${(importacao.por && nomes.get(importacao.por)) ?? "alguém"} em ${formatarDataHora(importacao.em)}.`}
+      podeDesfazer={podeConciliar}
+    />
+  );
 
   // Sem extrato não há o que somar: os números zerados diriam que está tudo conciliado.
   if (linhas.length === 0) {
     return saldo ? (
-      <Vazio icone={Landmark} titulo={`Sem movimentos em ${rotuloDoMes(mes)}`} descricao={`O último extrato lido desta conta vai até ${formatarData(saldo.ate)}.`} />
+      <>
+        <Vazio icone={Landmark} titulo={`Sem movimentos em ${rotuloDoMes(mes)}`} descricao={`O último extrato desta conta vai até ${formatarData(saldo.ate)}.`} />
+        {origem}
+      </>
     ) : (
       <Vazio
         icone={Landmark}
         titulo="Nenhum extrato desta conta ainda"
-        descricao="Ele chega quando a integração bancária estiver ligada nesta conta, no Omie. Aí cada linha do banco aparece aqui, com a conta do Hub que combina com ela."
+        descricao={
+          conta.omieCash
+            ? "O extrato da Omie.CASH vem direto do Omie, e essa leitura ainda não foi ligada."
+            : podeConciliar
+              ? "Baixe o extrato no site do banco, em OFX ou CSV, e use “Importar extrato”. Cada linha aparece aqui com a conta do Hub que combina com ela."
+              : "Quem concilia precisa importar o arquivo do banco. Aí cada linha aparece aqui, com a conta do Hub que combina com ela."
+        }
       />
     );
   }
@@ -184,10 +207,7 @@ async function DaConta({
         <ListaDePendentes linhas={itens} podeConciliar={podeConciliar} />
       );
   } else {
-    const [pares, nomes] = await Promise.all([
-      lerContasConciliadas(db, resolvidas.map((l) => l.contaId).filter((x): x is string => x !== null)),
-      lerNomesDosUsuarios(),
-    ]);
+    const pares = await lerContasConciliadas(db, resolvidas.map((l) => l.contaId).filter((x): x is string => x !== null));
     const itens: LinhaResolvida[] = resolvidas.map((l) => {
       const p = l.contaId ? pares.get(l.contaId) : undefined;
       return {
@@ -197,6 +217,7 @@ async function DaConta({
         quem: (l.por && nomes.get(l.por)) ?? "alguém",
         quando: l.em ? formatarDataHora(l.em) : "—",
         noOmie: l.noOmie,
+        deArquivo: l.deArquivo,
       };
     });
     lista = <TabelaDeResolvidas linhas={itens} ignoradas={ver === "ignoradas"} podeConciliar={podeConciliar} />;
@@ -212,9 +233,10 @@ async function DaConta({
           {r.conciliadas} de {r.linhas} linhas{contagem.ignoradas > 0 && ` · ${contagem.ignoradas} ${contagem.ignoradas === 1 ? "ignorada" : "ignoradas"}`}
         </BlocoDoMes>
         <BlocoDoMes fundo="escuro" titulo="Saldo no extrato" Icone={Landmark} valor={saldo?.saldoAtual != null ? formatarReais(saldo.saldoAtual) : "—"}>
-          {saldo ? `Até ${formatarData(saldo.ate)}, conforme o Omie` : "O extrato não trouxe o saldo"}
+          {saldo ? `Até ${formatarData(saldo.ate)}, conforme ${saldo.deArquivo ? "o arquivo do banco" : "o Omie"}` : "O extrato não trouxe o saldo"}
         </BlocoDoMes>
       </div>
+      {origem}
 
       <AbasDaTela
         rotulo="Situação das linhas"

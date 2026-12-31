@@ -40,6 +40,17 @@ Diferenças do plano, a decidir depois:
 - Uma linha concilia com uma conta só. Um débito que paga várias contas juntas fica pendente por enquanto.
 - `conta_corrente_do_prodoctor` liga cada conta corrente do Omie à "conta" do ProDoctor (ex.: Banco do Brasil, Unicred (Matriz)) para filtrar os candidatos. Está vazia até o financeiro confirmar a ligação.
 
+## Importar OFX/CSV (31/12/2026)
+Pedido do usuário em 31/12/2026: importar o extrato nos bancos que não são Omie.CASH ([ADR-0009](../adr/0009-conciliacao-bancaria-no-hub.md)).
+- **Tela:** "Importar extrato" em `/conciliacao`, para quem tem `conciliar`, só em conta fora da Omie.CASH. Escolher o arquivo mostra o período, as entradas e saídas novas e o que não entra; gravar é o segundo passo. Avisa se o número da conta é outro ou se não há nenhuma saída. "Desfazer importação" tira a última, se nenhuma linha dela foi resolvida.
+- **Leitura** (`src/conciliacao/ler-arquivo.ts`): lançamento ilegível recusa o arquivo inteiro, com o lugar. Linhas de saldo e datas futuras ficam de fora.
+- **Sem repetir:** cada linha tem uma chave do arquivo; além dela, data e valor reconhecem a mesma linha vinda em outro formato.
+- **Sem dado de paciente** (`src/conciliacao/proteger-historico.ts`): só as palavras do banco e das operadoras ficam nas entradas. Uma empresa sem CNPJ, LTDA ou EIRELI no histórico também perde o nome.
+- **Banco** (`20261231180000_importar_extrato_do_banco.sql`): `importar_extrato` e `desfazer_importacao`, com auditoria; RLS forçado nas quatro tabelas da conciliação, que faltava. Teste em `supabase/tests/importar_extrato.sql`, que passou num Postgres local com as tabelas vizinhas simuladas.
+- **Aplicada em 31/12/2026:** migration em produção, advisor de segurança sem alerta novo e teste de isolamento passando (174), agora com as tabelas e funções da conciliação.
+- **Falta:** conferir a tela no navegador, a 1400 px e a 390 px, o que não foi feito antes de publicar, e importar um arquivo real de cada banco.
+- **Ao ligar a leitura do Omie:** `gravar_extrato` precisa recusar a conta que já tem arquivo importado, e a escrita no Omie precisa pular as linhas de `fonte = 'arquivo'`.
+
 ## Falta, com a integração ligada
 1. Ler um mês real de uma conta e confirmar as duas dúvidas do pré-requisito e o sinal do valor (`extrato.ts` explica o que foi suposto).
 2. Ligar a leitura: rota ou rotina que chama `lerExtratoDaConta` com `repositorioDoExtratoNoPostgres`.

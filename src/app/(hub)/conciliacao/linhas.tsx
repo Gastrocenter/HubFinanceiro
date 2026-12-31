@@ -32,7 +32,7 @@ export type LinhaPendente = Base & {
   sugestao: (ContaNaTela & { confianca: "alta" | "media"; motivo: string }) | null;
   alternativas: ContaNaTela[];
 };
-export type LinhaResolvida = Base & { par: ContaNaTela | null; motivo: string | null; quem: string; quando: string; noOmie: boolean };
+export type LinhaResolvida = Base & { par: ContaNaTela | null; motivo: string | null; quem: string; quando: string; noOmie: boolean; deArquivo: boolean };
 
 /** O valor numa etiqueta: oliva para entrada, rosa para saída (o `.amount` do finora). */
 function Valor({ texto, entrada }: { texto: string; entrada: boolean }) {
@@ -239,7 +239,7 @@ function Resolucao({ l }: { l: LinhaResolvida }) {
       {l.par?.nome && <span className="block text-xs text-muted-foreground">{l.par.nome}</span>}
       <span className="block text-xs text-muted-foreground">
         {l.quem}, {l.quando}
-        {l.par && !l.noOmie && " · ainda não marcada no Omie"}
+        {l.par && !l.noOmie && !l.deArquivo && " · ainda não marcada no Omie"}
       </span>
     </div>
   );

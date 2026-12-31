@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros", "categoria_omie_do_item", "departamento_omie_da_unidade", "cadastro_omie_ligado", "omie_fila_de_envio"] as const;
+const TABELAS = ["perfis_usuarios", "auditoria", "sync_jobs", "prodoctor_payload_bruto", "unidades", "profissionais", "convenios", "de_para", "recebiveis", "pendencias", "repasses", "titulos_repasse", "plano_financeiro", "contas_pagar_receber", "categorias", "categoria_do_item", "grupos_do_dre", "grupo_do_item", "codigos_de_integracao", "omie_apps", "omie_jobs", "omie_payload_bruto", "omie_webhook_eventos", "omie_registros", "categoria_omie_do_item", "departamento_omie_da_unidade", "cadastro_omie_ligado", "omie_fila_de_envio", "extrato_leituras", "extrato_linhas", "conciliacoes", "conta_corrente_do_prodoctor"] as const;
 /** Visões: não aceitam escrita por natureza (o Postgres recusa antes da permissão), então só a leitura é testada. */
 const VISOES = ["categorias_omie_lancaveis"] as const;
 const filtrosDeTeste = {
@@ -39,11 +39,23 @@ const CORPO_VALIDO: Record<(typeof TABELAS)[number], Record<string, unknown>> = 
   categoria_omie_do_item: { app: "stella", natureza: "pagar", item: "x", codigo_omie: "1.01" },
   departamento_omie_da_unidade: { unidade: "stella", codigo_omie: "x" },
   cadastro_omie_ligado: { app: "stella", tipo: "Fornecedor", nome: "x", codigo_omie: "1" },
+  extrato_leituras: { app: "stella", conta_corrente: "1", de: "2026-10-01", ate: "2026-10-31", pedido: {}, payload: {} },
+  extrato_linhas: { app: "stella", conta_corrente: "1", codigo_omie: "1", data: "2026-10-01", valor: "1", historico: "x", dados: {}, ultima_leitura: 1 },
+  conciliacoes: { linha_id: 1, estado: "ignorada", motivo: "x" },
+  conta_corrente_do_prodoctor: { app: "stella", conta_corrente: "1", conta_do_prodoctor: "x" },
   omie_fila_de_envio: { chave: "PD-X-1-1", app: "stella", natureza: "receber", origem: {}, automatico: true },
 };
 
 /** Funções com argumentos reais, pelo mesmo motivo. */
 const FUNCOES: Record<string, Record<string, unknown>> = {
+  gravar_extrato: { p_leitura_id: 1, p_saldos: {}, p_movimentos: [] },
+  candidatas_da_conciliacao: { p_app: "stella", p_conta_corrente: "1", p_de: "2026-10-01", p_ate: "2026-10-31" },
+  conciliar_linha: { p_linha_id: 1, p_conta_id: 1, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  conciliar_linhas: { p_pares: [], p_usuario: "00000000-0000-0000-0000-000000000000" },
+  ignorar_linha: { p_linha_id: 1, p_motivo: "x", p_usuario: "00000000-0000-0000-0000-000000000000" },
+  desfazer_conciliacao: { p_linha_id: 1, p_usuario: "00000000-0000-0000-0000-000000000000" },
+  importar_extrato: { p_app: "stella", p_conta_corrente: "1", p_formato: "ofx", p_de: "2026-10-01", p_ate: "2026-10-31", p_saldo: null, p_movimentos: [], p_usuario: "00000000-0000-0000-0000-000000000000" },
+  desfazer_importacao: { p_leitura_id: 1, p_usuario: "00000000-0000-0000-0000-000000000000" },
   reivindicar_proximo_job: { p_posse_segundos: 60 },
   registrar_erro_job: { p_id: 1, p_mensagem: "x", p_definitivo: true },
   liberar_job: { p_id: 1 },

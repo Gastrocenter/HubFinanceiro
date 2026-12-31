@@ -10,6 +10,10 @@ Este ADR altera o ADR-0006 nesse ponto e mantém o resto: o Omie continua sendo 
 ## Decisões
 
 - **O extrato vem do Omie.** O Hub lê o extrato de cada conta corrente pela API do Omie (`financas/extrato`, `ListarExtrato`) e não importa OFX nem CSV por conta própria. O extrato entra no Omie pela integração bancária do próprio Omie, ligada pelo financeiro em cada conta corrente (decidido em 26/12/2026; issue 56).
+- **Fora da Omie.CASH, o extrato também pode vir de um arquivo do banco, em OFX ou CSV** (decidido com o usuário em 31/12/2026; muda a decisão acima, que não previa importar). A Omie.CASH continua só pelo Omie.
+  - Uma conta corrente tem uma fonte só: a que já recebe o extrato pelo Omie recusa o arquivo, para a mesma linha não entrar duas vezes.
+  - **O arquivo não é guardado,** ao contrário das outras integrações (ADR-0002), porque traz nome e CPF de quem pagou, em geral paciente (ADR-0005). O CPF sai sempre; o nome sai das entradas e das devoluções e fica nas saídas, em que é o fornecedor ou o médico.
+  - A linha importada não existe no Omie, então conciliá-la não chama `ConciliarLancCC`.
 - **O par de cada linha do extrato é uma conta do Hub:** as contas a pagar e a receber do ProDoctor e as lançadas no Hub (ADR-0008), com a baixa do Omie quando houver (issue 28). É a mesma base das telas de contas, do DRE e do Dashboard.
 - **Conciliar no Hub marca a linha como conciliada no Omie** (`financas/contacorrentelancamentos`, `ConciliarLancCC`; desfazer usa `DesconciliarLancCC`). A escrita fica atrás da mesma chave do envio ao Omie, passa pela fila idempotente e vai para a auditoria, como os outros envios (ADR-0006).
 - **Linha do extrato sem par vira pendência.** O Hub não cria conta a partir do extrato. A linha fica pendente até alguém lançar a conta pelo caminho normal (ProDoctor ou lançamento no Hub). Depois disso, ela é conciliada com o par.
