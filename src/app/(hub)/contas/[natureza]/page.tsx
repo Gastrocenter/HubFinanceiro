@@ -9,7 +9,7 @@ import { EsqueletoDeTela } from "@/components/esqueleto-de-tela";
 import { comFiltros, filtrosAtivos, filtrosParaBusca, lerFiltros, semFiltros, type FiltrosDeContas } from "@/contas/filtros";
 import { periodoDoMes } from "@/contas/periodo";
 import { resumoDasContas, resumoDoPeriodo } from "@/contas/resumo-contas";
-import { situacaoDaLinha } from "@/contas/visao-do-mes";
+import { linkDoResumo, situacaoAtivaNoResumo, situacaoDaLinha } from "@/contas/visao-do-mes";
 import { etapaDaConta } from "@/contas/etapa";
 import { prazoDoVencimento } from "@/contas/prazo";
 import { etapasDaFila, somarPorEtapa } from "@/contas/fila-de-trabalho";
@@ -275,6 +275,12 @@ async function TabelaDoFiltro(props: DaPagina) {
     !filtros.fila &&
     filtros.de === periodoDoMes(filtros.mes).de &&
     filtros.ate === periodoDoMes(filtros.mes).ate;
+  const situacaoAtiva = situacaoAtivaNoResumo(filtros);
+  const linksDoResumo = {
+    efetivado: linkDoResumo(caminho, filtros, "efetivada", hoje),
+    aVencer: linkDoResumo(caminho, filtros, "aberta", hoje),
+    vencido: linkDoResumo(caminho, filtros, "vencida", hoje),
+  };
   // Todo filtro ativo vira etiqueta com "✕", para tirar sem abrir o painel; o botão "Filtros" mostra quantos são.
   const etiquetas = [
     ...(filtros.aprovacao
@@ -314,6 +320,8 @@ async function TabelaDoFiltro(props: DaPagina) {
         resumo={resumoDoFiltro}
         rotuloDoTotal={mesInteiro ? "total do mês" : "total do período"}
         rotuloDoRecorte={mesInteiro ? "no mês" : "no período"}
+        links={linksDoResumo}
+        situacaoAtiva={situacaoAtiva}
       />
       <TabelaDeContas
         contas={contas}

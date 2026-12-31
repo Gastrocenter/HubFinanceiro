@@ -68,3 +68,30 @@ export function linkDaConta(
 /** A situação de uma linha de `listar_contas` como no filtro: paga ou recebida, vencida ou em aberto. */
 export const situacaoDaLinha = (l: { situacao: string; vencida: boolean }): SituacaoDoFiltro =>
   l.situacao === "PAGA" || l.situacao === "RECEBIDA" ? "efetivada" : l.vencida ? "vencida" : "aberta";
+
+/**
+ * A situação que o resumo deve destacar. A fila de trabalho já é um recorte de situação (`vencidas` ou `vencem`);
+ * fora dela, só destaca quando há exatamente uma situação no filtro.
+ */
+export function situacaoAtivaNoResumo(f: FiltrosDeContas): SituacaoDoFiltro | null {
+  if (f.fila === "vencidas") return "vencida";
+  if (f.fila === "vencem") return "aberta";
+  return f.situacoes.length === 1 ? f.situacoes[0] : null;
+}
+
+/**
+ * Link de uma fatia/cartão do resumo: liga a situação correspondente mantendo os outros filtros atuais; se ela já é a
+ * única situação ligada, tira o filtro. Na fila de trabalho, o cartão correspondente já é a própria fila: o link repete
+ * o endereço para não trocar o recorte de todos os meses pelo mês corrente.
+ */
+export function linkDoResumo(
+  caminho: string,
+  f: FiltrosDeContas,
+  situacao: SituacaoDoFiltro,
+  hoje: string,
+): string {
+  const jaEhAFila = (f.fila === "vencidas" && situacao === "vencida") || (f.fila === "vencem" && situacao === "aberta");
+  if (jaEhAFila) return comFiltros(caminho, f, {}, hoje);
+  const ativa = situacaoAtivaNoResumo(f) === situacao;
+  return comFiltros(caminho, f, { situacoes: ativa ? [] : [situacao] }, hoje);
+}

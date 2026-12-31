@@ -1,7 +1,16 @@
+import Link from "next/link";
+import { cn } from "cn";
 import { centavosParaDesenho, formatarReais } from "@/dominio/formatar-reais";
 import type { ValorExato } from "@/dominio/valor";
 
-export type FatiaDaRosca = { rotulo: string; valor: ValorExato; cor: string };
+export type FatiaDaRosca = {
+  rotulo: string;
+  valor: ValorExato;
+  cor: string;
+  href?: string;
+  /** Fatia correspondente ao filtro ativo; as outras ficam apagadas. */
+  ativa?: boolean;
+};
 
 // Raio com circunferência 100: o traço de cada fatia é o próprio percentual.
 const RAIO = 15.9155;
@@ -12,7 +21,7 @@ const ESPACO = 4;
 /**
  * Rosca do mês, como a do finora: as fatias em volta e o total no centro. A geometria usa `centavosParaDesenho`; os
  * números escritos vêm exatos do centro e da leitura para leitor de tela. O valor exato aparece no título (hover) e
- * na descrição da seção.
+ * na descrição da seção. Quando a fatia tem `href`, ela é um link real que aplica o filtro correspondente.
  */
 export function Rosca({
   fatias,
@@ -20,6 +29,7 @@ export function Rosca({
   centroCompleto,
   legenda,
   titulo,
+  className,
 }: {
   fatias: FatiaDaRosca[];
   centro: string;
@@ -27,18 +37,20 @@ export function Rosca({
   centroCompleto?: string;
   legenda: string;
   titulo: string;
+  className?: string;
 }) {
   const desenho = fatias.map((f) => Math.max(0, centavosParaDesenho(f.valor)));
   const total = desenho.reduce((s, v) => s + v, 0);
   const positivas = desenho.filter((v) => v > 0).length;
+  const algumaAtiva = fatias.some((f) => f.ativa);
   let inicio = 0;
   const leitura = `${titulo}. ${centroCompleto ?? centro}. ${fatias
     .map((f) => `${f.rotulo}: ${formatarReais(f.valor)}`)
     .join("; ")}.`;
   return (
-    <section aria-label={leitura} className="flex h-full items-center justify-center p-2">
-      <div className="relative size-44 sm:size-48" title={centroCompleto ?? centro}>
-        <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
+    <section aria-label={leitura} className={cn("flex h-full min-w-0 items-center justify-center p-1", className)}>
+      <div className="relative size-32 sm:size-36 xl:size-44" title={centroCompleto ?? centro}>
+        <svg viewBox="0 0 36 36" className="size-full -rotate-90">
           <circle cx="18" cy="18" r={RAIO} fill="none" stroke="var(--muted)" strokeWidth={TRACO} />
           {total > 0 &&
             fatias.map((f, i) => {
@@ -48,7 +60,7 @@ export function Rosca({
               const deslocamento = inicio + (positivas > 1 ? ESPACO / 2 : 0);
               inicio += pct;
               if (arco <= 0) return null;
-              return (
+              const circulo = (
                 <circle
                   key={f.rotulo}
                   cx="18"
@@ -60,15 +72,32 @@ export function Rosca({
                   strokeLinecap="round"
                   strokeDasharray={`${arco} ${100 - arco}`}
                   strokeDashoffset={-deslocamento}
-                />
+                  opacity={algumaAtiva && !f.ativa ? 0.25 : 1}
+                  className="transition-[opacity,stroke-width] duration-150"
+                >
+                  <title>{`${f.rotulo}: ${formatarReais(f.valor)}`}</title>
+                </circle>
+              );
+              if (!f.href) return circulo;
+              return (
+                <Link
+                  key={f.rotulo}
+                  href={f.href}
+                  scroll={false}
+                  aria-label={`Filtrar a tabela por ${f.rotulo}`}
+                  aria-current={f.ativa ? "true" : undefined}
+                  className="cursor-pointer outline-none [&:focus-visible>circle]:[stroke-width:6] [&:hover>circle]:[stroke-width:5.4]"
+                >
+                  {circulo}
+                </Link>
               );
             })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center" aria-hidden>
-          <span className="font-heading text-lg leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-xl">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center" aria-hidden>
+          <span className="font-heading text-base leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-lg xl:text-xl">
             {centro}
           </span>
-          <span className="mt-0.5 text-xs text-muted-foreground">{legenda}</span>
+          <span className="mt-0.5 text-[0.65rem] text-muted-foreground xl:text-xs">{legenda}</span>
         </div>
       </div>
     </section>
