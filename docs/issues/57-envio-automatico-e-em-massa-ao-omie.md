@@ -53,6 +53,9 @@ Pedido em 30/12/2026. Quando a conta de pagamento da unidade é a Omie.CASH (ban
 - Conta já paga no ProDoctor vai sem dados de pagamento. O Hub não guarda o Pix nem a conta no registro do envio.
 - Falta conferir com um título real se a tela do Omie mostra os dados preenchidos.
 
+### Página desatualizada não aprova nem envia
+Pedido em 31/12/2026. Em 30/12/2026, dois envios saíram sem o Pix porque a página tinha sido aberta antes do deploy: a Vercel continua atendendo a página aberta com a versão antiga (até 12 horas). Agora, antes de aprovar, devolver, enviar ou cancelar um título, o servidor pergunta a `/api/versao`, no endereço de produção, qual versão está no ar. Se for outra, ou se não houver resposta, recusa sem gravar nada e pede para recarregar. O envio automático não passa por aqui: o agendador já usa a versão no ar. Páginas abertas antes desta entrega ainda não têm a trava.
+
 O envio em massa a pagar continua mandando a taxa de cartão sem esperar a venda; a confirmação mostra quanto é.
 
 ## Limites
